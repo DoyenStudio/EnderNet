@@ -555,6 +555,11 @@ class EnergyService(NetworkService):
             if member.gap == gap
         )
 
+    def member_of(self, node_key):
+        # type: (object) -> object
+        """一台成员的供需（只读，给界面数据用）；不是成员返回 None。"""
+        return self._members.get(node_key)
+
     def member_view(self):
         # type: () -> list
         """逐设备的供需明细。"""

@@ -84,6 +84,7 @@ from .device_config import (
     build_config_message,
     read_config,
 )
+from .device_info import build_info_message, read_info
 from .device_status import (
     DeviceStatusSubscriptions,
     build_status_message,
@@ -611,6 +612,7 @@ class TerminalSyncHub(object):
         order_of=None,
         preview_of=None,
         port_of=None,
+        info_of=None,
         return_cursor=None,
     ):
         self.registry = registry if registry is not None else SessionRegistry()
@@ -639,6 +641,9 @@ class TerminalSyncHub(object):
         #: 接口设备的配置视图（11-07）。与 `_status_of` 同一地位：**按设备取**。
         #: 非接口设备取到 `None`，那条消息就不发（见 `read_config`）。
         self._port_of = port_of if port_of is not None else _no_port
+        #: 设备界面上的数（11-18）：网络供能、本机耗能、进度与数据行。**按设备取**，
+        #: 控制器也有；读不到就不发。
+        self._info_of = info_of if info_of is not None else _no_port
         self.port = port
         self._return_cursor = return_cursor
         self._subs = {}
@@ -661,6 +666,8 @@ class TerminalSyncHub(object):
         #: 接口配置（11-07）。与 `status` 逐行同形：每会话「上次发出去的
         #: 配置」，用来做变化去重；同样是**按设备**的，不是按网络的。
         self.config = PortConfigSubscriptions()
+        #: 设备界面数据（11-18），去重与 `status` 同一个类。
+        self.info = DeviceStatusSubscriptions()
         self._rotation = RotationCursor()
         self._next_batch = 1
         self._next_snapshot = 1
@@ -739,6 +746,8 @@ class TerminalSyncHub(object):
             #: 读配置或编消息抛异常的次数。**与「没发」分开计**：非接口设备
             #: 本来就不发（那是正常的），而这里涨说明是故障。
             "config_errors": 0,
+            #: 设备界面数据编消息抛异常的次数（11-18）。
+            "info_errors": 0,
         }
 
     # -- 装配 ----------------------------------------------------------
@@ -1194,6 +1203,7 @@ class TerminalSyncHub(object):
                 # 面板开物品视图、其余设备面板开 `VIEW_DEVICE`，两种都要它。
                 # 非接口设备读不到，这一句自然什么都不发。
                 self._publish_device_config(session)
+                self._publish_device_info(session)
         return self._publish_network(subs, frame)
 
     def _publish_inventory(self, session):
@@ -1447,6 +1457,27 @@ class TerminalSyncHub(object):
         if self._send(session, message):
             self.config.remember(session.session_id, payload)
             self.stats["config_states"] += 1
+
+    def _publish_device_info(self, session):
+        # type: (object) -> None
+        """把这台会话自己的设备界面上的数推给客户端（11-18）。
+
+        与 `_publish_device_status` 同形：读不到就不发，内容不变就不重发。数据随网络
+        供需变化，变化去重让稳态下一帧一个包都不发。
+        """
+        view = read_info(session.device_ref, self._info_of)
+        if view is None:
+            return
+        try:
+            message = build_info_message(view)
+        except Exception:
+            self.stats["info_errors"] += 1
+            return
+        payload = message.to_dict()
+        if self.info.unchanged(session.session_id, payload):
+            return
+        if self._send(session, message):
+            self.info.remember(session.session_id, payload)
 
     def _advance_transfer(self, session, subs, frame):
         # type: (object, object, int) -> None
@@ -1837,6 +1868,7 @@ class TerminalSyncHub(object):
         # 不复用），而是 `config.count()` 说谎——「关屏后订阅归零」这条
         # 上机判据就落不下来。
         self.config.drop(session.session_id)
+        self.info.drop(session.session_id)
         subs = self._subs.get(session.network_id)
         if subs is None:
             return
@@ -2124,6 +2156,7 @@ class TerminalSyncHub(object):
         report["rotation"] = self._rotation.describe()
         report["device_status"] = self.status.diagnostics()
         report["port_config"] = self.config.diagnostics()
+        report["device_info"] = self.info.diagnostics()
         return report
 
 

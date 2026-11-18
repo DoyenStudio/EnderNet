@@ -96,6 +96,16 @@
                                                     }
                                                 },
                                                 {
+                                                    "status_led@endernet_production_common.status_led": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            65,
+                                                            2
+                                                        ]
+                                                    }
+                                                },
+                                                {
                                                     "power_bar@endernet_production_common.energy_meter": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -135,7 +145,7 @@
                                                     }
                                                 },
                                                 {
-                                                    "ring_in_input_slot@endernet_production_common.status_ring": {
+                                                    "ring_input@endernet_production_common.status_ring": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
@@ -159,6 +169,20 @@
                                                     }
                                                 },
                                                 {
+                                                    "progress_hover@endernet_production_common.hover_area": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            84,
+                                                            38
+                                                        ],
+                                                        "size": [
+                                                            9,
+                                                            14
+                                                        ]
+                                                    }
+                                                },
+                                                {
                                                     "slot_1@endernet_container_common.indexed_container_slot": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -166,7 +190,6 @@
                                                             108,
                                                             31
                                                         ],
-                                                        "$container_slot_index": 1,
                                                         "size": [
                                                             26,
                                                             26
@@ -185,11 +208,12 @@
                                                                     ]
                                                                 }
                                                             }
-                                                        ]
+                                                        ],
+                                                        "$container_slot_index": 1
                                                     }
                                                 },
                                                 {
-                                                    "ring_out_output_slot@endernet_production_common.status_ring": {
+                                                    "ring_output@endernet_production_common.status_ring": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [

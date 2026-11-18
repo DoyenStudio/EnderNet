@@ -38,9 +38,15 @@ from ..common.crafting_recipe import SLOT_COUNT
 from ..common.identity import DeviceRef, PartKey, is_part_ref, node_key_text
 from ..common.definitions import (
     CATEGORY_ASSEMBLY,
+    CATEGORY_CONTROLLER,
+    CATEGORY_ENERGY_INPUT,
     CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
+    CATEGORY_PROCESSOR_CONNECTOR,
     CATEGORY_WIRELESS,
+    FE_PER_EN,
+    STORAGE_TRANSFER_ID,
+    TRANSCRIBER_ID,
     PART_KIND_TERMINAL,
     PATTERN_MODE_CRAFTING,
     DefinitionSet,
@@ -70,6 +76,7 @@ from ..common.materials import GENERATOR_ID
 from .adapters.compat import EnergyInputs
 from .adapters.compat import RadiumFluidProvider
 from .adapters import AdapterSyncPort
+from .sync import device_info
 from .adapters import notify_order_completed
 from .adapters.channels import CableIntentPort, publish_slot_display
 from .adapters import resource_display_name as template_resource_name
@@ -1034,6 +1041,8 @@ class ServerBootstrap(object):
             # 接口设备的配置视图（11-07）。**收设备引用**，与 `status_of`
             # 同一地位——配置是那台设备自己的，不是网络的。
             port_of=self._sync_port_of,
+            # 设备界面上的数（11-18）：网络供能、本机耗能、进度与数据行。收设备引用。
+            info_of=self._sync_info_of,
         )
         if session_check is None:
             # 注入值优先：离线测试与 05/08 的既有用例会自己传探针，
@@ -2504,12 +2513,77 @@ class ServerBootstrap(object):
         `sync/device_status.read_status` 里做，这里只负责把设备身份换成
         结论。
         """
-        status = self.runtimes.device_status(device_ref)
-        if status.device_id == "endernet:transcriber":
-            status.notes = tuple(status.notes) + (self.transcribers.summary(device_ref),)
-        if status.device_id == "endernet:storage_transfer":
-            status.notes = tuple(status.notes) + (self.storage_transfers.summary(device_ref),)
-        return status
+        return self.runtimes.device_status(device_ref)
+
+    def _sync_info_of(self, device_ref):
+        # type: (object) -> object
+        """一台设备界面上的数（11-18），只读。设备不在注册表或代次对不上返回 None。
+
+        能量取所在网络能源服务的合计：需求、本刻实供、本机耗能，加上网络里接入口与
+        发电机存着的 EN。数据行按设备类别写，写法在 `sync/device_info.py`。
+        """
+        record = self.registry.get(device_ref.node_key)
+        if record is None or record.ref.generation != device_ref.generation:
+            return None
+        device_id = record.device_id
+        definition = self.definitions.get(device_id)
+        category = definition.category if definition is not None else None
+        runtime = self.runtimes.runtime_for(device_ref)
+        energy_service = runtime.services.get(ServiceId.ENERGY) if runtime is not None else None
+        if not isinstance(energy_service, EnergyService):
+            energy_service = None
+        member = energy_service.member_of(device_ref.node_key) if energy_service is not None else None
+        energy = None
+        if energy_service is not None and member is not None:
+            stored = None
+            if self.energy_inputs is not None:
+                stored = self.energy_inputs.stored_en(
+                    [key for key in self._energy_nodes if runtime.contains_node(key)])
+            energy = device_info.energy_part(
+                energy_service.totals(), member.demand,
+                energy_service.power_ok(device_ref.node_key), stored)
+        state_text = self.runtimes.device_status(device_ref).to_dict()["run_state_text"]
+        rows, progress = [], None
+        if category == CATEGORY_CONTROLLER:
+            totals = energy_service.totals() if energy_service is not None else {}
+            rows = device_info.controller_rows(
+                state_text, len(runtime.member_keys()) if runtime is not None else 0,
+                totals.get("suppliers", 0), energy)
+        elif category == CATEGORY_PROCESSOR:
+            working = member is not None and member.state == DEVICE_WORK
+            rows = device_info.processor_rows(state_text, working, member.demand if member else None)
+            progress = 1.0 if working else 0.0
+        elif category == CATEGORY_PROCESSOR_CONNECTOR:
+            processors = working = 0
+            if energy_service is not None:
+                for key in runtime.member_keys():
+                    other = energy_service.member_of(key)
+                    if other is not None and self.catalog.category_of(other.device_id) == CATEGORY_PROCESSOR:
+                        processors += 1
+                        working += other.state == DEVICE_WORK
+            rows = device_info.connector_rows(state_text, processors, working)
+        elif category == CATEGORY_ENERGY_INPUT:
+            supply = member.supply if member is not None else None
+            if device_id == ENERGY_INPUT_ID:
+                fe = self.energy_inputs.buffered_fe(device_ref.node_key) if self.energy_inputs else None
+                rows = device_info.input_rows(fe, FE_PER_EN, supply)
+            else:
+                rows = device_info.source_rows(supply, energy)
+        elif device_id == TRANSCRIBER_ID:
+            rows = self.transcribers.rows(device_ref)
+            progress = 1.0 if self.transcribers.working(device_ref) else 0.0
+        elif device_id == STORAGE_TRANSFER_ID:
+            rows = self.storage_transfers.rows(device_ref)
+            progress = 1.0 if self.storage_transfers.working(device_ref) else 0.0
+        elif category == CATEGORY_ASSEMBLY:
+            progress = 1.0 if self.patterns.assembly.is_working(device_ref) else 0.0
+        return {
+            "device_id": device_id,
+            "generation": device_ref.generation,
+            "energy": energy,
+            "rows": rows,
+            "progress": progress,
+        }
 
     def _sync_port_of(self, device_ref):
         # type: (object) -> object

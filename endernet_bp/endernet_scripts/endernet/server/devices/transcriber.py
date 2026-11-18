@@ -3,6 +3,7 @@
 
 from ...common.definitions import TRANSCRIBER_ID
 from ...common.resources.key import MICRO_UNITS_PER_UNIT
+from .storage_transfer import format_units
 from ..storage.medium import DIRECTION_READ, DIRECTION_WRITE, Medium, transfer_between
 
 
@@ -153,11 +154,13 @@ class TranscriberService(object):
     def view(self, ref):
         return self.views.get((ref.node_key.as_key(), ref.generation))
 
-    def summary(self, ref):
+    def rows(self, ref):
+        """界面数据行：首行是状态（界面上常显那一行），其余进悬停。"""
         view = self.view(ref)
         if view is None or view["demand"] is None:
-            return "等待转录器确认"
-        rate = view["rate_micro"]
-        whole, remainder = divmod(rate, MICRO_UNITS_PER_UNIT)
-        text = str(whole) if not remainder else "%d.%02d" % (whole, remainder * 2)
-        return "%s 单位物/s  |  %d EN/t\n%s" % (text, view["demand"], view["hint"])
+            return [["状态", "等待转录器确认"]]
+        return [["状态", view["hint"]], ["速率", "%s 单位物/s" % format_units(view["rate_micro"])]]
+
+    def working(self, ref):
+        view = self.view(ref)
+        return bool(view is not None and view["hint"] == "正在转写")

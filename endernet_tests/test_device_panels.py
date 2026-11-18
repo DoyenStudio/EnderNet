@@ -201,11 +201,12 @@ from endernet_bp.endernet_scripts.endernet.client.network_client import (  # noq
     NetworkClient,
 )
 from endernet_bp.endernet_scripts.endernet.client.ui.devices import panels as device_panels, port_panel, proxy_panel  # noqa: E402
+from endernet_bp.endernet_scripts.endernet.client.ui.devices import info_panels  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.client.ui.device_status import model as device_status, bindings as device_status_bindings  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common.channels import device_identity  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common import protocol  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common.definitions import (  # noqa: E402
-    CONTAINER_SCREENS, TERMINAL_SCREENS,
+    CONTAINER_SCREENS, INFO_SCREENS, TERMINAL_SCREENS,
 )
 from endernet_bp.endernet_scripts.endernet.common.identity import (  # noqa: E402
     DeviceRef, NodeKey,
@@ -1424,7 +1425,7 @@ class TestJsonContract(unittest.TestCase):
     游戏内实测项。"""
 
     def test_assemble_chamber_fixed_slots_use_container_collection_indices(self):
-        """固定槽号属于集合内的物品控件，不能写在 stack_panel 上。"""
+        """固定槽号属于集合内的物品控件，不能写在 stack_panel 上；成品格是套 `indexed_container_slot` 的大格。"""
         document = _load_ui("assemble_chamber.json")
         found = []
 
@@ -1433,8 +1434,11 @@ class TestJsonContract(unittest.TestCase):
                 if node.get("type") == "stack_panel":
                     self.assertNotIn("collection_index", node)
                 for entry in node.get("controls", []):
+                    for name, child in entry.items():
+                        if name.endswith("@endernet_container_common.indexed_container_slot"):
+                            found.append(child["$container_slot_index"])
                     control = entry.get("slot@endernet_container_common.container_grid_item")
-                    if control is not None:
+                    if control is not None and "collection_name" in node:
                         self.assertEqual(node["collection_name"], "netease_container")
                         found.append(control["collection_index"])
                 for control in node.values():
@@ -1444,7 +1448,7 @@ class TestJsonContract(unittest.TestCase):
                     walk(control)
 
         walk(document["content"])
-        self.assertEqual(found, list(range(9, 19)))
+        self.assertEqual(sorted(found), list(range(9, 19)))
 
     def test_assemble_chamber_inputs_use_first_nine_container_slots(self):
         document = _load_ui("assemble_chamber.json")
@@ -1542,7 +1546,7 @@ class TestJsonContract(unittest.TestCase):
                           device_id)
 
     def test_all_device_ui_content_contains_a_stat_bar(self):
-        """网络设备必须有网络状态栏；独立加工机显示自身加工状态。"""
+        """网络设备必须有网络状态栏，控制器本身不套用（blocks.md 第 5、9 条）；独立加工机显示自身加工状态。"""
         from endernet.common.materials import MACHINE_BLOCKS
         independent_files = {machine.id.replace(":", "_") + ".json" for machine in MACHINE_BLOCKS}
         def count_stat_bars(node):
@@ -1565,10 +1569,135 @@ class TestJsonContract(unittest.TestCase):
             if _ui_path(ui_file) is None:
                 continue
             document = _load_ui(ui_file)
-            self.assertEqual(count_stat_bars(document["content"]), 1, ui_file)
+            expected = 0 if ui_file.endswith("_network_endpoint.json") else 1
+            self.assertEqual(count_stat_bars(document["content"]), expected, ui_file)
             checked.append(ui_file)
         self.assertIn("tiny_network_endpoint.json", checked)
         self.assertIn("dos_network_endpoint.json", checked)
+
+
+def _controls(node):
+    """一层子控件：`{名字（去掉 @模板）: 节点}`。"""
+    out = {}
+    for entry in node.get("controls", []):
+        for name, child in entry.items():
+            out[name.split("@")[0]] = (name, child)
+    return out
+
+
+def _main(document):
+    root = _controls(document["content"])["root_panel"][1]
+    bg = _controls(root)["bg"][1]
+    return root, _controls(_controls(bg)["main"][1])
+
+
+class TestUnifiedDeviceLayout(unittest.TestCase):
+    """11-18 统一稿：宽 176、能量条在 (7, 17)、接口类不画能量条、盘位竖排对应实际槽位。"""
+
+    POWERED = {"storage_driver.json": 90, "memory_slot.json": 90, "transcriber.json": 72,
+               "storage_transfer.json": 72, "assemble_chamber.json": 54}
+    BUS = ("bus_fluid_input_io.json", "bus_fluid_io.json", "bus_fluid_output_io.json",
+           "bus_item_input_io.json", "bus_item_io.json", "bus_item_output_io.json", "bus_template_io.json")
+
+    def test_every_device_screen_is_176_wide(self):
+        for name in tuple(self.POWERED) + self.BUS + tuple(
+                screen.split(".")[0][len("endernet_"):] + ".json" for screen in INFO_SCREENS.values()):
+            root, _ = _main(_load_ui(name))
+            self.assertEqual(root["size"][0], 176, name)
+
+    def test_powered_devices_have_the_shared_energy_bar(self):
+        for name, height in self.POWERED.items():
+            _, main = _main(_load_ui(name))
+            template, bar = main["power_bar"]
+            self.assertEqual(template, "power_bar@endernet_production_common.energy_meter")
+            self.assertEqual((bar["offset"], bar["size"]), ([7, 17], [12, height]), name)
+
+    def test_interface_devices_have_no_energy_bar(self):
+        for name in self.BUS:
+            _, main = _main(_load_ui(name))
+            self.assertNotIn("power_bar", main, name)
+        for _, panel in device_panels.PROXY_PANELS:
+            expected = panel.__name__.startswith("Bus")
+            self.assertEqual(not panel.INFO_POWER, expected, panel.__name__)
+
+    def test_bays_are_two_columns_matching_the_block(self):
+        """槽 0～4 是左列从上往下，5～9 是右列（与 `slot_display` 的锚点同序）。"""
+        for name in ("storage_driver.json", "memory_slot.json"):
+            _, main = _main(_load_ui(name))
+            for index in range(10):
+                _, node = main["slot_%d" % index]
+                column, row = divmod(index, 5)
+                self.assertEqual(node["$container_slot_index"], index)
+                self.assertEqual(node["offset"], [70 + 18 * column, 17 + 18 * row], name)
+
+    def test_info_screens_are_pushed_screens_with_rows(self):
+        for device_id, screen in INFO_SCREENS.items():
+            name = screen.split(".")[0][len("endernet_"):] + ".json"
+            document = _load_ui(name)
+            self.assertEqual(document["namespace"], screen.split(".")[0])
+            self.assertIn("main@common.base_screen", document)
+            root, main = _main(document)
+            self.assertEqual(root["size"], [176, 80])
+            self.assertEqual(main["rows"][0], "rows@endernet_ui_common.device_info_rows")
+            self.assertIn("power_bar", main)
+            popups = [name for name in _controls(document["content"]) if name == "device_status_popup"]
+            self.assertEqual(bool(popups), "stat_bar" in main, device_id)
+
+    def test_rows_template_has_one_row_per_allowed_line(self):
+        rows = _load_ui("ui_common.json")["device_info_rows"]
+        names = sorted(_controls(rows))
+        self.assertEqual(names, ["row_%d" % index for index in range(protocol.DEVICE_INFO_MAX_ROWS)])
+        self.assertEqual(info_panels.InfoPanelBase.INFO_ROWS, protocol.DEVICE_INFO_MAX_ROWS)
+
+
+class _RecordingGauges(object):
+    def __init__(self, screen, path, **parts):
+        self.parts = parts
+        self.updates = []
+
+    def update(self, message):
+        self.updates.append(message)
+
+
+class TestInfoPanels(unittest.TestCase):
+    def setUp(self):
+        for target, value in ((proxy_panel, "NetworkClient"), (proxy_panel, "DeviceInfoGauges")):
+            patcher = mock.patch.object(target, value, _FakeClient if value == "NetworkClient" else _RecordingGauges)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        client_identity.latch().clear()
+        self.addCleanup(client_identity.latch().clear)
+        self.ref = DeviceRef(NodeKey(0, 4, 5, 6), 2)
+
+    def test_registered_keys_match_the_table(self):
+        self.assertEqual(dict((device_id, panel._screen_key) for device_id, panel in info_panels.INFO_PANELS),
+                         INFO_SCREENS)
+        for _, panel in info_panels.INFO_PANELS:
+            self.assertFalse(panel._td_is_proxy, panel.__name__)
+
+    def test_identity_comes_from_the_push_params_once(self):
+        panel = info_panels.DosNetworkEndpointPanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        self.assertEqual(panel.client.opens, [(self.ref, 0)])
+        panel._drop_client()
+        panel.OnTicking()
+        self.assertIsNone(panel.client, "推屏参数只认一次，会话没了不拿旧身份重开")
+
+    def test_info_for_another_session_is_ignored(self):
+        panel = info_panels.EnergyInputInterfacePanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        client = panel.client
+        client.establish()
+        message = protocol.DeviceInfoMessage("endernet:energy_input_interface", 2, rows=[["缓存", "1 FE"]])
+        client.deliver("someone-else", message)
+        panel.OnTicking()
+        self.assertIsNone(panel._gauges)
+        client.deliver(client.session_id, message)
+        panel.OnTicking()
+        self.assertEqual(panel._gauges.updates, [message])
+        self.assertEqual(panel._gauges.parts, {"power": True, "progress": False, "summary": False, "rows": 5})
 
 
 if __name__ == "__main__":

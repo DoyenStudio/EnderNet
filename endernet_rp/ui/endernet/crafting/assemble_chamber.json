@@ -108,8 +108,22 @@
                                                 {
                                                     "stat_bar@endernet_ui_common.device_stat_bar": {
                                                         "offset": [
-                                                            48,
+                                                            50,
                                                             1
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            7,
+                                                            17
+                                                        ],
+                                                        "size": [
+                                                            12,
+                                                            54
                                                         ]
                                                     }
                                                 },
@@ -119,8 +133,8 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            32.0,
-                                                            24.0
+                                                            25,
+                                                            17
                                                         ],
                                                         "layer": 1,
                                                         "collection_name": "netease_container",
@@ -138,8 +152,8 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            32.0,
-                                                            24.0
+                                                            25,
+                                                            17
                                                         ],
                                                         "size": [
                                                             54.0,
@@ -150,70 +164,85 @@
                                                     }
                                                 },
                                                 {
-                                                    "output_item": {
-                                                        "type": "stack_panel",
+                                                    "progress@endernet_production_common.progress_arrow": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            118.0,
-                                                            42.0
-                                                        ],
-                                                        "size": [
-                                                            "100%cm+0px",
-                                                            "100%cm+0px"
-                                                        ],
-                                                        "layer": 1,
-                                                        "collection_name": "netease_container",
-                                                        "controls": [
-                                                            {
-                                                                "slot@endernet_container_common.container_grid_item": {
-                                                                    "collection_index": 9
-                                                                }
-                                                            }
+                                                            85,
+                                                            37
                                                         ]
                                                     }
                                                 },
                                                 {
-                                                    "progress": {
-                                                        "type": "panel",
+                                                    "progress_hover@endernet_production_common.hover_area": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            88.0,
-                                                            40.0
+                                                            85,
+                                                            37
                                                         ],
                                                         "size": [
-                                                            26.0,
-                                                            20.0
+                                                            22,
+                                                            15
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "output_slot@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            112,
+                                                            31
                                                         ],
-                                                        "layer": 1,
+                                                        "size": [
+                                                            26,
+                                                            26
+                                                        ],
                                                         "controls": [
                                                             {
-                                                                "bg": {
-                                                                    "type": "image",
-                                                                    "layer": 1,
-                                                                    "texture": "textures/ui/arrow_inactive"
-                                                                }
-                                                            },
-                                                            {
-                                                                "mask": {
-                                                                    "type": "image",
-                                                                    "layer": 1,
-                                                                    "clip_direction": "left",
-                                                                    "texture": "textures/ui/arrow_active"
+                                                                "slot@endernet_container_common.container_grid_item": {
+                                                                    "collection_index": "$container_slot_index",
+                                                                    "size": [
+                                                                        26,
+                                                                        26
+                                                                    ],
+                                                                    "$cell_image_size": [
+                                                                        26,
+                                                                        26
+                                                                    ]
                                                                 }
                                                             }
+                                                        ],
+                                                        "$container_slot_index": 9
+                                                    }
+                                                },
+                                                {
+                                                    "template_caption": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            8,
+                                                            74
+                                                        ],
+                                                        "type": "label",
+                                                        "layer": 2,
+                                                        "text": "样板",
+                                                        "color": [
+                                                            0.43,
+                                                            0.43,
+                                                            0.47
                                                         ]
                                                     }
                                                 },
                                                 {
                                                     "templates": {
                                                         "type": "panel",
-                                                        "anchor_from": "top_middle",
-                                                        "anchor_to": "top_middle",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
                                                         "offset": [
-                                                            0.0,
-                                                            86.0
+                                                            7,
+                                                            84
                                                         ],
                                                         "size": [
                                                             162.0,
@@ -439,11 +468,11 @@
                                                 {
                                                     "template_items_frame": {
                                                         "type": "image",
-                                                        "anchor_from": "top_middle",
-                                                        "anchor_to": "top_middle",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
                                                         "offset": [
-                                                            0.0,
-                                                            86.0
+                                                            7,
+                                                            84
                                                         ],
                                                         "size": [
                                                             162.0,
@@ -474,8 +503,8 @@
                     ],
                     "layer": 0,
                     "size": [
-                        174,
-                        200
+                        176,
+                        202
                     ]
                 }
             },

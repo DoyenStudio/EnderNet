@@ -119,57 +119,42 @@ class BusTemplatePanel(ProxyPanelBase):
     **本轮不碰**（改格数属界面结构，不属脚本侧微调）。
     """
 
+    INFO_POWER = False
+
 
 @RegistToolDeltaScreen("endernet_assemble_chamber.main", is_proxy=True)
 class AssembleChamberPanel(ProxyPanelBase):
     """装配仓（`endernet:assemble_chamber`）。
 
-    它的 UI 文档目前只有「JSON 直读」那半填写过，但**本轮只用到 `stat_bar`
-    与公共详情弹窗**——两者的交接在 `endernet_ui_common.md` /
-    `endernet_windows.md`，与装配仓自己的 §5～§7 无关。
+    原料 3×3 → 进度箭头 → 成品，下方一行样板。箭头在装配进行时亮（装配耗时 R10 未定，
+    没有百分比可画）。
     """
+
+    INFO_PROGRESS = True
 
 
 @RegistToolDeltaScreen("endernet_transcriber.main", is_proxy=True)
 class TranscriberPanel(ProxyPanelBase):
-    """真实八槽由引擎管理；工作摘要随现有设备状态订阅同步。"""
+    """真实八槽由引擎管理。箭头在转写时亮，下方常显状态一行，速率在悬停里。"""
 
-    @Binder.binding(Binder.BF_BindString, "#EnderNetTranscriber.summary")
-    def transcriber_summary(self):
-        model = getattr(self, "status", None)
-        current = model._current() if model is not None else None
-        if current is None:
-            return "等待转录器确认"
-        return current.notes[-1] if current.notes else "等待转录器确认"
+    INFO_PROGRESS = True
+    INFO_SUMMARY = True
 
 
 @RegistToolDeltaScreen("endernet_storage_transfer.main", is_proxy=True)
 class StorageTransferPanel(ProxyPanelBase):
-    """原生四槽及服务端转储摘要。"""
+    """原生四槽。下方常显状态一行，速率与剩余量在悬停里。"""
 
-    @Binder.binding(Binder.BF_BindString, "#EnderNetStorageTransfer.summary")
-    def storage_transfer_summary(self):
-        model = getattr(self, "status", None)
-        current = model._current() if model is not None else None
-        return current.notes[-1] if current is not None and current.notes else "等待转储器确认"
+    INFO_SUMMARY = True
 
 
 @RegistToolDeltaScreen("endernet_storage_driver.main", is_proxy=True)
 class StorageDriverPanel(ProxyPanelBase):
-    """存储驱动器（`endernet:storage_driver`）。**这是一张空屏，有意如此。**
+    """存储驱动器（`endernet:storage_driver`）：能量条与 10 个盘位。
 
-    User 2026-10-03 裁定：介质的装卸与 Lore 刷新**暂不需要界面**，只保留
-    服务端逻辑，因此本屏不接任何配置控件——它拿到的就是 `ProxyPanelBase`
-    给的那两样（`stat_bar` 在线/离线与详情弹窗）。
-
-    **这不是「配置写入漏了驱动器」**：它的 UI 文档
-    `plans/ui/storage_driver.md` 第 2～8 节仍是空模板，JSON 里也没有任何
-    槽位按钮或介质渲染器，而任务 11 第 36 行禁止对未交接 UI 写逻辑。等
-    那份文档交接、控件到位之后，接法照 `port_panel.ItemPortPanelBase` 那
-    一套（配置走 `port_configure` 的合并语义，或驱动器自己那几条命令）。
-
-    驱动器的**服务端**半边早已存在且不受本屏影响：`DriverStore` 的槽位与
-    介质表、`mount` / `unmount` / `driver_status` / `medium` 四条命令。
+    盘位左右两列、每列从上往下 5 格，和方块正面的盘位一一对应（槽 0～4 左列，5～9
+    右列，与 `server/devices/slot_display.py` 的锚点同序）。不接配置控件：介质装卸
+    由引擎容器完成，服务端 `DriverStore` 照常读槽。
     """
 
 
@@ -235,17 +220,21 @@ class BusItemPanel(ItemPortPanelBase):
 
 @RegistToolDeltaScreen("endernet_memory_slot.main", is_proxy=True)
 class MemorySlotPanel(ProxyPanelBase):
-    """内存槽：只接入公共状态与详情。"""
+    """内存槽：能量条与 10 个槽位，排法同驱动器（左右两组，从上往下是方块上从前往后）。"""
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_input_io.main", is_proxy=True)
 class BusFluidInputPanel(ProxyPanelBase):
     """总线流体存货口：只接入公共状态与详情。"""
 
+    INFO_POWER = False
+
 
 @RegistToolDeltaScreen("endernet_bus_fluid_output_io.main", is_proxy=True)
 class BusFluidOutputPanel(ProxyPanelBase):
     """总线流体取货口：只接入公共状态与详情。"""
+
+    INFO_POWER = False
 
 
 #: `(方块 id, 屏类)`，顺序即注册顺序。**单一来源**：注册、反向断言、

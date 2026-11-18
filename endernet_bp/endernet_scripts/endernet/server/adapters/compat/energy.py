@@ -122,6 +122,26 @@ class EnergyInputs(object):
             self.generators.clear()
             self.api = None
 
+    def stored_en(self, keys):
+        """这些接入口与发电机里存着的 EN 合计（只读）。没有外部能源接口时为 None。"""
+        if self.api is None:
+            return None
+        total = 0
+        for key in keys:
+            generator = self.generators.get(key)
+            if generator is not None:
+                total += int(generator.energy.get_amount())
+                continue
+            buffer = self.buffers.get(key)
+            if buffer is not None:
+                total += buffer.balance()[0]
+        return total
+
+    def buffered_fe(self, key):
+        """一台接入口缓存的 FE；没加载或没有外部能源接口时为 None。"""
+        buffer = self.buffers.get(key)
+        return int(buffer.storage.get_amount()) if buffer is not None else None
+
     def spend(self, keys, demand):
         """Fund the whole deficit atomically; native EN never passes through FE conversion."""
         if self.api is None or not demand:

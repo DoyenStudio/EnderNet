@@ -87,6 +87,8 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
 
     #: 名单与逐槽选物品要看网络库存，因此仍开物品视图。
     VIEW_KIND = VIEW_ITEM
+    #: 接口类设备不画能量条（11-18 作者定）。
+    INFO_POWER = False
     stock = None
 
     #: 本屏对应的方块 id（诊断用）。

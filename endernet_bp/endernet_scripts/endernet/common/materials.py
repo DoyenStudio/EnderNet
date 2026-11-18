@@ -98,6 +98,18 @@ MACHINE_RECIPES = (
 )
 
 
+#: 加工模式的名字：机器界面与 MEI 配方页共用
+MODE_LABELS = {"charge": u"充能", "grind": u"粉碎", "press": u"压印",
+               "assemble": u"封装", "generate": u"燃料发电"}
+
+
+def inputs_of_mode(machine, mode):
+    # type: (str, str) -> int
+    """这台机器在这个模式下最多用几个原料格（界面据此压暗用不到的格子）。"""
+    counts = [len(r.inputs) for r in MACHINE_RECIPES if r.machine == machine and r.mode == mode]
+    return max(counts) if counts else 0
+
+
 class CraftRecipe(object):
     __slots__ = ("id", "output", "count", "inputs", "kind")
 

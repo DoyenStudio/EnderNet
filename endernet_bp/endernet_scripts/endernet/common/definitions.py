@@ -1074,6 +1074,18 @@ TERMINAL_SCREENS = {
     "endernet:factoric_terminal_panel": "endernet_factoric_terminal_panel.main",
 }
 
+#: 没有容器的网络设备右键打开的信息屏（11-18）：能量条与数据行。与终端同一条路——
+#: 服务端 `PushUIRequest` 推开，参数带 `device_ref`；与 `TERMINAL_SCREENS`、
+#: `CONTAINER_SCREENS` 都不相交。值与 `client/ui/devices/info_panels.py` 注册的键逐字相同。
+INFO_SCREENS = {
+    "endernet:dos_network_endpoint": "endernet_dos_network_endpoint.main",
+    "endernet:tiny_network_endpoint": "endernet_tiny_network_endpoint.main",
+    "endernet:parallel_processor": "endernet_parallel_processor.main",
+    "endernet:parallel_processor_connector": "endernet_parallel_processor_connector.main",
+    "endernet:creative_energy_source": "endernet_creative_energy_source.main",
+    ENERGY_INPUT_ID: "endernet_energy_input_interface.main",
+}
+
 #: 哪些容器类方块**有挂上去的脚本屏**（11-07）。键是方块 id，值是屏幕名。
 #:
 #: **与 `TERMINAL_SCREENS` 是两条不同的路**，不要合并：

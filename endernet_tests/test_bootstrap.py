@@ -22,6 +22,7 @@ from endernet.common.protocol import (
     CommandKind,
     CommandSource,
     DeviceCommand,
+    MSG_DEVICE_INFO,
     MSG_DEVICE_STATUS,
     MSG_SESSION_READY,
     Reason,
@@ -2249,6 +2250,40 @@ class TestSyncWiring(unittest.TestCase):
             self.server.sync.stats["commands"],
         )
         self.assertEqual(before, after)
+
+    # -- 设备界面数据（11-18）-----------------------------------------
+
+    def test_the_device_info_reader_is_wired(self):
+        self.assertEqual(self.server.sync._info_of, self.server._sync_info_of)
+
+    def test_an_info_packet_follows_the_session(self):
+        self.build_network()
+        c2s, _ = self.server.sync_port.classes()
+        self.api.dispatch(c2s, self.open_message(self.device_ref()))
+        before = len(self.events.sent)
+
+        self.server.tick()
+
+        infos = [payload["message"] for _pid, payload in self.events.sent[before:]
+                 if payload["message"]["kind"] == MSG_DEVICE_INFO]
+        self.assertEqual(len(infos), 1)
+        self.assertEqual(infos[0]["device_id"], DRIVER)
+        self.assertEqual(infos[0]["rows"], [])
+
+    def test_controller_info_counts_the_network(self):
+        self.build_network()
+        ref = self.server.registry.get(key(1, 65)).ref
+        view = self.server._sync_info_of(ref)
+        runtime = self.server.runtimes.runtime_for(ref)
+        self.assertEqual(view["device_id"], self.TINY)
+        self.assertEqual(view["rows"][0][0], "网络状态")
+        self.assertEqual(view["rows"][1], ["设备", "%d 台" % len(runtime.member_keys())])
+
+    def test_a_stale_generation_has_no_info(self):
+        self.build_network()
+        ref = self.device_ref()
+        stale = DeviceRef(ref.node_key, ref.generation + 1)
+        self.assertIsNone(self.server._sync_info_of(stale))
 
     def test_only_the_leaving_player_loses_his_sessions(self):
         self.build_network()

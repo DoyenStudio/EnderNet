@@ -385,6 +385,7 @@ class SyncMessageTests(unittest.TestCase):
             port_config_message(),
             preview_state_message(),
             preview_chunk_message(),
+            device_info_message(),
         )
 
     def test_every_registered_kind_is_covered_here(self):
@@ -1109,6 +1110,19 @@ def preview_state_message(**overrides):
         fields["packet_count"], fields["missing"], fields["blocked"],
         fields["truncated"], fields["spent"],
     )
+
+
+def device_info_message(**overrides):
+    """一台能源接入口的界面数据（11-18）：能量四个数都在、待确认的判定、两行数据。"""
+    fields = dict(
+        device_id="endernet:energy_input_interface",
+        generation=2,
+        energy={"demand": 40, "supplied": 40, "own": 0, "stored": 6400, "power_ok": True},
+        rows=[["缓存", "12800 FE"], ["本刻供给", "24 EN/t"]],
+        progress=None,
+    )
+    fields.update(overrides)
+    return protocol.DeviceInfoMessage(**fields)
 
 
 def preview_chunk_message(**overrides):

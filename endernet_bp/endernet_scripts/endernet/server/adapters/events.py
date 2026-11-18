@@ -20,6 +20,7 @@
 from ...common.definitions import (
     CONTAINER_SCREENS,
     ENERGY_INPUT_ID,
+    INFO_SCREENS,
     SIX_WAY_ITEM_PORTS,
     TERMINAL_OPEN_LIMIT_SECONDS,
     TERMINAL_SCREENS,
@@ -886,9 +887,10 @@ class ServerEventBinder(object):
         答案；查不到（区块刚加载、还没被发现）就是「认领了、这次打不开」。
 
         另三个终端方块（合成/样板/工厂）的界面键都在 `TERMINAL_SCREENS` 里，没有就不认领——
-        退回通用终端就是替它们悄悄定案。
+        退回通用终端就是替它们悄悄定案。没有容器的网络设备（控制器、处理器、能源）的信息屏
+        （`INFO_SCREENS`）走同一条路，参数同形。
         """
-        ui_key = TERMINAL_SCREENS.get(use.block)
+        ui_key = TERMINAL_SCREENS.get(use.block) or INFO_SCREENS.get(use.block)
         if ui_key is None:
             return None
         record = self.registry.get(use.node_key())

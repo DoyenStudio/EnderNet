@@ -34,6 +34,7 @@ def register_screens():
     from .terminal.panel import CommonTerminalPanel
     from .universal_importer.screen import UniversalImporterScreen
     from .devices.production_panel import PRODUCTION_PANELS
+    from .devices.info_panels import INFO_PANELS
 
     return (
         CommonTerminalPanel,
@@ -52,4 +53,4 @@ def register_screens():
         MemorySlotPanel,
         BusFluidInputPanel,
         BusFluidOutputPanel,
-    ) + PRODUCTION_PANELS
+    ) + PRODUCTION_PANELS + tuple(panel for _, panel in INFO_PANELS)

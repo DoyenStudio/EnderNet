@@ -2,9 +2,10 @@
 """Optional MEI v2 integration, accessed only through its public component."""
 
 from ..common.materials import (
-    MACHINE_BLOCKS, MACHINE_RECIPES, GENERATOR_FUELS, GENERATOR_RATE, FUEL_TICKS,
+    MACHINE_BLOCKS, MACHINE_RECIPES, GENERATOR_FUELS, GENERATOR_RATE, FUEL_TICKS, MODE_LABELS,
 )
 from ..common.resources import ResourceKey
+from .ui.shared.production_gauges import ENERGY_UNIT, energy_display
 
 _BUILT = {}
 _SERVICE = None
@@ -12,8 +13,104 @@ _TEMPLATE_VIEW = None
 TEMPLATE_SCREEN = "endernet_template_terminal_panel.main"
 CRAFTING_CATEGORY = "crafting_table"
 GENERATOR = "endernet:resonance_generator"
-MODE_LABELS = {"charge": u"充能", "grind": u"粉碎", "press": u"压印",
-               "assemble": u"封装", "generate": u"燃料发电"}
+
+# -- 配方行的版式 ------------------------------------------------------------
+#
+# `scripts/gen_mei_recipes.py` 按这里出界面 JSON（`ui/endernet/mei_recipes/`），`build_ui_script`
+# 按同样的控件名找控件，两边只认这一份。部件与机器界面同一套：能量条、进度箭头 / 闪电 / 火焰取
+# `endernet_production_common`，物品格用 MEI 的 20 × 20（`mei_common.item_panel`），悬停说明走 MEI 的
+# 格子悬停。两种版式：
+#
+# 横排（充能器、发电机）：照 MEI 自己的燃料 / 切石机页，内容 150 × 44、整行 188 × 48，按钮竖排在右边
+#
+#     ┌────────────────────────────────────┐
+#     │█  充能 · 4 秒 · 32 EN/t            │   文字行：模式、耗时、功率
+#     │█  [  ] ⚡ [  ]                     │   格子行：原料、进度、产物
+#     └────────────────────────────────────┘
+#
+# 竖排（压印机，照机器界面：原料三格竖排、主料在中间正对箭头）：内容 160 × 68，按钮横排在下面
+# （照 MEI 切石机页），整行 188 × 90
+#
+#     ┌────────────────────────────────────┐
+#     │█ [副料1]  封装 · 4 秒 · 32 EN/t    │
+#     │█ [主料 ]  ━━▶  [  ]                │
+#     │█ [副料2]                           │
+#     └────────────────────────────────────┘
+#                               [按钮][按钮]…
+#
+# 能量条：耗电机器随加工动画往下掉，发电机往上涨。
+
+PAD = 4
+ENERGY_WIDTH = 12
+#: 文字行与格子从能量条右边隔 6 起排，进度部件与两边格子各隔 6
+BODY_X = PAD + ENERGY_WIDTH + 6
+TEXT_Y = 5
+SLOT_SIZE = 20
+GAP = 6
+#: 横排：格子行的 y
+SLOT_Y = 20
+
+
+class RowLayout(object):
+    """一台机器的配方行：界面文件名（命名空间 = `endernet_` + 它）、原料格数、进度部件、进度
+    裁切方向（与机器界面 `ProductionPanel.PROGRESS_DIRECTION` 相同）、有没有产物格、原料是否竖排。"""
+
+    __slots__ = ("machine", "page", "inputs", "progress", "clip", "output", "stacked")
+
+    def __init__(self, machine, page, inputs, progress, clip, output=True, stacked=False):
+        self.machine = machine
+        self.page = page
+        self.inputs = inputs
+        self.progress = progress
+        self.clip = clip
+        self.output = output
+        self.stacked = stacked
+
+    @property
+    def namespace(self):
+        return "endernet_" + self.page
+
+    @property
+    def generating(self):
+        return not self.output
+
+    @property
+    def size(self):
+        """内容区（不含 MEI 的动作按钮）。"""
+        return (160, 68) if self.stacked else (150, 44)
+
+    @property
+    def panel_size(self):
+        """整行：竖排的按钮横排在内容下面（上留 2、按钮条 18），横排的按钮竖排在右边。"""
+        return (188, 2 + self.size[1] + 18) if self.stacked else (188, 48)
+
+    @property
+    def energy_bar(self):
+        """能量条 (x, y, 宽, 高)，上下各留 PAD；刻度区上下左右各让 1 像素（高 34 / 58 都是整格 3 + 1）。"""
+        return (PAD, PAD, ENERGY_WIDTH, self.size[1] - 2 * PAD)
+
+    @property
+    def slot_y(self):
+        """格子行（竖排时是主料那一格）的 y。"""
+        return PAD + SLOT_SIZE if self.stacked else SLOT_Y
+
+
+ROW_LAYOUTS = (
+    RowLayout("endernet:resonance_charger", "resonance_charger_recipes", 1,
+              "progress_icon_bolt", "fromTopToBottom"),
+    RowLayout("endernet:resonance_inscriber", "resonance_inscriber_recipes", 3,
+              "progress_arrow", "fromRightToLeft", stacked=True),
+    RowLayout(GENERATOR, "resonance_generator_recipes", 1,
+              "burn_flame", "fromTopToBottom", output=False),
+)
+LAYOUT_OF = dict((layout.machine, layout) for layout in ROW_LAYOUTS)
+
+
+def recipe_text(data):
+    # type: (dict) -> unicode
+    """配方行的文字：模式深色，耗时与功率浅一档（`§8`）。"""
+    return u"%s§8 · %g 秒 · %d %s/t" % (
+        MODE_LABELS[data["mode"]], data["ticks"] / 20.0, data["power"], ENERGY_UNIT)
 
 try:
     INTEGER_TYPES = (int, long)
@@ -209,30 +306,28 @@ class RecipeInfoPanel(object):
         pass
 
 
-def build_ui_script(ctx, generating=False):
+def build_ui_script(ctx, layout):
     binding = ctx.UI.Binding
     render_slot = ctx.UI.Slots.render_slot
-    input_count = 1 if generating else 3
+    input_count = layout.inputs
+    generating = layout.generating
 
     class MachineRecipeUI(binding.RecipeUIScript):
         def OnCreate(self):
             root = self.RecipeControl
             base = "/wrapper/content/"
-            if generating:
-                self.inputs = [root.GetChildByPath(base + "body/input/0")]
-            else:
-                self.inputs = [root.GetChildByPath(base + "body/input%d/0" % i)
-                               for i in range(input_count)]
+            self.inputs = [root.GetChildByPath(base + "body/input%d/0" % i)
+                           for i in range(input_count)]
+            # Slot bindings control their own visibility, so hide the parent.
+            for i in range(input_count):
+                root.GetChildByPath(base + "body/input%d" % i).SetVisible(i < len(self.Recipe.GetInputs()))
+            if layout.output:
                 self.output = root.GetChildByPath(base + "body/output/0")
-                # Slot bindings control their own visibility, so hide the parent.
-                for i in range(input_count):
-                    root.GetChildByPath(base + "body/input%d" % i).SetVisible(i < len(self.Recipe.GetInputs()))
-                root.GetChildByPath(base + "body/mode").asLabel().SetText(
-                    MODE_LABELS[self.Recipe.Data["mode"]].encode("utf-8"))
+            root.GetChildByPath(base + "body/mode").asLabel().SetText(
+                recipe_text(self.Recipe.Data).encode("utf-8"))
             self.power_mask = root.GetChildByPath(base + "power/bar/mask")
-            progress = "body/flame/mask" if generating else "body/progress/mask"
-            self.progress_mask = root.GetChildByPath(base + progress).asImage()
-            self.progress_mask.SetClipDirection("fromTopToBottom" if generating else "fromRightToLeft")
+            self.progress_mask = root.GetChildByPath(base + "body/progress/mask").asImage()
+            self.progress_mask.SetClipDirection(layout.clip)
             # MEI ticks every 0.2 s; cap long fuel previews at the same 20 s as SkyBlueTech.
             self.period = max(1, min(100, int(self.Recipe.Data["ticks"]) // 4))
             self.energy_shown = None
@@ -243,7 +338,7 @@ def build_ui_script(ctx, generating=False):
             inputs = self.Recipe.GetInputs()
             return render_slot(self.inputs[index], inputs[index] if index < len(inputs) else None)
 
-        if not generating:
+        if layout.output:
             @binding.RecipeBinder.Group(["mei_ui.recipe.output0"])
             def OutputPanel(self, index):
                 return render_slot(self.output, self.Recipe.GetPrimaryOutput())
@@ -252,9 +347,8 @@ def build_ui_script(ctx, generating=False):
         def PowerPanel(self, index):
             data = self.Recipe.Data
             label = u"产能" if generating else u"耗能"
-            unit = "EN" if generating else "FE"
             return RecipeInfoPanel(u"§7%s：§f%d %s/t\n§7合计：§f%d %s" % (
-                label, data["power"], unit, data["ticks"] * data["power"], unit))
+                label, data["power"], ENERGY_UNIT, data["ticks"] * data["power"], ENERGY_UNIT))
 
         @binding.RecipeBinder.Group(["mei_ui.recipe.progress"])
         def ProgressPanel(self, index):
@@ -266,9 +360,8 @@ def build_ui_script(ctx, generating=False):
             ratio = float(ticks % (self.period + 1)) / self.period
             self.progress_mask.SetSpriteClipRatio(ratio if generating else 1.0 - ratio)
             level = ratio if generating else 1.0 - ratio
-            # Match SkyBlueTech's 17 segments in a 52 px inner track.
-            segments = max(1 if level > 0 else 0, int(level * 17 + 0.5))
-            shown = 3.0 * segments / 52.0
+            # 与机器界面同一套刻度：整格 3 像素
+            shown = energy_display(level, 1.0, layout.energy_bar[3] - 2, generating)[0]
             if shown != self.energy_shown:
                 self.power_mask.SetFullSize("y", {"followType": "parent", "relativeValue": shown})
                 self.energy_shown = shown
@@ -316,14 +409,11 @@ def build_extension(base):
                         if token:
                             self.transfer_tokens.append(token)
             registry = ctx.Registry.SourceRegistry
-            scripts = {False: build_ui_script(ctx), True: build_ui_script(ctx, True)}
             for index, machine in enumerate(MACHINE_BLOCKS):
-                layout = "EnderNetMeiFuel" if machine.id == GENERATOR else "EnderNetMei"
-                if machine.id == "endernet:resonance_charger":
-                    layout = "EnderNetMeiCharge"
+                layout = LAYOUT_OF[machine.id]
                 category = ctx.Types.RecipeCategory(
                     category_id=machine.id, name_key="tile.%s.name" % machine.id,
-                    icon=(machine.id, 0), control_def=layout + ".RECIPES_GRID",
+                    icon=(machine.id, 0), control_def=layout.namespace + ".RECIPES_GRID",
                     stations=ctx.Registry.ItemFactory.GetStacksFromIds([machine.id]),
                     sort_index=100 + index,
                 )
@@ -334,7 +424,7 @@ def build_extension(base):
                 self.registered.append(machine.id)
                 if not registry.RegisterSource(source):
                     raise ValueError("Cannot register MEI source: %s" % machine.id)
-                if not ctx.Registry.RecipeUIManager.RegisterScript(machine.id, scripts[machine.id == GENERATOR]):
+                if not ctx.Registry.RecipeUIManager.RegisterScript(machine.id, build_ui_script(ctx, layout)):
                     raise ValueError("Cannot register MEI UI: %s" % machine.id)
 
         def OnUnload(self, ctx):
