@@ -785,7 +785,8 @@ class TestImportFlow(CraftingFixture):
         self.assertTrue(self.craft.on_import())
         self.assertEqual(len(self.picker_calls), 1)
         ids, callback = self.picker_calls[0]
-        self.assertEqual(sorted(ids), ["minecraft:sand", "minecraft:stone"])
+        # 选择窗按需拉网络来源：交过去的是提供函数，取一次看内容
+        self.assertEqual(sorted(ids()), ["minecraft:sand", "minecraft:stone"])
         self.assertIsNotNone(callback)
 
     def cache_feed(self, view):
@@ -962,7 +963,7 @@ class TestFailures(CraftingFixture):
         self.assertIn("清空", text)
 
     def test_no_capacity_says_the_backpack_is_full(self):
-        self.assertEqual(self.run_rejected(Reason.NO_CAPACITY), "背包放不下")
+        self.assertEqual(self.run_rejected(Reason.NO_CAPACITY), "背包空间不足")
 
     def test_no_recipe_and_insufficient_stock_are_distinct(self):
         no_recipe = self.run_rejected(Reason.CRAFT_NO_RECIPE)

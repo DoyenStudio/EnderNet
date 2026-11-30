@@ -353,7 +353,7 @@ class PreviewService(object):
             return CommandResult.rejected(request_id, [
                 BlockReason(
                     Reason.NO_CAPACITY,
-                    u"正在计算的预览太多，请稍后再试",
+                    u"预览请求过多，请稍候",
                 )
             ])
         if len(self._jobs) >= self.policy.max_per_network:
@@ -361,7 +361,7 @@ class PreviewService(object):
             return CommandResult.rejected(request_id, [
                 BlockReason(
                     Reason.NO_CAPACITY,
-                    u"正在计算的预览太多，请稍后再试",
+                    u"预览请求过多，请稍候",
                 )
             ])
 
@@ -494,18 +494,18 @@ class PreviewService(object):
         job = self._jobs.get(preview_id)
         if job is None:
             return None, None, [
-                BlockReason(Reason.STALE_VERSION, u"这份预览已经不存在了，请重新预览")
+                BlockReason(Reason.STALE_VERSION, u"预览已失效，请重试")
             ]
         if job.consumed:
             return None, None, [
-                BlockReason(Reason.DUPLICATE_REQUEST, u"这份预览已经用过了，请重新预览")
+                BlockReason(Reason.DUPLICATE_REQUEST, u"预览已使用，请重试")
             ]
         session_id = getattr(source, "session_id", "")
         player_id = getattr(source, "player_id", "")
         if (job.session_id and job.session_id != session_id) or \
                 (job.player_id and job.player_id != player_id):
             return None, None, [
-                BlockReason(Reason.SESSION_INVALID, u"预览已失效，请重新预览")
+                BlockReason(Reason.SESSION_INVALID, u"预览已失效，请重试")
             ]
         #: 预览是**每网络一份**的，因此「这张网络吗」由 `self.network_id`
         #: 回答；`CommandSource` 上没有网络字段（会话已经是权威，命令不再
@@ -513,7 +513,7 @@ class PreviewService(object):
         #: 网络标识可能变，那正是这条要拦的情形。
         if job.network_id and self.network_id and job.network_id != self.network_id:
             return None, None, [
-                BlockReason(Reason.WRONG_NETWORK, u"预览已失效，请重新预览")
+                BlockReason(Reason.WRONG_NETWORK, u"预览已失效，请重试")
             ]
         #: 目标与数量**必须与预览时逐字相同**。这里用的是**预览记下来的**
         #: 那一对，不是客户端这回带上来的——客户端回显只用于比对，
@@ -522,21 +522,21 @@ class PreviewService(object):
             return None, None, [
                 BlockReason(
                     Reason.BAD_PARAMETER,
-                    u"订单与预览不一致，请重新预览",
+                    u"订单与预览不一致，请重试",
                 )
             ]
         if self._tick - job.created_tick >= self.policy.ttl_ticks:
             self._drop(preview_id)
             self.stats["expired"] += 1
             return None, None, [
-                BlockReason(Reason.STALE_VERSION, u"这份预览过期了，请重新预览")
+                BlockReason(Reason.STALE_VERSION, u"预览已过期，请重试")
             ]
         # **「还没算完」与「缺料」分开报。** 两者都拒，但一句话说不清就会把
         # 玩家引去查材料——而真相只是「等一下」。契约第 6 节的验收表要求
         # 分辨这两种情形。
         if job.status == PlanStatus.RUNNING or job.delivery is None:
             return None, None, [
-                BlockReason(Reason.STALE_VERSION, u"这份预览还没算完，请稍等")
+                BlockReason(Reason.STALE_VERSION, u"正在计算，请稍候")
             ]
         if not job.delivery["state"]["submit_ok"]:
             return None, None, [
@@ -652,7 +652,7 @@ class PreviewService(object):
         被受理的那一刻就能发出去，而不是等算完。
         """
         state = self._base_state(job)
-        state["detail"] = u"正在计算订单所需的原料"
+        state["detail"] = u"正在计算原料..."
         #: `chunks` 而不是 `rows`：**分批只有这一个权威**。让 hub 拿行自己
         #: 再切一次，两边的批大小就会在边界上分家，而那种偏差的表现是
         #: 「客户端永远在等最后一片」——状态头报一个数、实际发另一个数。
@@ -666,7 +666,7 @@ class PreviewService(object):
         if plan is None:
             # 取消或被求解上限中止。**都不是「没有缺料」**：明确说出来，
             # 否则界面会显示一份空的「所需原料」并让人以为可以下单。
-            state["detail"] = u"这次预览没能算出一份完整的计划，请重新预览"
+            state["detail"] = u"规划失败，请重新预览"
             state["submit_ok"] = False
             return {"state": state, "chunks": ()}
         state["plan_digest"] = plan.digest()
@@ -744,15 +744,13 @@ class PreviewService(object):
         # type: (object, object, list, bool) -> str
         """给人看的一句话。**不把三种阻塞混成一种**（契约第 6 节）。"""
         if truncated:
-            return u"原料行超过 %d 行，只显示了前 %d 行，因此不能下单" % (
-                self.policy.max_rows, self.policy.max_rows,
-            )
+            return u"原料超过 %d 项，无法下单" % (self.policy.max_rows,)
         if blocked:
-            return u"有 %d 种原料凑不齐，不能下单" % (len(blocked),)
+            return u"缺少 %d 种原料" % (len(blocked),)
         if job.status == PlanStatus.COMPLETE:
-            return u"原料齐备，可以下单"
+            return u"原料充足"
         progress = job.job.progress()
-        return progress.get("detail") or u"这份计划不能下单"
+        return progress.get("detail") or u"无法下单"
 
     def _inventory_version(self):
         # type: () -> int

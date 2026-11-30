@@ -189,7 +189,7 @@ class TunnelService(object):
         动作。"""
         self.panels.register_kind(PART_KIND_TUNNEL)
         card = self.definitions.get_tool(CONFIG_CARD_ID).label
-        hint = "要手持%s" % (card,)
+        hint = "请手持%s" % (card,)
         intents.register(
             ACTION_TUNNEL_INPUT, self.card_input, self.is_card, hint,
             any_block=True, needs_hit=False,
@@ -394,17 +394,17 @@ class TunnelService(object):
         endpoint = self._config_of(part_key)
         if endpoint is not None and endpoint[1] == ROLE_INPUT:
             freq = endpoint[0]
-            message = "已记下这块输入的频率 #%s" % (freq,)
+            message = "已记录频率 #%s" % (freq,)
         else:
             freq = self._new_frequency()
             if freq is None:
                 return IntentResult(
-                    False, REASON_NO_FREE_FREQUENCY, "没有空闲的频率了", CARD_TITLE)
+                    False, REASON_NO_FREE_FREQUENCY, "无可用频率", CARD_TITLE)
             if not self._write_tunnel(part_key, freq, ROLE_INPUT):
                 return IntentResult(
-                    False, REASON_TUNNEL_WRITE_FAILED, "没有写进去，请再试一次", CARD_TITLE)
+                    False, REASON_TUNNEL_WRITE_FAILED, "操作失败，请重试", CARD_TITLE)
             self.stats["frequencies_issued"] += 1
-            message = "已设为输入，频率 #%s，已存入配置卡" % (freq,)
+            message = "已设为输入（#%s）" % (freq,)
         return self._write_card(context, freq, REASON_TUNNEL_INPUT, message)
 
     def card_output(self, context):
@@ -412,28 +412,28 @@ class TunnelService(object):
         """右键：把点中的隧道设为卡里那个频率的输出。"""
         part_key = self._tunnel_hit(context)
         if part_key is None:
-            return IntentResult(False, REASON_NOT_A_TUNNEL, "没有点中 P2P 隧道", CARD_TITLE)
+            return IntentResult(False, REASON_NOT_A_TUNNEL, "未点中 P2P 隧道", CARD_TITLE)
         card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
         if card is None:
-            return IntentResult(False, REASON_CARD_UNREADABLE, "读不到配置卡，请再试一次", CARD_TITLE)
+            return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
         freq = parse_freq(card.get("freq")) if card.get(CARD_KIND) == CARD_KIND_TUNNEL else None
         if freq is None:
             return IntentResult(
                 False, REASON_CARD_EMPTY,
-                "配置卡是空白的：先潜行右键一块隧道把它设为输入", CARD_TITLE)
+                "配置卡为空，请先潜行右键设输入", CARD_TITLE)
         if self._config_of(part_key) == (freq, ROLE_INPUT):
             return IntentResult(
-                False, REASON_ALREADY_INPUT, "这块就是频率 #%s 的输入" % (freq,), CARD_TITLE)
+                False, REASON_ALREADY_INPUT, "已是频率 #%s 的输入端" % (freq,), CARD_TITLE)
         if not self._write_tunnel(part_key, freq, ROLE_OUTPUT):
             return IntentResult(
-                False, REASON_TUNNEL_WRITE_FAILED, "没有写进去，请再试一次", CARD_TITLE)
+                False, REASON_TUNNEL_WRITE_FAILED, "操作失败，请重试", CARD_TITLE)
         outputs = len([role for role in self._groups.get(freq, {}).values() if role == ROLE_OUTPUT])
-        message = "已设为输出，频率 #%s（本组 %d 个输出）" % (freq, outputs)
+        message = "已设为输出（#%s，共 %d 个输出）" % (freq, outputs)
         state = self.group_state(freq)
         if state == GROUP_NO_INPUT:
-            message += "；本组的输入不在或没加载，暂不连通"
+            message += "（输入端离线）"
         elif state == GROUP_MULTIPLE_INPUTS:
-            message += "；本组有不止一个输入，整组不通，请重设输入"
+            message += "（输入端冲突，请重设）"
         return IntentResult(True, REASON_TUNNEL_OUTPUT, message, CARD_TITLE)
 
     def _tunnel_hit(self, context):
@@ -467,10 +467,10 @@ class TunnelService(object):
             context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY, value, self.card_tip(freq)
         ):
             if reason == REASON_TUNNEL_INPUT:
-                message += "（配置卡没有写进去，请再潜行右键一次）"
+                message += "（配置卡写入失败，请重试）"
                 return IntentResult(True, reason, message, CARD_TITLE)
             return IntentResult(
-                False, REASON_CARD_WRITE_FAILED, "配置卡没有写进去，请再试一次", CARD_TITLE)
+                False, REASON_CARD_WRITE_FAILED, "配置卡写入失败，请重试", CARD_TITLE)
         return IntentResult(True, reason, message, CARD_TITLE)
 
     def card_tip(self, freq):

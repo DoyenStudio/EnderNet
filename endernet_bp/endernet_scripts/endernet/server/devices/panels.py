@@ -188,7 +188,7 @@ class PanelService(object):
             guard.forbid(GUARD_ADD_CABLE, HOLDER_IDS, CABLE_IDS, unless_sneaking=True)
             guard.forbid(GUARD_PANEL_ITEM, items=PANEL_ITEM_IDS, unless_sneaking=False)
         intents.register(
-            ACTION_PLACE_PANEL, self.place, self.is_panel_item, "要手持一块终端面板",
+            ACTION_PLACE_PANEL, self.place, self.is_panel_item, "请手持面板",
             any_block=True, needs_hit=False, silent=True,
         )
         intents.register(

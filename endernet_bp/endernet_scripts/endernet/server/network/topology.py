@@ -243,13 +243,13 @@ class CoreVerdict(object):
 
 #: 核心违规的原因码与玩家话（13 §3 的表）。
 _CORE_REASONS = {
-    BasebandState.NONE: (Reason.BASEBAND_NONE, "网络中没有网络基带"),
+    BasebandState.NONE: (Reason.BASEBAND_NONE, "缺少网络基带"),
     BasebandState.TOO_LARGE: (
         Reason.BASEBAND_TOO_LARGE,
-        "网络基带超出 %d×%d×%d 的范围" % (CORE_MAX_SPAN, CORE_MAX_SPAN, CORE_MAX_SPAN),
+        "基带超出 %d×%d×%d 限制" % (CORE_MAX_SPAN, CORE_MAX_SPAN, CORE_MAX_SPAN),
     ),
-    BasebandState.SPLIT: (Reason.BASEBAND_SPLIT, "网络里有多组互不相连的网络基带"),
-    BasebandState.CROSS: (Reason.BASEBAND_CROSS, "网络基带不能摆成十字形"),
+    BasebandState.SPLIT: (Reason.BASEBAND_SPLIT, "存在多组分离的基带"),
+    BasebandState.CROSS: (Reason.BASEBAND_CROSS, "基带不可摆成十字形"),
 }
 
 
@@ -361,18 +361,18 @@ class ComponentInfo(_SortedMixin):
 
     def reason_list(self):
         out = list(self.reasons)
-        unloaded_text = "网络中有 %d 台设备所在区块未加载" % (
+        unloaded_text = "有 %d 台设备区块未加载" % (
             len(self.members) - len(self.loaded_members),
         )
         if self.pending:
-            out.append(BlockReason(Reason.REBUILDING, "网络正在刷新，请稍候"))
+            out.append(BlockReason(Reason.REBUILDING, "网络刷新中"))
         if self.controller_state == ControllerState.NONE:
-            out.append(BlockReason(Reason.NO_CONTROLLER, "网络中没有控制器"))
+            out.append(BlockReason(Reason.NO_CONTROLLER, "缺少控制器"))
         elif self.controller_state == ControllerState.CONFLICT:
             out.append(
                 BlockReason(
                     Reason.CONTROLLER_CONFLICT,
-                    "网络中有 %d 个控制器，只能保留一个" % (len(self.controllers),),
+                    "控制器冲突（共 %d 个）" % (len(self.controllers),),
                 )
             )
         elif self.controller_state == ControllerState.UNKNOWN and self.partial:
@@ -383,7 +383,7 @@ class ComponentInfo(_SortedMixin):
             code, text = _CORE_REASONS[core_state]
             out.append(BlockReason(code, text))
         if self.controller_attached is False:
-            out.append(BlockReason(Reason.CONTROLLER_DETACHED, "控制器没有贴着网络基带"))
+            out.append(BlockReason(Reason.CONTROLLER_DETACHED, "控制器未贴靠基带"))
         if self.partial and self.controller_state != ControllerState.UNKNOWN:
             # 2026-11-09 作者改定：有成员所在区块未加载，整网离线（见 `is_runnable`）。
             out.append(BlockReason(Reason.UNLOADED_MEMBER, unloaded_text))

@@ -118,10 +118,10 @@ ACTION_FILL = "craft_fill"
 #: （见模块文档的已知缺项）。文案按 `plans/ui/crafting_terminal_panel.md`
 #: 第 5 节确认过的口径写。
 REASON_TEXTS = {
-    Reason.CRAFT_GRID_OCCUPIED: "九宫格里还有物品，先点「清空」再导入",
-    Reason.CRAFT_NO_RECIPE: "这个产物查不到工作台配方",
-    Reason.NO_CAPACITY: "背包放不下",
-    Reason.INSUFFICIENT_STOCK: "九宫格的原料不满足这条配方",
+    Reason.CRAFT_GRID_OCCUPIED: "请先清空合成格",
+    Reason.CRAFT_NO_RECIPE: "未找到对应配方",
+    Reason.NO_CAPACITY: "背包空间不足",
+    Reason.INSUFFICIENT_STOCK: "合成格原料不足",
 }
 
 #: 留多少条回执供诊断。与 `panel.RECEIPT_MEMORY` 同一口径与同一理由：
@@ -350,7 +350,7 @@ class CraftingView(object):
         if self.closed or not self.client.has_session():
             return False
         return show_select_item_window(
-            self.screen, self._network_item_ids(), self.on_product_chosen)
+            self.screen, self._network_item_ids, self.on_product_chosen)
 
     def _network_item_ids(self):
         # type: () -> list

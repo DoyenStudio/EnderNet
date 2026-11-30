@@ -383,7 +383,7 @@ class TestChunks(PreviewCase):
         self.assertTrue(state["truncated"])
         self.assertFalse(state["submit_ok"], "算不全就不许下单")
         self.assertEqual(state["row_count"], 1)
-        self.assertIn(u"行", state["detail"])
+        self.assertIn(u"项", state["detail"])
 
 
 # -- 提交闸 ----------------------------------------------------------------
@@ -420,7 +420,7 @@ class TestConsume(PreviewCase):
         _t, _a, reasons = self.service.consume(preview_id, source, BLOCK, 1)
         self.assertEqual([reason.code for reason in reasons],
                          [Reason.STALE_VERSION])
-        self.assertIn(u"还没算完", reasons[0].detail)
+        self.assertIn(u"正在计算", reasons[0].detail)
 
     def test_the_same_preview_cannot_be_used_twice(self):
         """**换一个 `request_id`、拿同一份预览再下一次**——去重账本管不了

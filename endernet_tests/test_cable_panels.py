@@ -926,7 +926,7 @@ class TestWrenchOnAHolder(unittest.TestCase):
         result = rig.send(payload_for(key(0), GLASS, ACTION_CUT, (px(15), 0.5, 0.5), "east"))
         self.assertTrue(result.message, "光缆上点中面板照旧提示")
         missed = rig.send(payload_for(key(0), GLASS, ACTION_CUT, (0.05, 0.95, 0.5), "north"))
-        self.assertEqual((missed.reason, missed.message), (REASON_MISSED, "没有点中光缆"))
+        self.assertEqual((missed.reason, missed.message), (REASON_MISSED, "未点中光缆"))
 
 
 # -- 打开面板 ------------------------------------------------------------------
@@ -1489,7 +1489,7 @@ class TestHolderThroughTheServer(unittest.TestCase):
         status = self.rig.status(ref)
         self.assertFalse(status.is_online)
         self.assertEqual([(r.code, r.detail) for r in status.reasons],
-                         [(Reason.PART_NOT_ON_CABLE, "面板没有接在光缆上")], "只报这一条")
+                         [(Reason.PART_NOT_ON_CABLE, "面板未连接光缆")], "只报这一条")
         return status
 
     def test_a_panel_on_a_holder_says_it_is_not_on_a_cable(self):
@@ -1567,7 +1567,7 @@ class TestHolderThroughTheServer(unittest.TestCase):
         self.assertEqual([sound[1:3] for sound in rig.sounds], [("dig.stone", (0.5, 64.5, -0.5))],
                          "放成功播一次原版放置音效")
         self.assertEqual(rig.server.event_binder.use_guard.rules(),
-                         ["open", "add_cable", "panel_item", "network_view"])
+                         ["open", "add_cable", "panel_item", "network_view", "production"])
         self.assertEqual(rig.server.event_binder.openers.names(), ["terminal", "panel"])
         payload = rig.server.slot_displays.answer(key(0, z=-1))
         # 底座上的面板不入网，外观是离线屏幕（2026-11-13）
