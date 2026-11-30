@@ -1,0 +1,98 @@
+{
+    "groups": [
+        {
+            "group_name": "itemGroup.name.endernet_controllers",
+            "icon": "endernet:ender_network_endpoint",
+            "list": [
+                "endernet:dos_network_endpoint",
+                "endernet:tiny_network_endpoint",
+                "endernet:ender_network_endpoint"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_basebands",
+            "icon": "endernet:network_baseband_8",
+            "list": [
+                "endernet:network_baseband_8",
+                "endernet:network_baseband_16",
+                "endernet:network_baseband_32"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_cables",
+            "icon": "endernet:ender_cable",
+            "list": [
+                "endernet:ender_glass_cable",
+                "endernet:ender_cable",
+                "endernet:ender_dense_cable"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_terminals",
+            "icon": "endernet:common_terminal_panel",
+            "list": [
+                "endernet:common_terminal_panel",
+                "endernet:crafting_terminal_panel",
+                "endernet:template_terminal_panel",
+                "endernet:factoric_terminal_panel",
+                "endernet:common_terminal_part",
+                "endernet:crafting_terminal_part",
+                "endernet:template_terminal_part",
+                "endernet:factoric_terminal_part"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_buses",
+            "icon": "endernet:bus_item_io",
+            "list": [
+                "endernet:bus_item_io",
+                "endernet:bus_item_input_io",
+                "endernet:bus_item_output_io",
+                "endernet:bus_fluid_io",
+                "endernet:bus_fluid_input_io",
+                "endernet:bus_fluid_output_io",
+                "endernet:bus_template_io"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_storage_media",
+            "icon": "endernet:harddisk_16",
+            "list": [
+                "endernet:singleside_tape",
+                "endernet:doubleside_tape",
+                "endernet:database_compressed_tape",
+                "endernet:softdisk_1k",
+                "endernet:softdisk_4k",
+                "endernet:harddisk_1k",
+                "endernet:harddisk_4k",
+                "endernet:harddisk_16"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_memories",
+            "icon": "endernet:memory_256k",
+            "list": [
+                "endernet:memory_128b",
+                "endernet:memory_256b",
+                "endernet:memory_512b",
+                "endernet:memory_1k",
+                "endernet:memory_4k",
+                "endernet:memory_16k",
+                "endernet:memory_64k",
+                "endernet:memory_256k"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_circuits",
+            "icon": "endernet:engineering_chip",
+            "list": [
+                "endernet:logic_circuit",
+                "endernet:calculation_circuit",
+                "endernet:engineering_circuit",
+                "endernet:logic_chip",
+                "endernet:calculation_chip",
+                "endernet:engineering_chip"
+            ]
+        }
+    ]
+}

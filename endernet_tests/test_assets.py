@@ -594,6 +594,70 @@ class TestCreativeTab(AssetFixture):
             payload = self.read_block_json(device_id)
             self.assertEqual(payload["minecraft:block"]["description"]["category"], "none")
 
+    def test_creative_tab_icon_exists(self):
+        """分页图标如果非空，必须指向资源包里真实存在的 png。"""
+        tab_path = os.path.join(REPO, "endernet_bp", "netease_tab",
+                                "endernet_category_config.json")
+        tab = read_json(tab_path)
+        for category in tab["category"]:
+            icon = category.get("icon", "")
+            self.assertTrue(icon, "分页 %s 未配置图标" % category["name"])
+            png_path = os.path.join(RP_ROOT, icon + ".png")
+            self.assertTrue(
+                os.path.isfile(png_path),
+                "分页 %s 的图标文件不存在：%s" % (category["name"], png_path),
+            )
+
+    def test_creative_groups_valid_and_localized(self):
+        """创造栏分组需满足网易引擎约束：每组至少 2 项、图标在组内、成员唯一且可显示、有中文名。"""
+        group_path = os.path.join(REPO, "endernet_bp", "netease_group",
+                                  "endernet_group_config.json")
+        config = read_json(group_path)
+        groups = config.get("groups", [])
+        self.assertTrue(groups, "netease_group 至少应包含一个分组")
+
+        lang_path = os.path.join(RP_ROOT, "texts", "zh_CN.lang")
+        lang = {}
+        with io.open(lang_path, "r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                lang[key.strip()] = value.strip()
+
+        creative_ids = (set(self.all_block_ids) - set(self.holder_ids)) | set(self.item_ids)
+        seen_groups = set()
+        seen_items = {}
+        for group in groups:
+            name = group["group_name"]
+            items = group["list"]
+            icon = group["icon"]
+            self.assertTrue(
+                name.startswith("itemGroup.name.endernet_"),
+                "分组名必须带 endernet_ 前缀以避开原版保留名：%s" % name,
+            )
+            self.assertNotIn(name, seen_groups, "重复分组名：%s" % name)
+            seen_groups.add(name)
+            self.assertIn(name, lang, "分组缺少中文名：%s" % name)
+            self.assertTrue(lang[name], "分组中文名为空：%s" % name)
+            self.assertGreaterEqual(
+                len(items), 2, "分组 %s 少于 2 项会注册失败" % name
+            )
+            self.assertIn(
+                icon, items, "分组 %s 的图标 %s 必须在 list 内" % (name, icon)
+            )
+            for item_id in items:
+                self.assertIn(
+                    item_id, creative_ids,
+                    "分组 %s 包含无效或非创造栏成员：%s" % (name, item_id),
+                )
+                self.assertNotIn(
+                    item_id, seen_items,
+                    "成员 %s 同时出现在 %s 与 %s" % (item_id, seen_items.get(item_id), name),
+                )
+                seen_items[item_id] = name
+
 
 def declared_containers():
     """`gen_blocks.CONTAINERS` 的读数。
