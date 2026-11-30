@@ -21,7 +21,14 @@
 """
 
 from ...common.identity import FACING_NAMES, ChunkKey, NodeKey, PartKey  # noqa: F401 (NodeKey 仅用于 # type: 注释)
-from ...common.resources import ResourceKey, item_dict_for_drop, item_dict_from_key
+from ...common.resources import (
+    ResourceKey,
+    is_empty_item,
+    item_dict_for_drop,
+    item_dict_from_key,
+    item_key_from_dict,
+    normalize_engine_item,
+)
 from ...common.resources import item_codec
 from .engine_text import engine_item_data, engine_text
 
@@ -469,6 +476,26 @@ class ToolDeltaWorldAdapter(object):
 
         for block_id in sorted(block_ids):
             AddBlocksToBlockRemoveListener(set([block_id]))
+
+    def read_container_items(self, node_key):
+        # type: (NodeKey) -> list
+        """读出一个方块容器里全部非空槽位的 `(ResourceKey, count)`，扳手拆容器设备前取出内容用。"""
+        from mod.server.extraServerApi import GetEngineCompFactory, GetLevelId
+
+        comp = GetEngineCompFactory().CreateItem(GetLevelId())
+        position = node_key.as_tuple()
+        size = int(comp.GetContainerSize(position, node_key.dimension) or 0)
+        items = []
+        for slot in range(size):
+            raw = comp.GetContainerItem(position, slot, node_key.dimension, True)
+            data = normalize_engine_item(raw)
+            if is_empty_item(data):
+                continue
+            count = int(data.get("count", 0))
+            if count <= 0:
+                continue
+            items.append((item_key_from_dict(data), count))
+        return items
 
     def drop_items_at(self, node_key, items):
         # type: (tuple, list) -> int

@@ -1171,6 +1171,7 @@ class ServerBootstrap(object):
             push_event=self.push,
             clock=self.clock,
             items=self.item_exchange,
+            before_remove=self._before_wrench_remove,
         )
         #: 光缆面板（阶段 D，13 §7）：「挂面板」「底座换光缆」两个动作登记进同一张分派表；
         #: 打开面板登记进事件适配器的右键开界面入口（`event_binder.openers`，与整方块终端同一个
@@ -2793,6 +2794,9 @@ class ServerBootstrap(object):
                 elif change.kind in (ChangeKind.REMOVED, ChangeKind.UNLOADED):
                     self._energy_nodes.discard(key)
                     self.energy_inputs.unload(key)
+            if self.production is not None and change.kind == ChangeKind.REMOVED:
+                key = change.node_key
+                self.production.on_removed(key.dimension, key.x, key.y, key.z)
             # 样板提供者状态也从**同一批变化**推导（07）。它按能力判定
             # 谁是提供者，因此非提供者的变化在这里是空操作。
             self.patterns.observe(change)
@@ -2840,6 +2844,13 @@ class ServerBootstrap(object):
             self._recent_changes = changes
 
     # -- 光缆面板（阶段 D，13 §7）---------------------------------------
+
+    def _before_wrench_remove(self, node_key, device_id):
+        # type: (NodeKey, str) -> None
+        """扳手拆生产机器前先收尾流水账，防止加工中的原料或产物卡在账里。"""
+        if self.production is not None:
+            self.production.on_try_destroy(
+                node_key.dimension, node_key.x, node_key.y, node_key.z, device_id)
 
     def _on_part_detached(self, change):
         # type: (object) -> None

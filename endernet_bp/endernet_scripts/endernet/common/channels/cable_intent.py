@@ -88,6 +88,7 @@ from ..definitions import (
     CABLES,
     CONFIG_CARD_ID,
     CONTAINER_SCREENS,
+    DEVICES,
     PART_HOLDERS,
     PARTS,
     TERMINAL_SCREENS,
@@ -151,9 +152,13 @@ WIRELESS_CONNECTOR_IDS = frozenset([WIRELESS_CONNECTOR_ID])
 CABLE_IDS = frozenset(definition.id for definition in CABLES)
 #: 面板底座（2026-11-10）
 HOLDER_IDS = frozenset(definition.id for definition in PART_HOLDERS)
-#: 按面的方块：光缆与面板底座。扳手只对它们起作用；客户端的方块使用事件（不带面）也只
-#: 对它们接管，别的方块要等同一刻随后带面的物品事件
+#: 按面的方块：光缆与面板底座。扳手不潜行切断只对它们起作用；客户端的方块使用事件
+#: （不带面）也对它们及扳手可拆的整方块设备接管
 FACED_BLOCK_IDS = CABLE_IDS | HOLDER_IDS
+#: 整方块网络设备（不含矿石等非设备方块）
+WHOLE_DEVICE_IDS = frozenset(definition.id for definition in DEVICES)
+#: 扳手潜行右键可拆除的全部网络方块（光缆、面板底座与所有整方块网络设备）
+WRENCH_DISMANTLE_IDS = FACED_BLOCK_IDS | WHOLE_DEVICE_IDS
 #: 能挂面板的方块（玻璃、普通光缆与面板底座；致密不挂，13 §0-8）。服务端右键开界面时只对
 #: 它们求交找面板（`server/devices/panels.py::claim_open`）
 PANEL_HOST_IDS = frozenset(
@@ -183,9 +188,13 @@ def action_for(item_id, sneaking, block=None):
     空手与别的物品一律不管：右键面板开界面由服务端的原版事件判（模块说明「打开面板不是意图」）。
     """
     if item_id == WRENCH_ID:
+        if sneaking:
+            if block is not None and block not in WRENCH_DISMANTLE_IDS:
+                return None
+            return ACTION_DISMANTLE
         if block is not None and block not in FACED_BLOCK_IDS:
             return None
-        return ACTION_DISMANTLE if sneaking else ACTION_CUT
+        return ACTION_CUT
     if block is None:
         return None
     if item_id == CONFIG_CARD_ID:
@@ -272,8 +281,8 @@ def parse_intent(data):
     face = _text(data["face"], "face", allow_empty=True)
     if face and face not in FACING_NAMES:
         raise ValueError("face 必须是面名或空，得到 %r" % (face,))
-    origin = _finite(data["origin"], "origin")
-    direction = _finite(data["direction"], "direction")
+    origin = finite_triple(data["origin"], "origin")
+    direction = finite_triple(data["direction"], "direction")
     if not any(direction):
         raise ValueError("direction 不能是零向量")
     return CableIntent(pos, block, item, action, origin, direction, face)
@@ -302,7 +311,7 @@ def _integers(value, label):
     return tuple(out)
 
 
-def _finite(value, label):
+def finite_triple(value, label):
     out = []
     for item in _triple(value, label):
         if isinstance(item, bool) or not isinstance(item, _INT_TYPES + (float,)):

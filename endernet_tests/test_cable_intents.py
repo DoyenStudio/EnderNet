@@ -30,10 +30,12 @@ from endernet.server.devices.cable_intents import (
     REASON_BLOCK_MISMATCH,
     REASON_CABLE_REMOVED,
     REASON_CUT,
+    REASON_DEVICE_REMOVED,
     REASON_JOINED,
     REASON_MISSED,
     REASON_NO_PLAYER,
     REASON_NOT_A_CABLE,
+    REASON_NOT_A_DEVICE,
     REASON_NO_PANEL,
     REASON_NOT_READY,
     REASON_NOTHING_TO_CUT,
@@ -175,7 +177,13 @@ class TestPayload(unittest.TestCase):
         self.assertEqual(action_for(WRENCH_ID, False), ACTION_CUT)
         self.assertEqual(action_for(WRENCH_ID, True), ACTION_DISMANTLE)
         self.assertEqual(action_for(WRENCH_ID, True, HOLDER), ACTION_DISMANTLE, "底座也收扳手")
+        self.assertEqual(action_for(WRENCH_ID, True, BB8), ACTION_DISMANTLE, "潜行扳手支持整方块网络设备")
+        self.assertEqual(action_for(WRENCH_ID, True, "endernet:storage_driver"), ACTION_DISMANTLE)
+        self.assertEqual(action_for(WRENCH_ID, True, "endernet:resonance_charger"), ACTION_DISMANTLE)
+        self.assertIsNone(action_for(WRENCH_ID, False, BB8), "不潜行扳手不接管整方块设备")
+        self.assertIsNone(action_for(WRENCH_ID, True, "endernet:end_resonance_ore"), "矿石不是网络设备")
         self.assertIsNone(action_for(WRENCH_ID, False, "minecraft:stone"), "扳手只对光缆与底座")
+        self.assertIsNone(action_for(WRENCH_ID, True, "minecraft:stone"))
         self.assertIsNone(action_for("", False))
         self.assertIsNone(action_for(TERM_PART, False), "不给被点的光缆就只认扳手（阶段 D 的分支见 test_cable_panels）")
         self.assertIsNone(action_for("minecraft:stone", True))
@@ -395,7 +403,7 @@ class TestDismantle(unittest.TestCase):
         before = rig.registry.get(key(0)).ref
         result = rig.send(payload_for(key(0), GLASS, ACTION_DISMANTLE, CENTER, "west"))
         self.assertEqual(result.reason, REASON_CABLE_REMOVED)
-        self.assertEqual(result.message, "已拆下末影玻璃光缆（面板留在原处）")
+        self.assertEqual(result.message, "已拆下末影玻璃光缆（保留面板）")
         record = rig.registry.get(key(0))
         self.assertEqual((record.device_id, record.ref), (HOLDER, before), "同一个实例、同一代次")
         self.assertEqual(record.config[CABLE_PARTS_KEY], {"east": TERM_PART, "north": CRAFT_PART})
@@ -487,6 +495,121 @@ class TestDismantle(unittest.TestCase):
         self.assertEqual(result.reason, REASON_REMOVE_FAILED)
         self.assertEqual(rig.registry.get(key(0)).config[CABLE_PARTS_KEY], {"east": TERM_PART})
         self.assertEqual((rig.world.given, rig.detached()), ([], []))
+
+
+class TestDismantleWholeDevices(unittest.TestCase):
+    """扳手潜行右键拆整方块网络设备：方块直接进背包，容器内物品掉在原地。"""
+
+    def test_dismantle_whole_device_gives_item_to_inventory(self):
+        rig = IntentRig()
+        rig.place(key(0), BB8)
+        rig.step(2)
+        result = rig.send(payload_for(key(0), BB8, ACTION_DISMANTLE, CENTER, "south"))
+        self.assertEqual((result.ok, result.reason, result.message),
+                         (True, REASON_DEVICE_REMOVED, "已拆下8位网络基带"))
+        self.assertEqual(rig.world.removed, [key(0)])
+        self.assertEqual(rig.world.given, [(PLAYER, [BB8])])
+        self.assertEqual([(e.kind, e.node_key, e.data["device_id"]) for e in rig.pushed],
+                         [(EventKind.REMOVE, key(0), BB8)])
+
+    def test_dismantle_container_device_drops_contents_and_runs_before_remove(self):
+        from endernet.common.resources import ResourceKey
+
+        rig = IntentRig()
+        driver = "endernet:storage_driver"
+        rig.place(key(0), driver)
+        rig.step(2)
+        disk = ResourceKey.item("endernet:harddisk_1k")
+        rig.world.read_container_items = lambda nk: [(disk, 1)] if nk == key(0) else []
+        dropped = []
+        rig.world.drop_items_at = lambda at, items: dropped.append((at, list(items)))
+        before_calls = []
+        rig.service.before_remove = lambda nk, dev: before_calls.append((nk, dev))
+
+        result = rig.send(payload_for(key(0), driver, ACTION_DISMANTLE, CENTER, "south"))
+        self.assertEqual((result.ok, result.reason, result.message),
+                         (True, REASON_DEVICE_REMOVED, "已拆下存储驱动器"))
+        self.assertEqual(before_calls, [(key(0), driver)])
+        self.assertEqual(rig.world.removed, [key(0)])
+        self.assertEqual(rig.world.given, [(PLAYER, [driver])])
+        self.assertEqual(dropped, [((0, 0, 64, 0), [(disk, 1)])])
+
+    def test_failed_device_removal_keeps_block_and_drops_nothing(self):
+        from endernet.common.resources import ResourceKey
+
+        rig = IntentRig()
+        driver = "endernet:storage_driver"
+        rig.place(key(0), driver)
+        rig.step(2)
+        rig.world.remove_ok = False
+        rig.world.read_container_items = lambda nk: [(ResourceKey.item("endernet:harddisk_1k"), 1)]
+        dropped = []
+        rig.world.drop_items_at = lambda at, items: dropped.append((at, list(items)))
+
+        result = rig.send(payload_for(key(0), driver, ACTION_DISMANTLE, CENTER, "south"))
+        self.assertEqual((result.ok, result.reason), (False, REASON_REMOVE_FAILED))
+        self.assertEqual((rig.world.given, dropped, rig.pushed), ([], [], []))
+
+    def test_non_device_block_is_refused(self):
+        rig = IntentRig()
+        rig.world.block_name_at = lambda nk: "minecraft:stone"
+        result = rig.send(payload_for(key(5), "minecraft:stone", ACTION_DISMANTLE, CENTER, "south"))
+        self.assertEqual((result.ok, result.reason), (False, REASON_NOT_A_DEVICE))
+        self.assertEqual(rig.world.removed, [])
+
+    def test_client_intercepts_sneaking_wrench_on_device_but_not_plain_click(self):
+        bus = FakeBus()
+        events = FakeClientEvents()
+        view = FakeView()
+        client = CableIntentClient(bus, events, "block_use", "item_use_on", view, [CABLE, GLASS])
+        client.start()
+        # 不潜行点击整方块设备：不接管，正常走原版/开界面
+        plain = FakeUse(block="endernet:storage_driver", item=FakeItem(WRENCH_ID), face=1)
+        self.assertFalse(client.on_item_use_on(plain))
+        self.assertFalse(plain.cancelled)
+        self.assertEqual(events.sent, [])
+        # 潜行点击整方块设备（即使先触发 ClientBlockUseEvent）：接管并取消原版交互
+        view.sneak = True
+        sneak_block = FakeUse(block="endernet:storage_driver")
+        self.assertTrue(client.on_block_use(sneak_block))
+        self.assertTrue(sneak_block.cancelled)
+        self.assertEqual([parse_intent(p).action for p in events.sent], [ACTION_DISMANTLE])
+
+    def test_dismantle_whole_device_through_bootstrap(self):
+        from endernet.server.bootstrap import ServerBootstrap
+        from test_bootstrap import FakeEventApi
+
+        world = FakeCableWorld()
+        api = FakeEventApi()
+        notes = []
+        server = ServerBootstrap(
+            world=world,
+            event_api=api,
+            sync_events=testsupport.FakeEventsModule(),
+            player_dimension=lambda player_id: 0,
+            player_position=lambda player_id: (0.5, 64.0, 2.5),
+        )
+        server.cable_intent_port.held_item = lambda player_id: WRENCH_ID
+        server.cable_intent_port.notify = lambda player_id, text: notes.append(text)
+        server.start(bind_engine=True)
+        try:
+            server.push(NormalizedEvent.place(key(0), BB8, source="entity_place_after"))
+            for _ in range(4):
+                server.drive_once()
+            self.assertIsNotNone(server.registry.get(key(0)))
+            (request,) = server.cable_intent_port.classes()
+            payload = payload_for(key(0), BB8, ACTION_DISMANTLE, CENTER, "south")
+            payload["__id__"] = PLAYER
+            api.dispatch(request, request.unmarshal(payload))
+            self.assertEqual(notes, ["已拆下8位网络基带"])
+            self.assertEqual(world.removed, [key(0)])
+            self.assertEqual(world.given, [(PLAYER, [BB8])])
+            for _ in range(4):
+                server.drive_once()
+            self.assertEqual(server.tick_errors, [])
+            self.assertIsNone(server.registry.get(key(0)))
+        finally:
+            server.stop()
 
 
 class TestDispatchTable(unittest.TestCase):
