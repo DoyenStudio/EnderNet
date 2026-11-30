@@ -513,7 +513,7 @@ class TestFullScenario(unittest.TestCase):
         self.drive(NormalizedEvent.place(key(0), BB8))
         report = self.server.diagnostics()
         self.assertTrue(report["started"])
-        self.assertEqual(report["definitions"]["devices"], 27)
+        self.assertEqual(report["definitions"]["devices"], 31)
         self.assertEqual(report["registry"]["devices"], 1)
         self.assertIn("scope_note", report)
 
@@ -2251,7 +2251,7 @@ class TestSyncWiring(unittest.TestCase):
         )
         self.assertEqual(before, after)
 
-    # -- 设备界面数据（11-18）-----------------------------------------
+    # -- 设备界面数据（2026-11-18）-----------------------------------------
 
     def test_the_device_info_reader_is_wired(self):
         self.assertEqual(self.server.sync._info_of, self.server._sync_info_of)

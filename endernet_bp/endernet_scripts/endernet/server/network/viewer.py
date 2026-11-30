@@ -1,5 +1,5 @@
 # coding=utf-8
-"""Per-player, transient viewer subscriptions. Reads topology; never changes it."""
+"""网络查看器：每个玩家一份临时订阅，只读拓扑，从不改它。"""
 import time
 
 from ...common.cable_shapes import PART_PANEL, enter
@@ -11,6 +11,8 @@ from ..runtime import ChangeKind
 from .view_graph import host
 
 UPDATE_SECONDS = 0.2
+#: 结构没变时多久刷一次颜色（每台设备的颜色要算一次设备状态，比结构贵）。
+COLOR_SECONDS = 1.0
 LEASE_SECONDS = 5.0
 
 
@@ -25,6 +27,9 @@ class Selection(object):
         self.last_publish = now - UPDATE_SECONDS
         self.dirty = True
         self.keys = set()
+        #: `keys` 所在的整方块位置，重建时一并算好，`observe` 直接查。
+        self.hosts = set()
+        self.last_colors = now - COLOR_SECONDS
         self.content = None
 
 
@@ -107,7 +112,7 @@ class NetworkViewer(object):
                     and isinstance(selection.key, PartKey)
                     and selection.key.node_key == change.node_key and selection.key.slot == change.detail):
                 self.close(player)
-            elif change.node_key in set(host(k) for k in selection.keys) or change.node_key == host(selection.key):
+            elif change.node_key in selection.hosts or change.node_key == host(selection.key):
                 selection.dirty = True
 
     def advance(self):
@@ -128,10 +133,15 @@ class NetworkViewer(object):
                     selection.key, selection.face, dimension, selection.keys)
                 self.stats["built"] += 1
                 selection.keys = keys
+                selection.hosts = set(host(k) for k in keys)
                 selection.dirty = False
+                selection.last_colors = now
+            elif now - selection.last_colors < COLOR_SECONDS:
+                continue
             else:
                 nodes, edges, message = selection.content
                 nodes = self.graph.refresh_colors(selection.key, selection.face, nodes, selection.keys)
+                selection.last_colors = now
             selection.last_publish = now
             content = (nodes, edges, message)
             if selection.content == content:

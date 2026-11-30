@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:network_baseband_8_craft"
         },
@@ -10,40 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
-                "item": "minecraft:blackstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:blackstone",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "EGE",
+            "CMC",
+            "R R"
+        ],
+        "key": {
+            "C": {
                 "item": "endernet:charged_resonance_crystal",
                 "data": 0
             },
-            {
-                "item": "endernet:charged_resonance_crystal",
+            "E": {
+                "item": "endernet:ender_steel",
                 "data": 0
             },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
+            "G": {
                 "item": "endernet:resonance_glass",
                 "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:network_baseband_8",
             "data": 0,

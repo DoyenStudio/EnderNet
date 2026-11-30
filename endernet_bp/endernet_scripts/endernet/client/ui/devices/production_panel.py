@@ -1,78 +1,78 @@
 # coding=utf-8
-"""生产机器的界面：原生容器格 + 服务端快照驱动的仪表（`production_gauges`）。
+"""生产机器的界面：原生容器格 + 网络状态栏 + 服务端快照驱动的仪表。
 
-压印机另有三个模式按钮、箭头下的模式名，以及当前模式用不到的副料格压暗（`inputs_of_mode`）。
+2026-11-18 起生产机器都是网络设备，屏建在 `ProxyPanelBase` 上：哪台机器由容器屏的身份推送决定，
+标题后的状态栏、充能器与压印机的能量条（网络供能）与其它设备同一套。机器自己的进度、停机原因、
+发电机缓存与压印机 / 灌注器的模式走机器快照通道（`client/channels/production.py`），**不依赖网络
+会话**：发电机断网也能烧、灌注器不接网也能用，界面照样看得到。
 """
-import time
 
-from ....common.materials import MODE_LABELS, inputs_of_mode
-from .....tooldelta.ui import Binder, RegistToolDeltaScreen, ToolDeltaScreen, SCREEN_BASE_PATH
+from ....common.materials import CHARGER_ID, GENERATOR_ID, INFUSER_ID, INSCRIBER_ID, MODE_LABELS, inputs_of_mode
+from .....tooldelta.ui import Binder, RegistToolDeltaScreen, SCREEN_BASE_PATH
 from ...channels.production import get_production_client
-from ..shared.production_gauges import ProductionGauges
+from ..shared.production_gauges import RINGS, ProductionGauges
+from .proxy_panel import ProxyPanelBase
 
 
-class ProductionPanel(ToolDeltaScreen):
+class ProductionPanel(ProxyPanelBase):
     DEVICE_ID = None
     IS_GENERATOR = False
     PROGRESS_DIRECTION = "fromTopToBottom"
+    #: 界面上有提示圈的部件（`scripts/gen_production_ui.py` 生成的 `ring_<部件>`）
+    RINGS = RINGS
 
     def __init__(self, screen_name, screen_instance, params=None):
-        ToolDeltaScreen.__init__(self, screen_name, screen_instance, params)
-        self.session = None
-        self.last_poll = 0.0
-        self.previous = None
+        ProxyPanelBase.__init__(self, screen_name, screen_instance, params)
+        #: 认到的这台机器（容器屏身份推送给的）；没认到之前是 None。
+        self.machine_ref = None
+        self.previous = {}
+        #: 第一份快照到了才取控件（与 `device_info` 的仪表同一做法）。
         self.gauges = None
 
-    def OnCreate(self):
-        self.gauges = ProductionGauges(
-            self, str(SCREEN_BASE_PATH) + "/window/root_panel/bg",
-            self.IS_GENERATOR, self.PROGRESS_DIRECTION)
-        self.OnTicking()
+    def _take_identity(self):
+        entry = ProxyPanelBase._take_identity(self)
+        if entry is not None:
+            self.machine_ref = entry[0]
+            client = get_production_client()
+            if client is not None:
+                client.send(self.machine_ref, "watch")
+        return entry
 
-    def OnTicking(self):
-        client = get_production_client()
-        if client is None:
+    def _tick_always(self):
+        current = self.snapshot()
+        if current == self.previous:
             return
-        if self.session is None:
-            self.session = client.cache.take(self.DEVICE_ID)
-        if self.session is None:
-            return
-        now = time.time()
-        if now - self.last_poll >= 1.0:
-            client.send(self.session, "poll")
-            self.last_poll = now
-        current = client.cache.current.get(self.session)
-        if current != self.previous:
-            self.previous = dict(current) if current is not None else None
-            if self.gauges is not None:
-                self.gauges.update(current or {})
-            self._screen_node.UpdateScreen(True)
+        self.previous = dict(current)
+        if self.gauges is None:
+            self.gauges = ProductionGauges(
+                self, str(SCREEN_BASE_PATH) + "/window/root_panel/bg",
+                self.IS_GENERATOR, self.PROGRESS_DIRECTION, self.RINGS)
+        self.gauges.update(current)
+        self._screen_node.UpdateScreen(True)
 
-    def OnDestroy(self):
+    def _release(self):
+        ProxyPanelBase._release(self)
         client = get_production_client()
-        if client is not None and self.session is not None:
-            client.close(self.session)
-        self.session = None
+        if client is not None and self.machine_ref is not None:
+            client.close(self.machine_ref)
+        self.machine_ref = None
         self.gauges = None
 
     def snapshot(self):
         client = get_production_client()
-        return client.cache.current.get(self.session, {}) if client is not None else {}
+        if client is None or self.machine_ref is None:
+            return {}
+        return client.snapshot(self.machine_ref)
 
     def change_mode(self, mode):
         client = get_production_client()
-        if client is not None and self.session is not None:
-            client.send(self.session, "mode", mode)
+        if client is not None and self.machine_ref is not None:
+            client.send(self.machine_ref, "mode", mode)
 
 
-@RegistToolDeltaScreen("endernet_resonance_charger.main", is_proxy=True)
-class ResonanceChargerPanel(ProductionPanel):
-    DEVICE_ID = "endernet:resonance_charger"
+class ModalProductionPanel(ProductionPanel):
+    """有模式按钮的机器（压印机、灌注器）：模式名、用不到的原料格压暗。按钮各台自己绑。"""
 
-
-@RegistToolDeltaScreen("endernet_resonance_inscriber.main", is_proxy=True)
-class ResonanceInscriberPanel(ProductionPanel):
-    DEVICE_ID = "endernet:resonance_inscriber"
     PROGRESS_DIRECTION = "fromRightToLeft"
 
     def mode(self):
@@ -80,9 +80,55 @@ class ResonanceInscriberPanel(ProductionPanel):
 
     def locked(self, slot):
         # type: (int) -> bool
-        """这个副料格当前模式用不到（还没收到快照时不压暗）。"""
+        """这个原料格当前模式用不到（还没收到快照时不压暗）。"""
         mode = self.mode()
         return mode is not None and slot >= inputs_of_mode(self.DEVICE_ID, mode)
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetProduction.mode_name")
+    def mode_name(self):
+        return MODE_LABELS.get(self.mode(), "")
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.slot_1_locked")
+    def slot_1_locked(self):
+        return self.locked(1)
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.slot_2_locked")
+    def slot_2_locked(self):
+        return self.locked(2)
+
+
+@RegistToolDeltaScreen("endernet_ender_infuser.main", is_proxy=True)
+class EnderInfuserPanel(ModalProductionPanel):
+    DEVICE_ID = INFUSER_ID
+    #: 灌注器烧末影粉、不从网络取能，界面上没有能量条。
+    INFO_POWER = False
+    RINGS = ("input", "output")
+
+    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.infuse")
+    def on_infuse(self, params):
+        self.change_mode("infuse")
+
+    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.catalyze")
+    def on_catalyze(self, params):
+        self.change_mode("catalyze")
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.infuse_selected")
+    def infuse_selected(self):
+        return self.mode() == "infuse"
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.catalyze_selected")
+    def catalyze_selected(self):
+        return self.mode() == "catalyze"
+
+
+@RegistToolDeltaScreen("endernet_resonance_charger.main", is_proxy=True)
+class ResonanceChargerPanel(ProductionPanel):
+    DEVICE_ID = CHARGER_ID
+
+
+@RegistToolDeltaScreen("endernet_resonance_inscriber.main", is_proxy=True)
+class ResonanceInscriberPanel(ModalProductionPanel):
+    DEVICE_ID = INSCRIBER_ID
 
     @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.grind")
     def on_grind(self, params):
@@ -108,23 +154,14 @@ class ResonanceInscriberPanel(ProductionPanel):
     def assemble_selected(self):
         return self.mode() == "assemble"
 
-    @Binder.binding(Binder.BF_BindString, "#EnderNetProduction.mode_name")
-    def mode_name(self):
-        return MODE_LABELS.get(self.mode(), "")
-
-    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.slot_1_locked")
-    def slot_1_locked(self):
-        return self.locked(1)
-
-    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.slot_2_locked")
-    def slot_2_locked(self):
-        return self.locked(2)
-
 
 @RegistToolDeltaScreen("endernet_resonance_generator.main", is_proxy=True)
 class ResonanceGeneratorPanel(ProductionPanel):
-    DEVICE_ID = "endernet:resonance_generator"
+    DEVICE_ID = GENERATOR_ID
     IS_GENERATOR = True
+    #: 发电机是电源，能量条画自己的缓存（机器快照），不画网络供能。
+    INFO_POWER = False
+    RINGS = ("energy", "input")
 
 
-PRODUCTION_PANELS = (ResonanceChargerPanel, ResonanceInscriberPanel, ResonanceGeneratorPanel)
+PRODUCTION_PANELS = (EnderInfuserPanel, ResonanceChargerPanel, ResonanceInscriberPanel, ResonanceGeneratorPanel)

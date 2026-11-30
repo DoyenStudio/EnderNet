@@ -1,0 +1,33 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:tape_housing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " P ",
+            "I I",
+            " P "
+        ],
+        "key": {
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
+            },
+            "P": {
+                "tag": "minecraft:planks"
+            }
+        },
+        "result": {
+            "item": "endernet:tape_housing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

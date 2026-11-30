@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7基础仓储、筛选与显示控制。"
+                "value": "\n§7基础控制芯片"
             }
         },
         "description": {

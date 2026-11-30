@@ -1,15 +1,16 @@
 # coding=utf-8
-"""生成 MEI 配方页（`endernet_rp/ui/endernet/mei_recipes/`）：三台生产机器各一页，外加一份共用部件。
+"""生成 MEI 配方页（`endernet_rp/ui/endernet/mei_recipes/`）：每台生产机器一页，外加一份共用部件。
 
 做法照 SkyblueTech 的 MEI 配方行（`.claude/ui-review/tools/gen_mei_recipes.py`）：配方行不手写，
 由一份版式数据生成；部件取机器界面里同一套（能量条、进度箭头 / 闪电 / 火焰的贴图与控件），物品格
 换成 MEI 的 20 × 20，悬停说明走 MEI 的格子悬停。版式（尺寸、位置、每台机器几格、用哪个进度部件）
 写在 `client/mei.py` 的 `ROW_LAYOUTS` 一处，脚本按同样的控件名找控件。
 
-版式两种（作者 11-17：压印机三种模式留在同一页，配方行要紧凑并保留文字；11-18：压印机同机器界面
+版式两种（作者 11-17：压印机三种模式留在同一页，配方行要紧凑并保留文字；2026-11-18：压印机同机器界面
 改成原料竖排，按钮条放到下方横排）：
 - 横排（充能器、发电机）：「文字行 + 格子行」，尺寸照 MEI 自己的燃料页，按钮竖排在右边；
-- 竖排（压印机）：原料三格竖排、主料在中间正对进度，文字行在右上，按钮横排在下面（照 MEI 切石机页）。
+- 竖排（压印机、灌注器）：原料三格竖排、主料在中间正对进度，文字行在右上，按钮横排在下面（照 MEI 切石机页）。
+不耗 EN 的机器（灌注器）没有能量条。
 
 产物：
     endernet_rp/ui/endernet/mei_recipes/recipe_common.json        共用部件（endernet_recipe_common）
@@ -201,15 +202,16 @@ def page_document(layout, sizes):
         raise GenError("%s: 格子行宽 %d 超出内容区 %d" % (layout.machine, x + PAD, content_w))
     body.append({"mode@%s.mode_label" % COMMON_NS: placed(text_x, TEXT_Y)})
     energy_x, energy_y, energy_w, energy_h = layout.energy_bar
+    controls = [{"background@%s.background" % COMMON_NS: {}}]
+    if layout.powered:
+        controls.append(
+            {"power@%s.energy_meter" % COMMON_NS: placed(energy_x, energy_y, size=[energy_w, energy_h], layer=2)})
+    controls.append({"body": {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": body}})
     content = {
         "type": "panel",
         "size": [content_w, content_h],
         "layer": 1,
-        "controls": [
-            {"background@%s.background" % COMMON_NS: {}},
-            {"power@%s.energy_meter" % COMMON_NS: placed(energy_x, energy_y, size=[energy_w, energy_h], layer=2)},
-            {"body": {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": body}},
-        ],
+        "controls": controls,
     }
     # 发电没有产物：MEI 的「导入样板」与「配方树」按钮都不给
     buttons = {

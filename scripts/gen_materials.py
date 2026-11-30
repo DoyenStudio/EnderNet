@@ -1,5 +1,9 @@
 # coding=utf-8
-"""生成生存配方、矿物世界生成/掉落和新增内容语言名。"""
+"""生成生存配方、矿物世界生成/掉落和新增内容语言名。
+
+`endernet_bp/netease_recipes/` 整个目录归本脚本：不在 `CRAFT_RECIPES` 里的配方文件（删掉的物品、
+改由机器做的配方）一并删除。装配仓专用配方（`ASSEMBLY_RECIPES`）不生成，工作台做不出来。
+"""
 
 import argparse
 import io
@@ -11,17 +15,32 @@ from endernet.common.definitions import MACHINE_BLOCKS, MATERIAL_ITEMS, ORE_BLOC
 from endernet.common.materials import CRAFT_RECIPES, ORE_ID
 
 
+RECIPE_DIR = "endernet_bp/netease_recipes/"
+
+
+def ingredient_entry(name, data):
+    entry = {"tag": name[1:]} if name.startswith("#") else {"item": name}
+    if data is not None:
+        entry["data"] = data
+    return entry
+
+
 def recipe_json(recipe):
     if recipe.kind == "furnace":
         return {"format_version": "1.20.10", "minecraft:recipe_furnace": {
             "description": {"identifier": recipe.id}, "tags": ["furnace"],
             "input": recipe.inputs[0][0], "output": recipe.output,
         }}
+    if recipe.shaped:
+        return {"format_version": "1.20.10", "minecraft:recipe_shaped": {
+            "description": {"identifier": recipe.id}, "tags": ["crafting_table"],
+            "unlock": {"context": "AlwaysUnlocked"}, "pattern": list(recipe.shape),
+            "key": dict((letter, ingredient_entry(name, data)) for letter, (name, data) in sorted(recipe.key.items())),
+            "result": {"item": recipe.output, "data": 0, "count": recipe.count},
+        }}
     ingredients = []
     for name, count, data in recipe.inputs:
-        entry = {"tag": name[1:]} if name.startswith("#") else {"item": name}
-        if data is not None:
-            entry["data"] = data
+        entry = ingredient_entry(name, data)
         ingredients.extend(dict(entry) for _ in range(count))
     if len(ingredients) > 9:
         raise ValueError("配方 %s 超过九宫格" % recipe.id)
@@ -62,7 +81,7 @@ def ore_loot():
 def generated_files():
     result = {}
     for recipe in CRAFT_RECIPES:
-        path = "endernet_bp/netease_recipes/" + recipe.id.replace(":", "_") + ".json"
+        path = RECIPE_DIR + recipe.id.replace(":", "_") + ".json"
         if path in result:
             raise ValueError("配方标识重复: %s" % recipe.id)
         result[path] = recipe_json(recipe)
@@ -70,6 +89,15 @@ def generated_files():
     result["endernet_bp/netease_feature_rules/end_resonance_ore_rule.json"] = ore_rule()
     result["endernet_bp/loot_tables/endernet/end_resonance_ore.json"] = ore_loot()
     return result
+
+
+def stale_recipes(files):
+    """配方目录里不再生成的文件（相对仓库根的路径）。"""
+    directory = os.path.join(REPO, RECIPE_DIR)
+    if not os.path.isdir(directory):
+        return []
+    return sorted(RECIPE_DIR + name for name in os.listdir(directory)
+                  if name.endswith(".json") and RECIPE_DIR + name not in files)
 
 
 def localization():
@@ -106,9 +134,14 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     changed = []
-    for relative, payload in sorted(generated_files().items()):
+    files = generated_files()
+    for relative, payload in sorted(files.items()):
         if write_json(os.path.join(REPO, relative), payload, args.check):
             changed.append(relative)
+    for relative in stale_recipes(files):
+        if not args.check:
+            os.remove(os.path.join(REPO, relative))
+        changed.append(relative + "（删除）")
     if update_language(args.check):
         changed.append("endernet_rp/texts/zh_CN.lang")
     print("Materials: %d recipes, %d changed files" % (len(CRAFT_RECIPES), len(changed)))

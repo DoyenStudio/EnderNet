@@ -124,62 +124,6 @@
         "keep_ratio": false,
         "fill": true
     },
-    "status_led": {
-        "type": "panel",
-        "size": [
-            9,
-            11
-        ],
-        "layer": 3,
-        "controls": [
-            {
-                "ring": {
-                    "type": "image",
-                    "texture": "textures/endernet/ui/production/skybluetech/led_ring",
-                    "anchor_from": "top_left",
-                    "anchor_to": "top_left",
-                    "offset": [
-                        2,
-                        3
-                    ],
-                    "size": [
-                        5,
-                        5
-                    ],
-                    "layer": 1
-                }
-            },
-            {
-                "fill": {
-                    "type": "image",
-                    "texture": "textures/ui/white_background",
-                    "anchor_from": "top_left",
-                    "anchor_to": "top_left",
-                    "offset": [
-                        3,
-                        4
-                    ],
-                    "size": [
-                        3,
-                        3
-                    ],
-                    "color": [
-                        0.545,
-                        0.545,
-                        0.545
-                    ],
-                    "layer": 2,
-                    "keep_ratio": false,
-                    "fill": true
-                }
-            },
-            {
-                "info@endernet_production_common.hover_info": {
-                    "layer": 4
-                }
-            }
-        ]
-    },
     "burn_flame": {
         "type": "panel",
         "size": [

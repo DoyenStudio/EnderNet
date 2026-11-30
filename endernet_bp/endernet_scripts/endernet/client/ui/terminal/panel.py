@@ -35,16 +35,7 @@ import time
 
 from .....tooldelta.ui import Binder, RegistToolDeltaScreen, ToolDeltaScreen
 
-try:
-    from .....tooldelta.events.client.control import OnKeyPressInGame
-except ImportError:
-    # 离线（没有引擎）时拿不到这个事件类：`tooldelta/events/client/control.py`
-    # 在**模块级** import `mod.client.extraClientApi`。**退化成「不注册这条
-    # 监听」，而不是让整个模块导入失败**——界面代码必须能离线导入，否则
-    # `endernet_tests` 里所有引用本模块的用例会一起报废。这与
-    # `device_status_bindings` 取 `BF_BindColor`（拿不到就不挂颜色绑定）
-    # 是同一手法。
-    OnKeyPressInGame = None
+from ..shared.keys import ESCAPE_KEY, OnKeyPressInGame, listen_key_event as _listen_key_event
 from ..windows.lifecycle import close_windows
 from ..shared.item_count import format_item_count
 from ..shared import flying_item, slot_layout, stack_size
@@ -175,45 +166,6 @@ except NameError:
 #: 两边各留一份是因为两个模块互不依赖，`test_terminal_panel` 有一条用例
 #: 把它们钉成同一个数——它们没有理由分家。
 KEEPALIVE_FRAMES = 100
-
-
-def _escape_key():
-    # type: () -> object
-    """ESC 的键码。**从引擎枚举里取**，不写死数字。
-
-    那个枚举的取值不是本仓库的事实来源，抄一份只会在换版本时静默接不到键
-    ——而「接了但永远不触发」与「压根没接」在界面上长得一模一样。
-    常见写法试一遍；一个都取不到时返回 `None`，监听器随之永不触发
-    （那是安全的退化：最多少一个关屏快捷键，而不是乱关别人的界面）。
-    """
-    board = getattr(OnKeyPressInGame, "KeyBoardType", None)
-    if board is None:
-        return None
-    for name in ("Escape", "ESCAPE", "Esc", "KEY_ESCAPE"):
-        value = getattr(board, name, None)
-        if isinstance(value, int) and not isinstance(value, bool):
-            return value
-    return None
-
-
-ESCAPE_KEY = _escape_key()
-
-
-def _listen_key_event(func):
-    # type: (object) -> object
-    """把方法挂成「**本屏在前台时才收到**」的引擎事件监听。
-
-    `EventListenerService` 的监听器由 `general_screen.py` 的 `_do_active` /
-    `_do_deactive` 成对开关，注册期恰好就是本屏在前台的那一段，屏一收起来
-    就注销了。因此处理函数里**不需要再判 `screenName`**。
-
-    离线时（`OnKeyPressInGame` 拿不到）原样返回，方法上不会留下标记，
-    `_process_bind_listeners` 也就不会收它——不是「注册了一个永远不来的
-    回调」，是压根没注册。
-    """
-    if OnKeyPressInGame is None:
-        return func
-    return ToolDeltaScreen.Listen(OnKeyPressInGame, 0)(func)
 
 
 def _edit_finished(func):

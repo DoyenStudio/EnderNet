@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:database_tape_housing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "BYB",
+            "E E",
+            "BIB"
+        ],
+        "key": {
+            "B": {
+                "item": "endernet:magnetic_strip",
+                "data": 0
+            },
+            "E": {
+                "item": "endernet:engineering_chip",
+                "data": 0
+            },
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
+            },
+            "Y": {
+                "item": "minecraft:ender_eye",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:database_tape_housing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

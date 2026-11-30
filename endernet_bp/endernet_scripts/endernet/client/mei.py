@@ -2,7 +2,7 @@
 """Optional MEI v2 integration, accessed only through its public component."""
 
 from ..common.materials import (
-    MACHINE_BLOCKS, MACHINE_RECIPES, GENERATOR_FUELS, GENERATOR_RATE, FUEL_TICKS, MODE_LABELS,
+    ASSEMBLY_RECIPES, MACHINE_BLOCKS, MACHINE_RECIPES, GENERATOR_FUELS, GENERATOR_RATE, FUEL_TICKS, MODE_LABELS,
 )
 from ..common.resources import ResourceKey
 from .ui.shared.production_gauges import ENERGY_UNIT, energy_display
@@ -12,6 +12,12 @@ _SERVICE = None
 _TEMPLATE_VIEW = None
 TEMPLATE_SCREEN = "endernet_template_terminal_panel.main"
 CRAFTING_CATEGORY = "crafting_table"
+#: 装配仓专用配方（`ASSEMBLY_RECIPES`）：借 MEI 工作台的九宫格页显示，导入样板时与工作台配方同走合成模式
+ASSEMBLY_CATEGORY = "endernet:assembly"
+CRAFTING_CATEGORIES = (CRAFTING_CATEGORY, ASSEMBLY_CATEGORY)
+ASSEMBLY_STATION = "endernet:assemble_chamber"
+#: MEI 工作台页的界面（MoreEnoughItems `ui/mei/recipes/crafting_table.json`）
+CRAFTING_GRID_DEF = "MeiCraftingTable.RECIPES_GRID"
 GENERATOR = "endernet:resonance_generator"
 
 # -- 配方行的版式 ------------------------------------------------------------
@@ -28,8 +34,8 @@ GENERATOR = "endernet:resonance_generator"
 #     │█  [  ] ⚡ [  ]                     │   格子行：原料、进度、产物
 #     └────────────────────────────────────┘
 #
-# 竖排（压印机，照机器界面：原料三格竖排、主料在中间正对箭头）：内容 160 × 68，按钮横排在下面
-# （照 MEI 切石机页），整行 188 × 90
+# 竖排（压印机、灌注器，照机器界面：原料三格竖排、主料在中间正对箭头）：内容 160 × 68，按钮横排在
+# 下面（照 MEI 切石机页），整行 188 × 90。灌注器不耗 EN，没有能量条，文字行不写功率。
 #
 #     ┌────────────────────────────────────┐
 #     │█ [副料1]  封装 · 4 秒 · 32 EN/t    │
@@ -53,11 +59,12 @@ SLOT_Y = 20
 
 class RowLayout(object):
     """一台机器的配方行：界面文件名（命名空间 = `endernet_` + 它）、原料格数、进度部件、进度
-    裁切方向（与机器界面 `ProductionPanel.PROGRESS_DIRECTION` 相同）、有没有产物格、原料是否竖排。"""
+    裁切方向（与机器界面 `ProductionPanel.PROGRESS_DIRECTION` 相同）、有没有产物格、原料是否竖排、
+    有没有能量条。"""
 
-    __slots__ = ("machine", "page", "inputs", "progress", "clip", "output", "stacked")
+    __slots__ = ("machine", "page", "inputs", "progress", "clip", "output", "stacked", "powered")
 
-    def __init__(self, machine, page, inputs, progress, clip, output=True, stacked=False):
+    def __init__(self, machine, page, inputs, progress, clip, output=True, stacked=False, powered=True):
         self.machine = machine
         self.page = page
         self.inputs = inputs
@@ -65,6 +72,7 @@ class RowLayout(object):
         self.clip = clip
         self.output = output
         self.stacked = stacked
+        self.powered = powered
 
     @property
     def namespace(self):
@@ -96,6 +104,8 @@ class RowLayout(object):
 
 
 ROW_LAYOUTS = (
+    RowLayout("endernet:ender_infuser", "ender_infuser_recipes", 3,
+              "progress_arrow", "fromRightToLeft", stacked=True, powered=False),
     RowLayout("endernet:resonance_charger", "resonance_charger_recipes", 1,
               "progress_icon_bolt", "fromTopToBottom"),
     RowLayout("endernet:resonance_inscriber", "resonance_inscriber_recipes", 3,
@@ -108,9 +118,11 @@ LAYOUT_OF = dict((layout.machine, layout) for layout in ROW_LAYOUTS)
 
 def recipe_text(data):
     # type: (dict) -> unicode
-    """配方行的文字：模式深色，耗时与功率浅一档（`§8`）。"""
-    return u"%s§8 · %g 秒 · %d %s/t" % (
-        MODE_LABELS[data["mode"]], data["ticks"] / 20.0, data["power"], ENERGY_UNIT)
+    """配方行的文字：模式深色，耗时与功率浅一档（`§8`）；不耗 EN 的（灌注器）不写功率。"""
+    text = u"%s§8 · %g 秒" % (MODE_LABELS[data["mode"]], data["ticks"] / 20.0)
+    if data["power"]:
+        text += u" · %d %s/t" % (data["power"], ENERGY_UNIT)
+    return text
 
 try:
     INTEGER_TYPES = (int, long)
@@ -144,16 +156,16 @@ def _stack_key(stack):
     """Only plain item identities can be represented by this import contract."""
     item = getattr(stack, "Item", None)
     if getattr(stack, "KIND", None) != "item" or item is None:
-        raise ValueError(u"暂不支持导入流体或其他非物品配方")
+        raise ValueError(u"不支持非物品配方")
     name, aux = getattr(item, "ItemId", None), getattr(item, "AuxValue", None)
     if (not isinstance(name, TEXT_TYPES) or not name or ":" not in name
             or isinstance(aux, bool) or not isinstance(aux, INTEGER_TYPES) or aux < 0):
-        raise ValueError(u"配方物品标识或附加值无效")
+        raise ValueError(u"配方物品无效")
     attr = getattr(item, "Attr", None)
     if getattr(item, "ExtraData", None) or any(
             getattr(attr, field, None) for field in (
                 "UserData", "EnchantData", "ModEnchantData", "CustomTips", "ExtraId", "Durability")):
-        raise ValueError(u"暂不支持导入带自定义数据、附魔或耐久属性的配方物品")
+        raise ValueError(u"不支持含特殊属性的物品")
     return ResourceKey.item(name, aux).to_dict()
 
 
@@ -161,7 +173,7 @@ def _ingredient_stacks(ingredient):
     if ingredient is None:
         return []
     if ingredient.get_chance() != 1:
-        raise ValueError(u"样板不支持概率原料或概率产物")
+        raise ValueError(u"不支持概率配方")
     stacks = [stack for stack in ingredient.get_stacks() or () if stack and not stack.is_empty()]
     for stack in stacks:
         _stack_key(stack)
@@ -174,12 +186,12 @@ def template_config(request, crafting):
     # type: (object, bool) -> dict
     """Translate public MEI data without mutating shared recipes or moving items."""
     recipe = request.Recipe
-    if (request.CategoryId == CRAFTING_CATEGORY) != crafting:
+    if (request.CategoryId in CRAFTING_CATEGORIES) != crafting:
         raise ValueError(u"配方类型与样板模式不匹配")
     if not getattr(request, "Fits", True):
-        raise ValueError(u"配方放不进样板的九宫格")
+        raise ValueError(u"配方超出九宫格")
     if request.Catalysts or recipe.GetCatalysts():
-        raise ValueError(u"样板暂不支持需要催化剂或工具的配方")
+        raise ValueError(u"不支持含催化剂或工具的配方")
     # MEI's transfer matcher omits non-item inputs. Check the recipe itself too,
     # so a fluid or an unsupported candidate cannot silently disappear.
     expected = 0
@@ -189,36 +201,36 @@ def template_config(request, crafting):
     inputs = [None] * 9
     slots = request.Slots
     if len(slots) > 9:
-        raise ValueError(u"样板最多支持九个输入格")
+        raise ValueError(u"输入格超过 9 个")
     actual = 0
     for slot in slots:
         index, count = slot.Index, _positive_count(slot.Need)
         if (isinstance(index, bool) or not isinstance(index, INTEGER_TYPES)
                 or not 0 <= index < 9 or inputs[index] is not None):
-            raise ValueError(u"配方输入格超出样板范围或重复")
+            raise ValueError(u"输入槽位无效或重复")
         if crafting and count != 1:
-            raise ValueError(u"工作台配方的每个输入格必须是一个物品")
+            raise ValueError(u"合成格每格仅限 1 个物品")
         inputs[index] = {"key": _stack_key(slot.Stack), "count": count}
         actual += count
     if not actual or actual != expected:
-        raise ValueError(u"配方原料无法完整导入样板")
+        raise ValueError(u"配方原料无法完整导入")
     outputs = []
     for ingredient in recipe.GetOutputs():
         stacks = _ingredient_stacks(ingredient)
         if not stacks:
             continue
         if len(stacks) != 1:
-            raise ValueError(u"样板不支持含多个候选产物的配方")
+            raise ValueError(u"不支持多候选产物")
         outputs.append({"key": _stack_key(stacks[0]), "count": ingredient.get_amount()})
     if not outputs or len(outputs) > 3:
-        raise ValueError(u"样板需要一至三个确定的物品产物")
+        raise ValueError(u"产物需为 1~3 个确定物品")
     return {"mode": "crafting" if crafting else "factory", "inputs": inputs, "outputs": outputs}
 
 
 class TemplateTransferHandler(object):
     CONSUMES = False
-    HINT = u"§7把配方导入样板终端，自动选择样板模式"
-    SCREEN_HINT = u"§7打开样板终端后可导入配方"
+    HINT = u"§7导入配方至样板终端"
+    SCREEN_HINT = u"§7需先打开样板终端"
 
     def __init__(self, crafting):
         self.crafting = crafting
@@ -238,7 +250,7 @@ class TemplateTransferHandler(object):
         try:
             template_config(request, self.crafting)
         except (AttributeError, TypeError, ValueError) as error:
-            return error.args[0] if error.args else u"配方无法导入样板终端"
+            return error.args[0] if error.args else u"无法导入此配方"
         return None
 
     def Transfer(self, request):
@@ -255,7 +267,7 @@ class TemplateTransferHandler(object):
 
 
 def _factory_recipe(recipe):
-    return getattr(recipe, "Type", None) != CRAFTING_CATEGORY
+    return getattr(recipe, "Type", None) not in CRAFTING_CATEGORIES
 
 
 def _ingredient(ctx, candidates, count=1):
@@ -283,7 +295,7 @@ def build_recipes(ctx, machine_id):
             continue
         recipes.append(ctx.Types.Recipe(
             machine_id, inputs, [output], recipe_id=spec.id,
-            data={"mode": spec.mode, "ticks": spec.duration_ticks, "power": spec.power_fe},
+            data={"mode": spec.mode, "ticks": spec.duration_ticks, "power": spec.power_en},
         ))
     if machine_id == GENERATOR:
         fuel = _ingredient(ctx, GENERATOR_FUELS)
@@ -294,6 +306,53 @@ def build_recipes(ctx, machine_id):
                 data={"mode": "generate", "ticks": FUEL_TICKS, "power": GENERATOR_RATE},
             ))
     return recipes
+
+
+def build_assembly_recipes(ctx):
+    """装配仓专用配方做成 MEI 的有序配方（MEI 原版扩展登记的 `ShapedRecipe`），与工作台页同一套九宫格。"""
+    lookup = getattr(ctx.Types, "get_recipe_class", None)
+    shaped = lookup("ShapedRecipe") if lookup is not None else None
+    if shaped is None:
+        ctx.Log.warn("[EnderNet/MEI] ShapedRecipe is not registered")
+        return []
+    recipes = []
+    for spec in ASSEMBLY_RECIPES:
+        key = dict((letter, _ingredient(ctx, [(name, data or 0)])) for letter, (name, data) in spec.key.items())
+        output = _ingredient(ctx, [(spec.output, 0)], spec.count)
+        if output is None or any(value is None for value in key.values()):
+            ctx.Log.warn("[EnderNet/MEI] Missing item for %s" % spec.id)
+            continue
+        width = max(len(row) for row in spec.shape)
+        inputs = [key[letter] if letter != " " else ctx.Types.Ingredient([])
+                  for row in spec.shape for letter in row.ljust(width)]
+        recipes.append(shaped(ASSEMBLY_CATEGORY, inputs, [output], width, len(spec.shape), list(spec.shape),
+                              recipe_id=spec.id))
+    return recipes
+
+
+def build_grid_ui_script(ctx):
+    """九宫格配方页的脚本：照 MEI 工作台页（`CraftingTableUIScript`）的控件路径与绑定名。"""
+    binding = ctx.UI.Binding
+    slots = ctx.UI.Slots
+
+    class GridRecipeUI(binding.RecipeUIScript):
+        def OnCreate(self):
+            root = self.RecipeControl
+            self.inputs = [root.GetChildByPath("/wrapper/content/input/%d" % i) for i in range(9)]
+            self.output = root.GetChildByPath("/wrapper/content/output/0")
+
+        @binding.RecipeBinder.Group(["mei_ui.recipe.input%d" % i for i in range(9)])
+        def InputPanel(self, index):
+            return slots.render_slot(self.inputs[index], slots.resolve_input_slot(self.Recipe, index, 3))
+
+        @binding.RecipeBinder.Group(["mei_ui.recipe.output"])
+        def OutputPanel(self, index):
+            return slots.render_slot(self.output, self.Recipe.GetPrimaryOutput())
+
+        def OnDestroy(self):
+            self.DestroyBindings()
+
+    return GridRecipeUI
 
 
 class RecipeInfoPanel(object):
@@ -325,7 +384,7 @@ def build_ui_script(ctx, layout):
                 self.output = root.GetChildByPath(base + "body/output/0")
             root.GetChildByPath(base + "body/mode").asLabel().SetText(
                 recipe_text(self.Recipe.Data).encode("utf-8"))
-            self.power_mask = root.GetChildByPath(base + "power/bar/mask")
+            self.power_mask = root.GetChildByPath(base + "power/bar/mask") if layout.powered else None
             self.progress_mask = root.GetChildByPath(base + "body/progress/mask").asImage()
             self.progress_mask.SetClipDirection(layout.clip)
             # MEI ticks every 0.2 s; cap long fuel previews at the same 20 s as SkyBlueTech.
@@ -343,12 +402,13 @@ def build_ui_script(ctx, layout):
             def OutputPanel(self, index):
                 return render_slot(self.output, self.Recipe.GetPrimaryOutput())
 
-        @binding.RecipeBinder.Group(["mei_ui.recipe.power"])
-        def PowerPanel(self, index):
-            data = self.Recipe.Data
-            label = u"产能" if generating else u"耗能"
-            return RecipeInfoPanel(u"§7%s：§f%d %s/t\n§7合计：§f%d %s" % (
-                label, data["power"], ENERGY_UNIT, data["ticks"] * data["power"], ENERGY_UNIT))
+        if layout.powered:
+            @binding.RecipeBinder.Group(["mei_ui.recipe.power"])
+            def PowerPanel(self, index):
+                data = self.Recipe.Data
+                label = u"产能" if generating else u"耗能"
+                return RecipeInfoPanel(u"§7%s：§f%d %s/t\n§7合计：§f%d %s" % (
+                    label, data["power"], ENERGY_UNIT, data["ticks"] * data["power"], ENERGY_UNIT))
 
         @binding.RecipeBinder.Group(["mei_ui.recipe.progress"])
         def ProgressPanel(self, index):
@@ -359,6 +419,8 @@ def build_ui_script(ctx, layout):
         def OnAnimTick(self, ticks):
             ratio = float(ticks % (self.period + 1)) / self.period
             self.progress_mask.SetSpriteClipRatio(ratio if generating else 1.0 - ratio)
+            if self.power_mask is None:
+                return
             level = ratio if generating else 1.0 - ratio
             # 与机器界面同一套刻度：整格 3 像素
             shown = energy_display(level, 1.0, layout.energy_bar[3] - 2, generating)[0]
@@ -404,7 +466,7 @@ def build_extension(base):
                 if attached:
                     for handler, options in (
                             (TemplateTransferHandler(False), {"accepts": _factory_recipe}),
-                            (TemplateTransferHandler(True), {"categories": [CRAFTING_CATEGORY]})):
+                            (TemplateTransferHandler(True), {"categories": list(CRAFTING_CATEGORIES)})):
                         token = transfers.Register(TEMPLATE_SCREEN, handler, **options)
                         if token:
                             self.transfer_tokens.append(token)
@@ -426,6 +488,28 @@ def build_extension(base):
                     raise ValueError("Cannot register MEI source: %s" % machine.id)
                 if not ctx.Registry.RecipeUIManager.RegisterScript(machine.id, build_ui_script(ctx, layout)):
                     raise ValueError("Cannot register MEI UI: %s" % machine.id)
+            self.register_assembly(ctx, len(MACHINE_BLOCKS))
+
+        def register_assembly(self, ctx, index):
+            recipes = build_assembly_recipes(ctx)
+            if not recipes:
+                return
+            registry = ctx.Registry.SourceRegistry
+            category = ctx.Types.RecipeCategory(
+                category_id=ASSEMBLY_CATEGORY, name_key="tile.%s.name" % ASSEMBLY_STATION,
+                icon=(ASSEMBLY_STATION, 0), control_def=CRAFTING_GRID_DEF,
+                stations=ctx.Registry.ItemFactory.GetStacksFromIds([ASSEMBLY_STATION]),
+                sort_index=100 + index,
+            )
+            source = ctx.Types.StaticRecipeSource(ASSEMBLY_CATEGORY)
+            source.AddAll(recipes)
+            if not registry.RegisterCategory(category):
+                return
+            self.registered.append(ASSEMBLY_CATEGORY)
+            if not registry.RegisterSource(source):
+                raise ValueError("Cannot register MEI source: %s" % ASSEMBLY_CATEGORY)
+            if not ctx.Registry.RecipeUIManager.RegisterScript(ASSEMBLY_CATEGORY, build_grid_ui_script(ctx)):
+                raise ValueError("Cannot register MEI UI: %s" % ASSEMBLY_CATEGORY)
 
         def OnUnload(self, ctx):
             transfers = getattr(ctx.UI, "Transfers", None)

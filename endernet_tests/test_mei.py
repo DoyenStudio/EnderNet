@@ -192,16 +192,21 @@ class MeiUiDependencyTests(unittest.TestCase):
             reference = layout.namespace + '.content_panel'
             generating = layout.generating
             with self.subTest(namespace=layout.namespace):
-                power_mask = local_ui_path(documents, reference, 'power/bar/mask')
-                self.assertEqual(power_mask['type'], 'image')
-                texture = power_mask['texture']
-                self.assertTrue(texture.startswith('textures/endernet/'), texture)
-                self.assertTrue(os.path.isfile(os.path.join(
-                    testsupport.REPO_ROOT, 'endernet_rp', texture + '.png')), texture)
-                info = local_ui_path(documents, reference, 'power/info')
-                overlay = next(key for entry in info['controls'] for key in entry
-                               if key.split('@', 1)[0] == 'overlay')
-                self.assertEqual(overlay, 'overlay@mei_common.slot_overlay')
+                if layout.powered:
+                    power_mask = local_ui_path(documents, reference, 'power/bar/mask')
+                    self.assertEqual(power_mask['type'], 'image')
+                    texture = power_mask['texture']
+                    self.assertTrue(texture.startswith('textures/endernet/'), texture)
+                    self.assertTrue(os.path.isfile(os.path.join(
+                        testsupport.REPO_ROOT, 'endernet_rp', texture + '.png')), texture)
+                    info = local_ui_path(documents, reference, 'power/info')
+                    overlay = next(key for entry in info['controls'] for key in entry
+                                   if key.split('@', 1)[0] == 'overlay')
+                    self.assertEqual(overlay, 'overlay@mei_common.slot_overlay')
+                else:
+                    # 灌注器不耗 EN：页上没有能量条
+                    with self.assertRaises(AssertionError):
+                        local_ui_path(documents, reference, 'power/bar/mask')
                 self.assertEqual(local_ui_path(documents, reference, 'body/progress/mask')['type'], 'image')
                 self.assertEqual(local_ui_path(documents, reference, 'body/mode')['type'], 'label')
                 for index in range(layout.inputs):
@@ -298,7 +303,7 @@ class MeiRecipesTests(unittest.TestCase):
             self.assertEqual([(v.stacks[0][0], v.amount) for v in recipe.Inputs], list(spec.inputs))
             self.assertEqual(recipe.Outputs[0].stacks, [(spec.output, 0, spec.count)])
             self.assertEqual(recipe.Outputs[0].amount, spec.count)
-            self.assertEqual(recipe.Data, dict(mode=spec.mode, ticks=spec.duration_ticks, power=spec.power_fe))
+            self.assertEqual(recipe.Data, dict(mode=spec.mode, ticks=spec.duration_ticks, power=spec.power_en))
 
     def test_fuel_is_queryable_with_exact_aux_and_no_fake_output(self):
         recipe = mei.build_recipes(context(), mei.GENERATOR)[0]
@@ -313,11 +318,12 @@ class MeiRecipesTests(unittest.TestCase):
 
     def test_missing_input_skips_whole_recipe_not_a_free_recipe(self):
         ctx = context()
-        ctx.Registry.ItemFactory.missing.add(('endernet:silicon', 0))
+        ctx.Registry.ItemFactory.missing.add(('endernet:silicon_plate', 0))
         recipes = mei.build_recipes(ctx, 'endernet:resonance_inscriber')
-        self.assertEqual(len(recipes), 4)
+        # 封装三条要硅板；压印硅板那条的产物也是它，一并跳过
+        self.assertEqual(len(recipes), 5)
         self.assertNotIn('assemble', [r.Data['mode'] for r in recipes])
-        self.assertEqual(ctx.Log.warn.call_count, 3)
+        self.assertEqual(ctx.Log.warn.call_count, 4)
 
     def test_unavailable_charcoal_alias_preserves_coal_aux_one(self):
         ctx = context()
@@ -333,14 +339,39 @@ class MeiRecipesTests(unittest.TestCase):
         for _ in range(2):
             extension = cls()
             extension.OnRegister(ctx)
-            self.assertEqual(len(registry.categories), 3)
-            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 7])
+            self.assertEqual(len(registry.categories), 4)
+            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 5, 9])
             for name, category in registry.categories.items():
                 self.assertEqual(category.stations, [(name, 0, 1)])
                 self.assertIn(name, registry.scripts)
             extension.OnUnload(ctx)
             extension.OnUnload(ctx)
             self.assertEqual((registry.categories, registry.sources, registry.scripts), ({}, {}, {}))
+
+    def test_assembly_recipes_use_the_crafting_grid_page(self):
+        """装配仓专用配方借 MEI 工作台的九宫格页：有序配方、空位是空原料，工作台台面是装配仓。"""
+        ctx = context()
+
+        class ShapedRecipe(Recipe):
+            def __init__(self, recipe_type, inputs, outputs, width, height, pattern, catalysts=None,
+                         data=None, recipe_id=None):
+                Recipe.__init__(self, recipe_type, inputs, outputs, recipe_id, data)
+                self.Width, self.Height, self.Pattern = width, height, pattern
+
+        ctx.Types.get_recipe_class = {'ShapedRecipe': ShapedRecipe}.get
+        extension = mei.build_extension(object)()
+        extension.OnRegister(ctx)
+        registry = ctx.Registry.SourceRegistry
+        category = registry.categories[mei.ASSEMBLY_CATEGORY]
+        self.assertEqual(category.control_def, mei.CRAFTING_GRID_DEF)
+        self.assertEqual(category.stations, [(mei.ASSEMBLY_STATION, 0, 1)])
+        recipe = registry.sources[mei.ASSEMBLY_CATEGORY].recipes[0]
+        self.assertEqual((recipe.Type, recipe.Width, recipe.Height), (mei.ASSEMBLY_CATEGORY, 3, 3))
+        self.assertEqual(len(recipe.Inputs), 9)
+        self.assertEqual(recipe.GetPrimaryOutput().stacks, [('endernet:ender_wave_emitter', 0, 1)])
+        self.assertIn(mei.ASSEMBLY_CATEGORY, registry.scripts)
+        extension.OnUnload(ctx)
+        self.assertNotIn(mei.ASSEMBLY_CATEGORY, registry.categories)
 
     def test_category_conflict_does_not_remove_foreign_registration(self):
         ctx = context()
@@ -403,12 +434,20 @@ class MeiRecipesTests(unittest.TestCase):
                 unit = 'EN'
                 self.assertTrue(text.startswith(mei.MODE_LABELS[recipe.Data['mode']] + u'\u00a78'), text)
                 self.assertIn(u'%g 秒' % (recipe.Data['ticks'] / 20.0), text)
-                self.assertIn(u'%d %s/t' % (recipe.Data['power'], unit), text)
                 controls['body/progress/mask'].asImage().SetClipDirection.assert_called_with(layout.clip)
                 if not generating:
                     self.assertIs(script.OutputPanel(0)[1], recipe.GetPrimaryOutput())
                 else:
                     self.assertFalse(hasattr(script, 'OutputPanel'))
+                self.assertEqual(script.period, min(100, recipe.Data['ticks'] // 4))
+                if not layout.powered:
+                    # 灌注器烧末影粉：文字不写功率，没有能量条与耗能悬停
+                    self.assertNotIn(u'/t', text)
+                    self.assertFalse(hasattr(script, 'PowerPanel'))
+                    self.assertNotIn('power/bar/mask', controls)
+                    script.OnAnimTick(script.period)
+                    continue
+                self.assertIn(u'%d %s/t' % (recipe.Data['power'], unit), text)
                 power = script.PowerPanel(0)
                 self.assertTrue(power.OverlayControlVisible)
                 self.assertIn(('%d %s/t' % (recipe.Data['power'], unit)).encode('utf-8'), power.HoverText)
@@ -427,7 +466,6 @@ class MeiRecipesTests(unittest.TestCase):
                 progress.SetSpriteClipRatio.assert_called_with(1 if generating else 0)
                 script.OnAnimTick(script.period + 1)
                 self.assertEqual(mask.SetFullSize.call_args.args[1]['relativeValue'], initial)
-                self.assertEqual(script.period, 100 if generating else 20)
                 power.Destroy()
 
 
@@ -558,7 +596,9 @@ class MeiTemplateTransferTests(unittest.TestCase):
         self.assertFalse(factory.kwargs['accepts'](Recipe('crafting_table', [], [])))
         self.assertTrue(factory.kwargs['accepts'](Recipe('furnace', [], [])))
         self.assertEqual(crafting.args[1].GRID, (3, 3))
-        self.assertEqual(crafting.kwargs['categories'], ['crafting_table'])
+        self.assertEqual(crafting.kwargs['categories'], ['crafting_table', mei.ASSEMBLY_CATEGORY])
+        self.assertFalse(factory.kwargs['accepts'](Recipe(mei.ASSEMBLY_CATEGORY, [], [])),
+                         '装配仓专用配方按合成样板导入')
         extension.OnUnload(ctx)
         extension.OnUnload(ctx)
         self.assertEqual([c.args[0] for c in transfers.Unregister.call_args_list], ['factory', 'crafting'])

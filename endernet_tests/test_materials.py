@@ -9,7 +9,7 @@ import unittest
 import testsupport
 
 from endernet.common.definitions import DefinitionSet, MATERIAL_ITEMS, MACHINE_BLOCKS, ORE_BLOCKS
-from endernet.common.materials import CRAFT_RECIPES, MACHINE_RECIPES, ORE_ID, GENERATOR_ID
+from endernet.common.materials import ASSEMBLY_RECIPES, CRAFT_RECIPES, MACHINE_RECIPES, ORE_ID, GENERATOR_ID
 
 SCRIPTS = os.path.join(testsupport.REPO_ROOT, "scripts")
 if SCRIPTS not in sys.path:
@@ -33,8 +33,73 @@ class TestSurvivalRecipes(unittest.TestCase):
             outputs[recipe.output] = recipe.count
         for short, count in (("ender_glass_cable", 8), ("ender_cable", 4),
                              ("ender_dense_cable", 2), ("p2p_network_tunnel", 2),
-                             ("factorical_template", 4), ("end_casing", 2)):
+                             ("factorical_template", 4), ("quartz_casing", 1), ("reinforced_casing", 1),
+                             ("interface_core", 2)):
             self.assertEqual(outputs["endernet:" + short], count)
+
+    def test_storage_parts_take_four_of_the_tier_below(self):
+        """存储部件四个低一档的合一个（照 AE2）。"""
+        recipes = dict((r.output, r) for r in CRAFT_RECIPES)
+        for output, lower in (("storage_component_4k", "storage_component_1k"),
+                              ("storage_component_16k", "storage_component_4k"),
+                              ("archive_core", "storage_component_16k")):
+            counts = dict((name, count) for name, count, _ in recipes["endernet:" + output].inputs)
+            self.assertEqual(counts["endernet:" + lower], 4, output)
+
+    def test_every_medium_is_its_own_housing_plus_a_storage_part(self):
+        """介质照 AE2 的存储元件：每一类一种外壳，介质 = 外壳 + 存储部件，两样东西无序。"""
+        recipes = dict((r.output, r) for r in CRAFT_RECIPES)
+        expected = {
+            "singleside_tape": ("tape_housing", "magnetic_strip", 1),
+            "doubleside_tape": ("tape_housing", "magnetic_strip", 2),
+            "softdisk_1k": ("softdisk_housing", "storage_component_1k", 1),
+            "softdisk_4k": ("softdisk_housing", "storage_component_4k", 1),
+            "harddisk_1k": ("harddisk_housing", "storage_component_1k", 1),
+            "harddisk_4k": ("harddisk_housing", "storage_component_4k", 1),
+            "harddisk_16": ("harddisk_housing", "storage_component_16k", 1),
+            "database_compressed_tape": ("database_tape_housing", "archive_core", 1),
+        }
+        defs = DefinitionSet()
+        self.assertEqual(set("endernet:" + short for short in expected), set(defs.item_mediums))
+        for medium, (housing, part, count) in expected.items():
+            recipe = recipes["endernet:" + medium]
+            self.assertFalse(recipe.shaped, medium)
+            self.assertEqual(sorted(recipe.inputs),
+                             sorted([("endernet:" + housing, 1, 0), ("endernet:" + part, count, 0)]), medium)
+            self.assertEqual(recipes["endernet:" + housing].count, 1)
+
+    def test_shaped_recipes_fit_the_grid_and_match_their_inputs(self):
+        """有序配方：摆法去掉了全空的行列、不超过 3 × 3，展开的原料与摆法逐个对得上。"""
+        for recipe in CRAFT_RECIPES + ASSEMBLY_RECIPES:
+            if not recipe.shaped:
+                continue
+            rows = recipe.shape
+            self.assertTrue(1 <= len(rows) <= 3 and all(len(row) == len(rows[0]) <= 3 for row in rows), recipe.id)
+            self.assertTrue(rows[0].strip() and rows[-1].strip(), recipe.id)
+            self.assertTrue(any(row[0] != " " for row in rows) and any(row[-1] != " " for row in rows), recipe.id)
+            letters = [letter for row in rows for letter in row if letter != " "]
+            expected = sorted((recipe.key[letter][0], letters.count(letter), recipe.key[letter][1])
+                              for letter in set(letters))
+            self.assertEqual(sorted(recipe.inputs, key=repr), sorted(expected, key=repr), recipe.id)
+
+    def test_charged_crystal_is_eight_redstone_around_a_crystal(self):
+        recipe = dict((r.output, r) for r in CRAFT_RECIPES)["endernet:charged_resonance_crystal"]
+        self.assertEqual(recipe.shape, ("RRR", "RCR", "RRR"))
+        payload = gen_materials.recipe_json(recipe)["minecraft:recipe_shaped"]
+        self.assertEqual(payload["key"]["R"], {"item": "minecraft:redstone", "data": 0})
+        self.assertEqual(payload["tags"], ["crafting_table"])
+
+    def test_assembly_only_recipes_never_reach_the_crafting_table(self):
+        """终界波发射器只有装配仓能做：不在工作台表里，也不生成配方文件。"""
+        outputs = set(recipe.output for recipe in CRAFT_RECIPES)
+        files = gen_materials.generated_files()
+        for recipe in ASSEMBLY_RECIPES:
+            self.assertEqual(recipe.kind, "assembly")
+            self.assertNotIn(recipe.output, outputs)
+            self.assertFalse(any(recipe.output.split(":")[1] in path for path in files), recipe.id)
+
+    def test_removed_items_have_no_recipe_files_left(self):
+        self.assertEqual(gen_materials.stale_recipes(gen_materials.generated_files()), [])
 
     def test_all_registered_survival_content_has_a_reachable_recipe(self):
         defs = DefinitionSet()
@@ -43,7 +108,7 @@ class TestSurvivalRecipes(unittest.TestCase):
         targets.difference_update(("endernet:creative_energy_source", "endernet:network_visualizer"))
         # 矿石由世界生成提供，原版材料由原版玩法提供。
         available = {ORE_ID}
-        all_recipes = [(r.output, [name for name, _, _ in r.inputs]) for r in CRAFT_RECIPES]
+        all_recipes = [(r.output, [name for name, _, _ in r.inputs]) for r in CRAFT_RECIPES + ASSEMBLY_RECIPES]
         all_recipes += [(r.output, [name for name, _ in r.inputs] + [r.machine]) for r in MACHINE_RECIPES]
         for _output, inputs in all_recipes:
             available.update(name for name in inputs if name.startswith(("minecraft:", "#minecraft:")))
@@ -64,19 +129,26 @@ class TestSurvivalRecipes(unittest.TestCase):
             self.assertFalse(forbidden.intersection(name for name, _, _ in recipe.inputs), recipe.id)
 
     def test_four_terminal_shapes_are_distinct_outputs(self):
+        """整方块终端与面板同一个配方，只是面板的光缆换成石英机壳。"""
         recipes = dict((r.output, r) for r in CRAFT_RECIPES)
+        swap = {"endernet:ender_glass_cable": "endernet:quartz_casing"}
         for kind in ("common", "crafting", "template", "factoric"):
             part = recipes["endernet:" + kind + "_terminal_part"]
             block = recipes["endernet:" + kind + "_terminal_panel"]
             self.assertNotEqual(part.id, block.id)
-            self.assertEqual(block.inputs, part.inputs + (("endernet:end_casing", 1, 0),))
+            self.assertEqual(sorted(block.inputs),
+                             sorted((swap.get(name, name), count, data) for name, count, data in part.inputs))
+            if part.shaped:
+                grid = lambda recipe, rename: [rename(recipe.key[letter][0]) if letter != " " else None
+                                               for row in recipe.shape for letter in row]
+                self.assertEqual(grid(block, lambda name: name), grid(part, lambda name: swap.get(name, name)))
 
     def test_netease_dye_data_and_planks_tag_are_explicit(self):
         recipes = dict((r.output, r) for r in CRAFT_RECIPES)
         self.assertIn(("minecraft:dye", 1, 6), recipes["endernet:resonance_glass"].inputs)
         self.assertIn(("minecraft:dye", 1, 4), recipes["endernet:fluid_seal"].inputs)
-        payload = gen_materials.recipe_json(recipes["endernet:singleside_tape"])
-        self.assertIn({"tag": "minecraft:planks"}, payload["minecraft:recipe_shapeless"]["ingredients"])
+        payload = gen_materials.recipe_json(recipes["endernet:tape_housing"])
+        self.assertIn({"tag": "minecraft:planks"}, payload["minecraft:recipe_shaped"]["key"].values())
 
     def test_chests_use_vanilla_unrestricted_ingredient_metadata(self):
         count = 0
@@ -84,7 +156,8 @@ class TestSurvivalRecipes(unittest.TestCase):
             payload = gen_materials.recipe_json(recipe)
             if recipe.kind != "crafting":
                 continue
-            for ingredient in payload["minecraft:recipe_shapeless"]["ingredients"]:
+            body = payload.get("minecraft:recipe_shapeless") or payload["minecraft:recipe_shaped"]
+            for ingredient in body.get("ingredients") or body["key"].values():
                 if ingredient.get("item") == "minecraft:chest":
                     count += 1
                     self.assertNotIn("data", ingredient, recipe.id)
@@ -118,10 +191,11 @@ class TestProductionAssets(unittest.TestCase):
                 actual = json.loads(handle.read().decode("utf-8"))
             self.assertEqual(actual, expected, relative)
 
-    def test_only_generator_enters_network_catalog_and_native_containers_remain(self):
+    def test_every_machine_is_a_network_device_and_native_containers_remain(self):
+        """2026-11-18 作者定：生产机器全部允许接网，容器照旧由引擎管。"""
         defs = DefinitionSet()
         for spec in MACHINE_BLOCKS:
-            self.assertEqual(defs.has(spec.id), spec.id == GENERATOR_ID)
+            self.assertTrue(defs.has(spec.id), spec.id)
             payload = gen_blocks.build_independent_machine_json(spec)["minecraft:block"]
             self.assertEqual(payload["components"]["netease:block_container"]["container_size"], spec.slots)
             self.assertTrue(payload["components"]["netease:block_entity"]["tick"])

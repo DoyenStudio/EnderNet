@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:resonance_inscriber_craft"
         },
@@ -10,40 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
-                "item": "minecraft:piston",
-                "data": 0
-            },
-            {
-                "item": "minecraft:piston",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "IPI",
+            "CMC",
+            "RPR"
+        ],
+        "key": {
+            "C": {
                 "item": "endernet:resonance_crystal",
                 "data": 0
             },
-            {
-                "item": "endernet:resonance_crystal",
+            "I": {
+                "item": "minecraft:iron_ingot",
                 "data": 0
             },
-            {
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "P": {
+                "item": "minecraft:piston",
+                "data": 0
+            },
+            "R": {
                 "item": "minecraft:redstone",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:resonance_inscriber",
             "data": 0,

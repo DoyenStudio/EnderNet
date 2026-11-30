@@ -7,10 +7,9 @@ from unittest.mock import Mock
 import testsupport  # noqa: F401
 from endernet.common.definitions import DefinitionSet, CATEGORY_ENERGY_INPUT
 from endernet.common.identity import NodeKey
-from endernet.common.materials import GENERATOR_ID, GENERATOR_RATE
+from endernet.common.materials import CHARGER_ID, GENERATOR_ID, GENERATOR_RATE, MACHINE_POWER
 from endernet.common.protocol import Reason
 from endernet.server.adapters.compat.energy import EnergyInputs, BALANCE_FIELD
-from endernet.server.adapters.production import ProductionService, FE_MACHINE_IDS
 from endernet.server.bootstrap import ServerBootstrap
 from endernet.server.network.controller import RunState
 from endernet.server.network.energy import EnergyPolicy
@@ -57,15 +56,20 @@ class GeneratorNetworkTests(unittest.TestCase):
         self.assertEqual(generator.energy.value_for_state("idle"), 0)
         self.assertEqual(generator.energy.value_for_state("work"), 0)
         self.assertIsNotNone(generator.supply)
-        self.assertIn(GENERATOR_ID, definitions.get("endernet:dos_network_endpoint").allowed_device_ids)
+        self.assertTrue(definitions.get("endernet:dos_network_endpoint").serves(generator))
 
-    def test_generator_never_exposes_a_fe_port(self):
+    def test_generators_fund_the_network_without_transferlib(self):
+        """发电机是本模组自己的缓存：没有 radium 也照样给网络供能（问题 3）。"""
         machine, _, _ = make_machine(GENERATOR, amount=1000)
-        service = ProductionService()
-        service.load = Mock(return_value=machine)
-        self.assertNotIn(GENERATOR_ID, FE_MACHINE_IDS)
-        for face in range(6):
-            self.assertIsNone(service.provide_energy(0, (0, 64, 0), face))
+        machine.tick()
+        inputs = EnergyInputs(World(), api_getter=lambda: None, generator_loader={key(0): machine}.get)
+        inputs.discover()
+        self.assertIsNone(inputs.api)
+        self.assertIs(inputs.load(key(0), GENERATOR_ID), machine)
+        self.assertEqual(inputs.spend([key(0)], 40), {key(0): 40})
+        self.assertEqual(inputs.stored_en([key(0)]), 960)
+        self.assertEqual(inputs.spend([key(0)], 100), {})
+        self.assertEqual(machine.stored, 960, "凑不齐整笔就一分不取")
 
     def test_native_en_and_fe_ports_fund_one_atomic_deficit_without_conversion_loss(self):
         machine, _, saved = make_machine(GENERATOR, amount=1000)
@@ -74,7 +78,8 @@ class GeneratorNetworkTests(unittest.TestCase):
         inputs.world.entities[key(1)] = Saved({BALANCE_FIELD: 73})
         buffer = inputs.load(key(1))
         self.assertEqual(inputs.spend([key(0), key(1)], 100), {key(0): 64, key(1): 36})
-        self.assertEqual(machine.energy.get_amount(), 936)
+        self.assertEqual(machine.stored, 936)
+        machine.flush()
         self.assertEqual(saved[STATE_FIELD]["energy"], 936)
         self.assertEqual(buffer.storage.get_amount(), 1)
         self.assertEqual(inputs.spend([key(0)], 1), {})
@@ -86,8 +91,8 @@ class GeneratorNetworkTests(unittest.TestCase):
         inputs.world.entities[key(1)] = Saved({BALANCE_FIELD: 21})
         buffer = inputs.load(key(1))
         self.assertEqual(inputs.spend([key(0), key(1)], 75), {})
-        self.assertEqual(machine.energy.get_amount(), 1000)
-        self.assertEqual(machine.budget.get_amount(), 64)
+        self.assertEqual(machine.stored, 1000)
+        self.assertEqual(machine.available(), 64)
         self.assertEqual(buffer.storage.get_amount(), 21)
         self.assertEqual(inputs.spend([key(0), key(1)], 74), {key(0): 64, key(1): 10})
 
@@ -120,6 +125,21 @@ class GeneratorNetworkTests(unittest.TestCase):
             slots.items[0] = plain_item("minecraft:coal", 1)
         return server, machine
 
+    def test_charger_joins_the_network_and_reports_work_to_energy(self):
+        """方案 B：充能器是网络设备，开工时按 `MACHINE_POWER` 计进网络需求，停工退回。"""
+        server, _ = self.build(amount=32000)
+        server.push(NormalizedEvent.place(key(1, 65), CHARGER_ID))
+        server.tick()
+        runtime = server.runtimes.runtime_of(key(1, 65))
+        self.assertIsNotNone(runtime)
+        energy = runtime.services.get(ServiceId.ENERGY)
+        before = energy.totals()["demand_total"]
+        server._note_production_state(key(1, 65), True)
+        self.assertEqual(energy.totals()["demand_total"], before + MACHINE_POWER)
+        server._note_production_state(key(1, 65), False)
+        self.assertEqual(energy.totals()["demand_total"], before)
+        self.assertIn(server._production_power(key(1, 65)), (True, False, None))
+
     def pulse(self, server):
         server.event_binder.counts[EventKind.SIM_TICK] = server.event_binder.counts.get(EventKind.SIM_TICK, 0) + 1
         server.tick()
@@ -133,15 +153,15 @@ class GeneratorNetworkTests(unittest.TestCase):
         self.assertTrue(status.is_online)
         self.assertNotIn(Reason.BROWNOUT, [reason.code for reason in status.reasons])
         machine.tick()
-        self.assertEqual(machine.energy.get_amount(), GENERATOR_RATE)
+        self.assertEqual(machine.stored, GENERATOR_RATE)
         self.pulse(server)
         self.assertEqual(runtime.state(), RunState.RUNNABLE)
         energy = runtime.services.get(ServiceId.ENERGY)
         demand = energy.totals()["demand_total"]
-        self.assertEqual(machine.energy.get_amount(), GENERATOR_RATE - demand)
+        self.assertEqual(machine.stored, GENERATOR_RATE - demand)
         # A repeated server frame without a simulation pulse cannot charge twice.
         server.tick()
-        self.assertEqual(machine.energy.get_amount(), GENERATOR_RATE - demand)
+        self.assertEqual(machine.stored, GENERATOR_RATE - demand)
         for _ in range(GENERATOR_RATE // demand + 1):
             self.pulse(server)
         self.assertEqual(runtime.state(), RunState.NO_POWER)
@@ -153,7 +173,7 @@ class GeneratorNetworkTests(unittest.TestCase):
         server.push(NormalizedEvent.place(key(1, 63), "endernet:creative_energy_source"))
         server.tick()
         self.pulse(server)
-        self.assertEqual(machine.energy.get_amount(), 1000)
+        self.assertEqual(machine.stored, 1000)
         server.push(NormalizedEvent.remove(key(2), GENERATOR_ID))
         server.tick()
         self.assertNotIn(key(2), server._energy_nodes)

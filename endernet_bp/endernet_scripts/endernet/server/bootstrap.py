@@ -43,6 +43,7 @@ from ..common.definitions import (
     CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
     CATEGORY_PROCESSOR_CONNECTOR,
+    CATEGORY_PRODUCTION,
     CATEGORY_WIRELESS,
     FE_PER_EN,
     STORAGE_TRANSFER_ID,
@@ -72,8 +73,9 @@ from .adapters.containers import (
 from .adapters import ServerEventBinder
 from .adapters import engine_play_sound
 from ..common.definitions import ENERGY_INPUT_ID
-from ..common.materials import GENERATOR_ID
+from ..common.materials import GENERATOR_ID, MACHINE_BLOCKS
 from .adapters.compat import EnergyInputs
+from .adapters.production import ProductionService, bind_production
 from .adapters.compat import RadiumFluidProvider
 from .adapters import AdapterSyncPort
 from .sync import device_info
@@ -81,7 +83,7 @@ from .adapters import notify_order_completed
 from .adapters.channels import CableIntentPort, publish_slot_display
 from .adapters import resource_display_name as template_resource_name
 from .adapters import EngineExtraDataBackend
-from .adapters import EngineRecipeSource
+from .adapters import AssemblyRecipeSource, EngineRecipeSource
 from .adapters import ToolDeltaWorldAdapter
 from .application import ApplicationService
 from .devices import CableIntentService, CableStateKeeper, DeviceCatalog, PanelService
@@ -198,9 +200,9 @@ def _energy_builder(policy, inputs_of=None):
 def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories,
                      returns=None, workbench=None, recipes=None,
                      crafting_policy=None, grid_stack_limit=None,
-                     templates=None, template_policy=None):
+                     templates=None, template_policy=None, template_recipes=None):
     # type: (object, object, object, object, object, object, object, object,
-    #        object, object, object, object) -> object
+    #        object, object, object, object, object) -> object
     """把**驱动器状态集合**与**接口状态集合**绑进存储服务的构造器。
 
     服务槽位是逐运行时各造一份的，而驱动器、介质与接口是**跨网络共享**的
@@ -234,6 +236,7 @@ def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories
             grid_stack_limit=grid_stack_limit,
             templates=templates,
             template_policy=template_policy,
+            template_recipes=template_recipes,
             reflow_sink=_reflow_sink_for(returns, runtime),
         )
 
@@ -633,7 +636,13 @@ class ServerBootstrap(object):
         #: 这就是「假时钟可精确重现低速累积、卡顿和恢复」的入口。
         self.clock = clock if clock is not None else LogicalClock()
         self.world = world if world is not None else ToolDeltaWorldAdapter()
-        self.energy_inputs = EnergyInputs(self.world) if hasattr(self.world, "energy_block_entity") else None
+        #: 生产机器（2026-11-18 起归组合根装配）：事件经 `event_binder` 转进来，有没有电、开工停工
+        #: 与能源服务对话，距离与终端会话同一条口径。
+        self.production = ProductionService(
+            self.world, power_of=self._production_power, on_state=self._note_production_state,
+            reach=self._within_reach, record_of=lambda key: self.registry.get(key))
+        self.energy_inputs = (EnergyInputs(self.world, generator_loader=self.production.generator_at)
+                              if hasattr(self.world, "energy_block_entity") else None)
         self._energy_sim_tick = -1
         self._energy_nodes = set()
         self.drain_limit = int(drain_limit)
@@ -850,6 +859,8 @@ class ServerBootstrap(object):
         self.template_policy = TemplatePolicy()
         #: 工作台配方来源。引擎调用写在方法体里，构造它是安全的。
         self.recipes = EngineRecipeSource()
+        #: 样板终端合成模式的配方来源：引擎配方再加装配仓专用配方。工作台只认上面那份。
+        self.template_recipes = AssemblyRecipeSource(self.recipes)
         #: 合成终端的未定口径（文档第 8 节）。**全进程一份**：策略里的
         #: 替身数值必须与实际生效的是同一份，否则诊断报的与真正用的对不上。
         self.crafting_policy = CraftingPolicy()
@@ -972,6 +983,7 @@ class ServerBootstrap(object):
                         grid_stack_limit=self._craft_stack_limit,
                         templates=self.templates,
                         template_policy=self.template_policy,
+                        template_recipes=self.template_recipes,
                     ),
                     ServiceId.ENERGY: _energy_builder(
                         self.energy_policy, self._energy_inputs_of),
@@ -1041,7 +1053,7 @@ class ServerBootstrap(object):
             # 接口设备的配置视图（11-07）。**收设备引用**，与 `status_of`
             # 同一地位——配置是那台设备自己的，不是网络的。
             port_of=self._sync_port_of,
-            # 设备界面上的数（11-18）：网络供能、本机耗能、进度与数据行。收设备引用。
+            # 设备界面上的数（2026-11-18）：网络供能、本机耗能、进度与数据行。收设备引用。
             info_of=self._sync_info_of,
         )
         if session_check is None:
@@ -1104,6 +1116,7 @@ class ServerBootstrap(object):
             clock=self.clock,
             event_api=event_api,
             energy_inputs=self.energy_inputs,
+            production=self.production,
             patterns=self.patterns,
             memory_slots=self.memory_slots,
             # 驱动器槽位的容器事件（2026-10-04）：玩家往驱动器里放/取介质物品时
@@ -1202,8 +1215,13 @@ class ServerBootstrap(object):
             ViewGraph(self.definitions, self.registry, self.catalog, self.topology, self.admission,
                       self.tunnels, self.runtimes.device_status),
             self.cable_intents, self.cable_intent_port)
+        # 网络开、关、换主控也改颜色与在线结论：与拓扑、带宽一样标脏。
+        self.runtimes.add_listener(self.network_viewer.mark_dirty)
+        # 手持网络查看器：物品使用与方块交互都取消（连原版箱子、门也不开），只做查看。
         self.event_binder.use_guard.forbid("network_view", items=[NETWORK_VISUALIZER_ID],
-                                          unless_sneaking=False)
+                                          unless_sneaking=False, block_use=True)
+        # 手持物品右键生产机器：只开界面，不放方块、不用物品（下蹲照常）。
+        self.event_binder.use_guard.forbid("production", blocks=[spec.id for spec in MACHINE_BLOCKS])
         #: 设备的在线 / 离线外观（2026-11-13）：整方块设备写方块状态 `endernet:status`，面板换离线
         #: 屏幕（面板外观读数加偏移）。结论取设备状态，与设备界面同一个；拓扑、带宽、运行时一变就全部
         #: 重算，此外每帧轮转复查几台（够不够电没有通知）。
@@ -1283,6 +1301,7 @@ class ServerBootstrap(object):
             self.cable_intent_port.listen(self.cable_intents.handle)
             from .adapters.channels.network_view import bind_viewer
             bind_viewer(self.event_binder, self.network_viewer, self.sync_events)
+            bind_production(self.event_binder, self.production, self.sync_events)
             if hasattr(self.sync_port, "on_player_join") and hasattr(self.inventories, "cursor_of"):
                 self.sync_port.on_player_join(self._return_player_cursor)
             if hasattr(self.sync_port, "on_player_death") and hasattr(self.inventories, "cursor_of"):
@@ -1357,6 +1376,7 @@ class ServerBootstrap(object):
         # 加载着、脏集合还没被清，正要落盘的就是刚刚算完的那一版。
         # 放在最后会丢掉停机前最后一帧的改动。
         self.flush_persistence()
+        self.production.close()
         if self.energy_inputs is not None:
             self.energy_inputs.close()
         self._energy_nodes.clear()
@@ -1850,10 +1870,10 @@ class ServerBootstrap(object):
             return
         networks = {}
         for key in self._energy_nodes:
-            if self.energy_inputs.api is not None:
-                record = self.registry.get(key)
-                if record is not None:
-                    self.energy_inputs.load(key, record.device_id)
+            record = self.registry.get(key)
+            # 发电机是本模组自己的缓存，没有 radium 也照样加载；接入口要 radium 收 FE。
+            if record is not None and (self.energy_inputs.api is not None or record.device_id == GENERATOR_ID):
+                self.energy_inputs.load(key, record.device_id)
             runtime = self.runtimes.runtime_of(key)
             if runtime is not None and runtime.is_open():
                 networks.setdefault(runtime, []).append(key)
@@ -2037,6 +2057,9 @@ class ServerBootstrap(object):
         if category == CATEGORY_WIRELESS:
             # 按配对距离的耗能单位（2026-11-13）：没配对为 0，方块实体还没读到为 None（待确认）
             return {"unit_count": self.wireless.distance_units(ref)}
+        if category == CATEGORY_PRODUCTION:
+            working = self.production.is_working(ref.node_key)
+            return {"state": DEVICE_WORK if working else DEVICE_IDLE}
         if category == CATEGORY_PROCESSOR:
             factory = runtime.services.get(ServiceId.FACTORY)
             if not isinstance(factory, FactoryService):
@@ -2055,6 +2078,26 @@ class ServerBootstrap(object):
             if node.category == CATEGORY_PROCESSOR:
                 inputs = self._energy_inputs_of(runtime, node.ref, node.device_id)
                 energy.set_device_state(node.ref, state=inputs["state"])
+
+    def _note_production_state(self, key, working):
+        # type: (object, bool) -> None
+        """充能器、压印机开工停工：改它在能源服务里的状态，下一次结算按新需求算。"""
+        record = self.registry.get(key)
+        runtime = self.runtimes.runtime_of(key)
+        if record is None or runtime is None:
+            return
+        energy = runtime.services.get(ServiceId.ENERGY)
+        if isinstance(energy, EnergyService):
+            energy.set_device_state(record.ref, state=DEVICE_WORK if working else DEVICE_IDLE)
+
+    def _production_power(self, key):
+        # type: (object) -> object
+        """加工机所在网络有没有电：运行时开着且能源判定为真才算有。"""
+        runtime = self.runtimes.runtime_of(key)
+        if runtime is None or not runtime.is_open():
+            return False
+        energy = runtime.services.get(ServiceId.ENERGY)
+        return energy.power_ok(key) if isinstance(energy, EnergyService) else None
 
     def _note_assembly_energy_changed(self, holder):
         # type: (str) -> None
@@ -2362,10 +2405,10 @@ class ServerBootstrap(object):
         `_publish_template_state` 那里有兜底，会变成「这一帧不发」而不是
         「预览为空」——后者会被读成「摆的东西没有配方」，而真相是查询坏了。
         """
-        if state.config.mode != PATTERN_MODE_CRAFTING or self.recipes is None:
+        if state.config.mode != PATTERN_MODE_CRAFTING or self.template_recipes is None:
             return None
         return detect_crafting_output(
-            state.config.cells(GROUP_SOURCE), self.recipes)
+            state.config.cells(GROUP_SOURCE), self.template_recipes)
 
     def _template_output_rows(self, config, preview):
         # type: (object, object) -> list
@@ -2517,7 +2560,7 @@ class ServerBootstrap(object):
 
     def _sync_info_of(self, device_ref):
         # type: (object) -> object
-        """一台设备界面上的数（11-18），只读。设备不在注册表或代次对不上返回 None。
+        """一台设备界面上的数（2026-11-18），只读。设备不在注册表或代次对不上返回 None。
 
         能量取所在网络能源服务的合计：需求、本刻实供、本机耗能，加上网络里接入口与
         发电机存着的 EN。数据行按设备类别写，写法在 `sync/device_info.py`。
@@ -2897,6 +2940,7 @@ class ServerBootstrap(object):
             },
             "registry": self.registry.stats(),
             "lifecycle": self.lifecycle.diagnostics(),
+            "production": self.production.diagnostics(),
             "events": self.event_binder.diagnostics(),
             "queue": self.queue.stats(),
             "changes": dict(self._change_counts),

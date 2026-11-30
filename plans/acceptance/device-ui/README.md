@@ -26,7 +26,7 @@
 
 六台信息屏右键打开，与终端同一条路（服务端 `PushUIRequest`，表在 `common/definitions.py` 的 `INFO_SCREENS`）。小型控制器的旧界面是另一套结构（没有 root_panel、标签乱码），照 DOS 控制器重写。
 
-## 不在这轮
+## 相关
 
-- 三台生产机器改为可接网（标题后换网络状态栏、能量条改供能满足度）随方案 B 一起做。
+- 三台生产机器接网（标题后换网络状态栏、充能器与压印机的能量条改画供能满足度）已随方案 B 落地，见 `plans/materials.md` 与 `plans/blocks.md` 的同日改定。
 - 转录器的旧箭头贴图 `textures/endernet/ui/transcriber_arrow.png` 已不再被引用，留着等作者决定删不删。

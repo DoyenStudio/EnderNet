@@ -641,7 +641,7 @@ class TerminalSyncHub(object):
         #: 接口设备的配置视图（11-07）。与 `_status_of` 同一地位：**按设备取**。
         #: 非接口设备取到 `None`，那条消息就不发（见 `read_config`）。
         self._port_of = port_of if port_of is not None else _no_port
-        #: 设备界面上的数（11-18）：网络供能、本机耗能、进度与数据行。**按设备取**，
+        #: 设备界面上的数（2026-11-18）：网络供能、本机耗能、进度与数据行。**按设备取**，
         #: 控制器也有；读不到就不发。
         self._info_of = info_of if info_of is not None else _no_port
         self.port = port
@@ -666,7 +666,7 @@ class TerminalSyncHub(object):
         #: 接口配置（11-07）。与 `status` 逐行同形：每会话「上次发出去的
         #: 配置」，用来做变化去重；同样是**按设备**的，不是按网络的。
         self.config = PortConfigSubscriptions()
-        #: 设备界面数据（11-18），去重与 `status` 同一个类。
+        #: 设备界面数据（2026-11-18），去重与 `status` 同一个类。
         self.info = DeviceStatusSubscriptions()
         self._rotation = RotationCursor()
         self._next_batch = 1
@@ -746,7 +746,7 @@ class TerminalSyncHub(object):
             #: 读配置或编消息抛异常的次数。**与「没发」分开计**：非接口设备
             #: 本来就不发（那是正常的），而这里涨说明是故障。
             "config_errors": 0,
-            #: 设备界面数据编消息抛异常的次数（11-18）。
+            #: 设备界面数据编消息抛异常的次数（2026-11-18）。
             "info_errors": 0,
         }
 
@@ -1460,7 +1460,7 @@ class TerminalSyncHub(object):
 
     def _publish_device_info(self, session):
         # type: (object) -> None
-        """把这台会话自己的设备界面上的数推给客户端（11-18）。
+        """把这台会话自己的设备界面上的数推给客户端（2026-11-18）。
 
         与 `_publish_device_status` 同形：读不到就不发，内容不变就不重发。数据随网络
         供需变化，变化去重让稳态下一帧一个包都不发。

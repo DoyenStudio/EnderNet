@@ -112,8 +112,9 @@ class TerminalActions(object):
         grid_stack_limit=None,
         templates=None,
         template_policy=None,
+        template_recipes=None,
     ):
-        # type: (object, object, object, object, object, object, object) -> None
+        # type: (object, object, object, object, object, object, object, object) -> None
         #: 本网络的存储服务：网络库存、背包端点与转移协调器都从它取。
         self.storage = storage
         #: 合成终端的工作台集合（11-04）。**由启动层注入**，与驱动器
@@ -125,6 +126,10 @@ class TerminalActions(object):
         #: 未接线时为 None，导入一律明确拒绝，**不返回空候选**——
         #: 空候选会被读成「这个产物没有配方」。
         self.recipes = recipes
+        #: 样板终端合成模式的配方来源：引擎配方再加装配仓专用配方（`AssemblyRecipeSource`）。
+        #: 工作台（玩家手动合成）只认 `recipes`，装配仓专用的做不出来。未单独接线时与工作台同一份
+        #: （用的时候再取，见 `_template_source`）。
+        self.template_recipes = template_recipes
         #: 未定口径（`workbench.py` 的 `CraftingPolicy`）。
         self.crafting_policy = (
             crafting_policy if crafting_policy is not None else CraftingPolicy()
@@ -284,19 +289,24 @@ class TerminalActions(object):
             )
         return grid, None
 
-    def _craft_recipes_for(self, output_key):
-        # type: (object) -> tuple
-        """按产物查工作台配方。返回 `(recipes, blocked)`。
+    def _template_source(self):
+        # type: () -> object
+        return self.template_recipes if self.template_recipes is not None else self.recipes
+
+    def _craft_recipes_for(self, output_key, source=None):
+        # type: (object, object) -> tuple
+        """按产物查工作台配方（`source` 缺省是工作台的来源）。返回 `(recipes, blocked)`。
 
         **引擎那边炸了不当作 BadParameter。** `EngineRecipeSource` 在参数
         类型不对时会抛（实测引擎返回 `False` 而不是空表），那条消息若被
         `handle` 的兜底读成「参数不合法」，玩家会去改自己点的那件物品，
         而真正坏的是适配器。
         """
-        if self.recipes is None:
+        source = self.recipes if source is None else source
+        if source is None:
             return None, None
         try:
-            recipes = list(self.recipes.recipes_for(output_key))
+            recipes = list(source.recipes_for(output_key))
             for recipe in recipes:
                 # 来源通常已规范化；鸭子类型来源也不能让超容量配方截断导入。
                 plan_import(recipe)
@@ -371,7 +381,7 @@ class TerminalActions(object):
         if IMPORT_REFUSE == policy.import_when_occupied and not grid.is_empty():
             return self._reject(
                 command, Reason.CRAFT_GRID_OCCUPIED,
-                "九宫格里还有物品；先点「清空」再导入",
+                "请先清空合成格",
             )
 
         recipes, blocked = self._craft_recipes_for(output)
@@ -381,7 +391,7 @@ class TerminalActions(object):
             return self._reject(command, Reason.NO_ADAPTER, "存储服务未接入配方来源")
         if not recipes:
             return self._reject(
-                command, Reason.CRAFT_NO_RECIPE, "这个产物没有工作台配方",
+                command, Reason.CRAFT_NO_RECIPE, "未找到对应配方",
             )
 
         digest = payload.get("recipe")
@@ -394,7 +404,7 @@ class TerminalActions(object):
             if chosen is None:
                 return self._reject(
                     command, Reason.CRAFT_NO_RECIPE,
-                    "这条配方已不在候选里（配方表变了），请重选",
+                    "配方已变动，请重选",
                 )
         elif len(recipes) == 1:
             chosen = recipes[0]
@@ -537,7 +547,7 @@ class TerminalActions(object):
         found = match(recipe, grid.cells())
         if found is None:
             return self._reject(
-                command, Reason.INSUFFICIENT_STOCK, "九宫格里的原料不满足这条配方",
+                command, Reason.INSUFFICIENT_STOCK, "合成格原料不足",
             )
         endpoint, refusal = self.storage.inventory_endpoint_for(command, payload)
         if refusal is not None:
@@ -561,7 +571,7 @@ class TerminalActions(object):
             if receipt.moved < item.count:
                 self._undo_delivery(endpoint, op_id, delivered, key, receipt.moved)
                 return self._reject(
-                    command, Reason.NO_CAPACITY, "背包放不下这次合成的产物",
+                    command, Reason.NO_CAPACITY, "背包空间不足",
                 )
             delivered.append((key, receipt.moved))
 
@@ -806,13 +816,13 @@ class TerminalActions(object):
         """也可检测尚未提交的配置，避免导入失败留下半份编辑。"""
         if config.mode != PATTERN_MODE_CRAFTING:
             return None, None
-        if self.recipes is None:
+        source = self._template_source()
+        if source is None:
             return None, CommandResult.blocked(
                 "", [BlockReason(Reason.NO_ADAPTER, "暂时读不到配方，请稍后再试")],
             )
         try:
-            return detect_crafting_output(
-                config.cells(GROUP_SOURCE), self.recipes), None
+            return detect_crafting_output(config.cells(GROUP_SOURCE), source), None
         except Exception as error:
             self.storage.last_error = "%s: %s" % (type(error).__name__, error)
             return None, CommandResult.blocked(
@@ -863,7 +873,7 @@ class TerminalActions(object):
             return self._reject(command, Reason.BAD_PARAMETER, "产物 key 不合法")
         if output.kind != "item":
             return self._reject(command, Reason.BAD_PARAMETER, "产物必须是物品")
-        recipes, blocked = self._craft_recipes_for(output)
+        recipes, blocked = self._craft_recipes_for(output, self._template_source())
         if blocked is not None:
             return CommandResult.blocked(command.request_id, blocked.reasons)
         if recipes is None:
@@ -991,7 +1001,7 @@ class TerminalActions(object):
             if (preview is None or expected[0] != (
                     ResourceKey.item(preview["name"], preview.get("aux") or 0), preview["count"])):
                 return self._reject(command, Reason.CRAFT_NO_RECIPE,
-                                    "服务端工作台配方与 MEI 不一致，请重新选择")
+                                    "配方不匹配，请重选")
             # 合成产物始终由服务端推导，不把 MEI 产物写成可编辑输出格。
             outputs = [None] * CELL_COUNT_OF[GROUP_OUTPUTS]
         state.config.replace_recipe(mode, source, outputs)
@@ -1049,7 +1059,7 @@ class TerminalActions(object):
         if state.config.locked(group, cell):
             return self._reject(
                 command, Reason.TEMPLATE_CELL_LOCKED,
-                "这一格在当前模式下不能改（合成的产物由服务端检测）",
+                "合成模式不可修改输出格",
             )
         raw_key = payload.get("key")
         if not isinstance(raw_key, dict):
@@ -1121,7 +1131,7 @@ class TerminalActions(object):
         if state.config.locked(group, cell):
             return self._reject(
                 command, Reason.TEMPLATE_CELL_LOCKED,
-                "这一格在当前模式下不能改（合成的产物由服务端检测）",
+                "合成模式不可修改输出格",
             )
         state.config.clear_cell(group, cell)
         return CommandResult.ok(command.request_id, {
@@ -1144,14 +1154,14 @@ class TerminalActions(object):
         if state.config.locked(group, cell):
             return self._reject(
                 command, Reason.TEMPLATE_CELL_LOCKED,
-                "这一格在当前模式下不能改（合成的产物由服务端检测）",
+                "合成模式不可修改输出格",
             )
         count, refusal = self._template_count_of(command, payload)
         if refusal is not None:
             return refusal
         if state.config.cell(group, cell) is None:
             return self._reject(
-                command, Reason.BAD_PARAMETER, "格子是空的，没有数量可以改")
+                command, Reason.BAD_PARAMETER, "槽位为空")
         state.config.set_count(group, cell, count)
         return CommandResult.ok(command.request_id, {
             "action": "template_cell_count",
@@ -1201,11 +1211,11 @@ class TerminalActions(object):
         if entry[0].name != TEMPLATE_PANEL_ITEM_ID:
             return self._reject(
                 command, Reason.PATTERN_KIND_MISMATCH,
-                "输入槽只能放空白工厂样板",
+                "仅支持放入工厂样板",
             )
         if entry[1] < cost:
             return self._reject(
-                command, Reason.OUT_OF_RANGE, "输入槽里的工厂样板不足",
+                command, Reason.OUT_OF_RANGE, "工厂样板不足",
             )
 
         key, _item = encode_template_item(definition, name_of=self.templates.name_of)
@@ -1214,11 +1224,11 @@ class TerminalActions(object):
         if result is not None and result[0] != key:
             return self._reject(
                 command, Reason.SLOT_OCCUPIED,
-                "无法与输出槽内的样板堆叠，请先取出",
+                "输出槽样板冲突，请先取出",
             )
         if room < self.template_policy.encode_output_count:
             return self._reject(
-                command, Reason.NO_CAPACITY, "输出槽放不下这一块样板",
+                command, Reason.NO_CAPACITY, "输出槽已满",
             )
 
         added = state.slots.add_at(
@@ -1228,7 +1238,7 @@ class TerminalActions(object):
             state.slots.take_at(RESULT_SLOT, added)
             self.craft_undo_failures += 1
             return self._reject(
-                command, Reason.NO_CAPACITY, "输出槽放不下这一块样板",
+                command, Reason.NO_CAPACITY, "输出槽已满",
             )
         state.slots.take_at(INPUT_SLOT, cost)
         return CommandResult.ok(command.request_id, {
@@ -1244,10 +1254,8 @@ class TerminalActions(object):
         if item_key.name == TEMPLATE_PANEL_ITEM_ID:
             return None, ""
         if item_key.name in ITEM_TEMPLATES:
-            return (Reason.PATTERN_KIND_MISMATCH,
-                    "输入槽只能放入工厂样板，%s 是另一种样板" % (item_key.name,))
-        return (Reason.PATTERN_NOT_A_TEMPLATE,
-                "%s 不是本模组的样板" % (item_key.name,))
+            return (Reason.PATTERN_KIND_MISMATCH, "仅支持放入工厂样板")
+        return (Reason.PATTERN_NOT_A_TEMPLATE, "无效样板")
 
     def _cmd_template_input_put(self, command, payload):
         # type: (object, dict) -> CommandResult
@@ -1283,7 +1291,7 @@ class TerminalActions(object):
         current = state.slots.entry(INPUT_SLOT)
         if current is not None and current[0] != item_key:
             return self._reject(
-                command, Reason.SLOT_OCCUPIED, "输入槽里已是另一块样板")
+                command, Reason.SLOT_OCCUPIED, "输入槽已有其他样板")
         room = self.templates.room_for(state, INPUT_SLOT, item_key)
         if room <= 0:
             return self._reject(command, Reason.SLOT_OCCUPIED, "输入槽已满")
@@ -1300,7 +1308,7 @@ class TerminalActions(object):
             return self._reject(
                 command,
                 receipt.reason or Reason.INSUFFICIENT_STOCK,
-                "未能从背包取出此样板，请检查背包",
+                "背包中找不到该样板",
             )
         added = state.slots.add_at(INPUT_SLOT, item_key, receipt.moved)
         if added < receipt.moved:
@@ -1339,7 +1347,7 @@ class TerminalActions(object):
         key = state.slots.key_at(index)
         count = state.slots.count_at(index)
         if key is None or count <= 0:
-            return self._reject(command, Reason.OUT_OF_RANGE, "这一格是空的")
+            return self._reject(command, Reason.OUT_OF_RANGE, "槽位为空")
         endpoint, refusal = self.storage.inventory_endpoint_for(command, payload)
         if refusal is not None:
             return refusal
@@ -1369,7 +1377,7 @@ class TerminalActions(object):
             return self._reject(
                 command,
                 receipt.reason or Reason.NO_CAPACITY,
-                "背包放不下这块样板",
+                "背包空间不足",
             )
         state.slots.take_at(index, receipt.moved)
         return CommandResult.ok(command.request_id, {

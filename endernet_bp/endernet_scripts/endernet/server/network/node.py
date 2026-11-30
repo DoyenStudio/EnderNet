@@ -32,6 +32,7 @@ from ...common.definitions import (
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CATEGORY_ENERGY_INPUT,
+    CATEGORY_PRODUCTION,
     CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
     CATEGORY_PROCESSOR_CONNECTOR,
@@ -145,6 +146,7 @@ class PortRuleSet(object):
         CATEGORY_MEMORY: frozenset([PortKind.NETWORK]),
         CATEGORY_ASSEMBLY: frozenset([PortKind.NETWORK]),
         CATEGORY_ENERGY_INPUT: frozenset([PortKind.NETWORK]),
+        CATEGORY_PRODUCTION: frozenset([PortKind.NETWORK]),
         CATEGORY_WIRELESS: frozenset([PortKind.NETWORK]),
         CATEGORY_PROCESSOR_CONNECTOR: frozenset(
             [PortKind.DEVICE_LINK, PortKind.PROCESSOR]

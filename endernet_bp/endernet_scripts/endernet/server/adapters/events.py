@@ -235,6 +235,7 @@ class ServerEventBinder(object):
         player_dimension=None,
         ports=None,
         energy_inputs=None,
+        production=None,
     ):
         self.queue = queue
         self.world = world
@@ -265,6 +266,9 @@ class ServerEventBinder(object):
         self.drivers = drivers
         self.ports = ports
         self.energy_inputs = energy_inputs
+        #: 生产机器（`adapters/production.ProductionService`）。方块实体 tick、容器四事件、拆除、
+        #: 尝试拆除、区块卸载各转一行给它；为 None 时什么都不转。
+        self.production = production
         #: 玩家维度解析。默认是引擎实现；注入替身即可在离线测试里走通
         #: 「自定义容器事件没有维度」那条路径——而插槽拒收正挂在它上面。
         self.player_dimension = (
@@ -444,6 +448,8 @@ class ServerEventBinder(object):
         @self.listen(api.PlayerTryPutCustomContainerItemServerEvent)
         def on_custom_put(event):
             self._count("custom_container_put")
+            if self.production is not None:
+                self.production.on_container(event, self._player_dimension(event.playerId), True, False)
             self._on_custom_put(event)
 
         @self.listen(api.PlayerTryRemoveCustomContainerItemServerEvent)
@@ -451,6 +457,8 @@ class ServerEventBinder(object):
             # **取出永远不拦。** 拒收只针对「不该进来的东西」；
             # 连拿都拿不出来会让玩家对着一块卡住的方块无计可施。
             self._count("custom_container_remove")
+            if self.production is not None:
+                self.production.on_container(event, self._player_dimension(event.playerId), False, False)
             self._flush_transcriber_display(self._player_dimension(event.playerId), event.x, event.y, event.z)
             self._mark_container_dirty(
                 self._player_dimension(event.playerId),
@@ -466,6 +474,8 @@ class ServerEventBinder(object):
             # 被动接口不受影响：`accepts_put` 对非提供者一律放行，
             # 而那正是 06「外部物流往本地缓冲里塞东西」的通道。
             self._count("custom_container_push_in")
+            if self.production is not None:
+                self.production.on_container(event, event.dimension, True, True)
             if not self._container_stores() and self.ports is None:
                 return
             # `getattr` 而不是直接取：引擎回调里抛异常会一路回到引擎，
@@ -481,6 +491,8 @@ class ServerEventBinder(object):
         def on_hopper_out(event):
             # 漏出同样是「取出」，只标脏、不拦。
             self._count("custom_container_pull_out")
+            if self.production is not None:
+                self.production.on_container(event, event.dimension, False, True)
             self._flush_transcriber_display(event.dimension, event.x, event.y, event.z)
             self._mark_container_dirty(
                 event.dimension, (event.x, event.y, event.z),
@@ -544,6 +556,8 @@ class ServerEventBinder(object):
         self._count("remove")
         if block_name == ENERGY_INPUT_ID and self.energy_inputs is not None:
             self.energy_inputs.unload(NodeKey(dimension, x, y, z))
+        if self.production is not None:
+            self.production.on_removed(dimension, x, y, z)
         if not self._is_ours(block_name):
             return
         self.queue.push(
@@ -562,6 +576,8 @@ class ServerEventBinder(object):
     def _on_try_destroy(self, dimension, x, y, z, block_name):
         self._flush_transcriber_display(dimension, x, y, z)
         self._count("try_destroy")
+        if self.production is not None:
+            self.production.on_try_destroy(dimension, x, y, z, block_name)
         if not self._is_ours(block_name):
             return
         # 只是「尝试」，方块还在：交给生命周期发一条待裁决的变化。
@@ -608,6 +624,8 @@ class ServerEventBinder(object):
         chunk_key = ChunkKey(dimension, chunk_x, chunk_z)
         if self.energy_inputs is not None:
             self.energy_inputs.unload_chunk(chunk_key)
+        if self.production is not None:
+            self.production.on_chunk_unloaded(dimension, chunk_x, chunk_z)
         self.world.note_chunk_unloaded(chunk_key)
         self.queue.push(NormalizedEvent.chunk_unloaded(chunk_key, tick=self._tick()))
 
@@ -779,6 +797,8 @@ class ServerEventBinder(object):
         兜底（`SchedulerService` 的 `PollBackoff`）。
         """
         self._count("block_entity_tick")
+        if self.production is not None:
+            self.production.on_block_entity_tick(dimension, x, y, z, block_name)
         if not self._is_ours(block_name):
             return
         self.wakes.add(EventKind.BLOCK_ENTITY_TICK, NodeKey(dimension, x, y, z))
@@ -842,15 +862,16 @@ class ServerEventBinder(object):
         block_name = getattr(event, "blockName", "")
         if not block_name:
             return
-        from ...common.definitions import NETWORK_VISUALIZER_ID
-        if self._use_of(event, getattr(event, "playerId", "")).item_id == NETWORK_VISUALIZER_ID:
+        use = self._use_of(event, getattr(event, "playerId", ""))
+        rule = self.use_guard.check_block_use(use, lambda: self._is_sneaking(use.player_id))
+        if rule is not None:
+            self._count("block_use_" + rule)
             event.cancel()
             return
         container_key = CONTAINER_SCREENS.get(block_name)
         if container_key is not None:
             self._on_container_block_use(event, container_key)
             return
-        use = self._use_of(event, getattr(event, "playerId", ""))
         target = self.openers.claim(use)
         if target is None:
             # 本模组的其它方块或原版方块被右键：正常现象，不计入诊断，

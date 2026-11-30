@@ -9,7 +9,7 @@
 本脚本列出的新增图标，永远不涉及旧设备、旧内存或已有工具贴图。
 资产编码只用标准库；可选的预览拼图使用 Pillow。
 
-视觉约定：青蓝水晶/光学、金色逻辑、紫色运算、冰蓝工程、冷白石英饰面。
+视觉约定：青蓝水晶/光学、金色逻辑、紫色运算、冰蓝工程、冷白石英饰面、墨绿末影钢。
 材料轮廓区分原料、薄电路、封装芯片、功能核心、介质；无字母占位或纯色方块。
 """
 
@@ -43,6 +43,8 @@ COLORS = {
     "end3": "#bbc380", "end4": "#a4ac6f",
     "hot0": "#ffecb2", "hot1": "#ffbb55", "hot2": "#e96938",
     "hot3": "#9d3434", "hot4": "#582f39",
+    "ender0": "#c4f7e6", "ender1": "#63d9b8", "ender2": "#2a9c84",
+    "ender3": "#1a6a5d", "ender4": "#123d39",
 }
 
 
@@ -139,20 +141,99 @@ def glass_panel():
 
 
 def casing(reinforced=False):
+    """石英机壳：铁框、白色石英饰面；强化机壳：末影钢外甲、四角铆钉。"""
     art = PixelArt()
-    art.rect(2, 4, 10, 10, "edge").box(2, 4, 10, 10, "steel")
-    art.h(3, 3, 10, "light").h(4, 2, 9, "white")
-    art.v(13, 3, 9, "shadow").v(12, 4, 9, "edge")
-    art.rect(4, 6, 6, 6, "black" if reinforced else "end3")
-    art.box(3, 5, 8, 8, "white").h(4, 5, 6, "light")
-    art.h(4, 11, 6, "deep" if reinforced else "end2")
-    art.v(9, 6, 5, "shadow" if reinforced else "end4")
-    art.points(((3, 5), (10, 5), (3, 12), (10, 12)), "edge")
+    frame, face = ("ender3", "ender2") if reinforced else ("edge", "steel")
+    art.rect(2, 4, 10, 10, frame).box(2, 4, 10, 10, face)
+    art.h(3, 3, 10, "ender1" if reinforced else "light").h(4, 2, 9, "ender0" if reinforced else "white")
+    art.v(13, 3, 9, "ender4" if reinforced else "shadow").v(12, 4, 9, frame)
+    art.rect(4, 6, 6, 6, "white").box(3, 5, 8, 8, "steel" if reinforced else "white")
+    art.h(4, 5, 6, "light").h(4, 11, 6, "edge").v(9, 6, 5, "edge")
+    # 石英纹
+    art.points(((5, 7), (6, 8), (7, 8), (8, 9), (5, 10)), "steel")
+    art.points(((3, 5), (10, 5), (3, 12), (10, 12)), "ender1" if reinforced else "edge")
     if reinforced:
-        art.points(((5, 7), (7, 9), (5, 10)), "deep")
-        art.v(12, 6, 4, "violet4").dot(12, 7, "violet2")
-    else:
-        art.points(((5, 7), (7, 8), (5, 10)), "end1")
+        art.v(12, 6, 4, "ender1").dot(12, 7, "ender0")
+        art.points(((2, 4), (11, 4), (2, 13), (11, 13)), "ender0")
+    return art
+
+
+def ender_steel():
+    """末影钢锭：原版锭的轮廓，墨绿钢色，顶面一道末影光。"""
+    art = PixelArt()
+    for y, left, right in ((5, 5, 12), (6, 4, 12), (7, 3, 12), (8, 2, 12), (9, 2, 11), (10, 2, 10), (11, 3, 9)):
+        art.h(left, y, right - left + 1, "ender3")
+    art.h(5, 5, 7, "ender1").h(4, 6, 7, "ender2").h(3, 7, 7, "ender2")
+    art.h(5, 5, 3, "ender0").dot(4, 6, "ender0")
+    art.h(2, 8, 10, "ender2").h(3, 8, 6, "ender1")
+    art.v(12, 5, 4, "ender4").v(11, 9, 1, "ender4").dot(10, 10, "ender4")
+    art.h(2, 9, 9, "ender3").h(2, 10, 8, "ender3").h(3, 11, 6, "ender4")
+    art.points(((6, 7), (9, 6)), "violet1")
+    return art
+
+
+def network_core():
+    """网络核心：八角形谐振水晶球，末影钢环，四向接点。"""
+    art = PixelArt()
+    for y, left, right in ((3, 6, 9), (4, 4, 11), (5, 3, 12), (6, 3, 12), (7, 3, 12),
+                           (8, 3, 12), (9, 3, 12), (10, 3, 12), (11, 4, 11), (12, 6, 9)):
+        art.h(left, y, right - left + 1, "ender3")
+    for y, left, right in ((5, 6, 9), (6, 5, 10), (7, 5, 10), (8, 5, 10), (9, 5, 10), (10, 6, 9)):
+        art.h(left, y, right - left + 1, "cyan3")
+    art.rect(6, 6, 4, 4, "cyan2").rect(7, 7, 2, 2, "cyan1").dot(7, 7, "cyan0")
+    art.points(((6, 5), (5, 6), (10, 9), (9, 10)), "cyan4")
+    art.h(6, 3, 4, "ender1").h(4, 4, 2, "ender1").dot(3, 5, "ender1")
+    art.h(6, 12, 4, "ender4").v(12, 8, 3, "ender4")
+    # 四向接点
+    art.points(((7, 1), (8, 1), (7, 2), (8, 2), (7, 13), (8, 13), (7, 14), (8, 14)), "gold2")
+    art.points(((1, 7), (1, 8), (2, 7), (2, 8), (13, 7), (13, 8), (14, 7), (14, 8)), "gold2")
+    art.points(((7, 1), (1, 7), (13, 7), (7, 13)), "gold1")
+    return art
+
+
+def interface_core():
+    """接口核心：金框青芯，左边箭头朝里（收）、右边箭头朝外（送）。"""
+    art = PixelArt()
+    art.rect(4, 3, 8, 10, "gold4").box(4, 3, 8, 10, "gold2")
+    art.h(5, 2, 6, "gold1").h(5, 13, 6, "gold3")
+    art.rect(6, 4, 4, 8, "cyan4").h(6, 4, 4, "cyan2")
+    art.rect(7, 6, 2, 4, "cyan1").dot(7, 6, "cyan0")
+    art.points(((1, 5), (2, 6), (3, 7), (2, 8), (1, 9)), "cyan1").dot(3, 7, "cyan0")
+    art.points(((12, 5), (13, 6), (14, 7), (13, 8), (12, 9)), "gold1").dot(14, 7, "gold0")
+    return art
+
+
+def resonance_matrix():
+    """谐振矩阵：深色基板上 3 × 3 的芯片阵列，蓝色走线，中间一颗网络核心。"""
+    art = PixelArt()
+    art.rect(1, 1, 14, 14, "blue4").box(1, 1, 14, 14, "blue3")
+    art.h(2, 1, 12, "blue2").v(1, 2, 12, "blue2")
+    for x in (3, 7, 11):
+        art.v(x + 1, 2, 12, "blue3")
+    for y in (3, 7, 11):
+        art.h(2, y + 1, 12, "blue3")
+    for x in (3, 7, 11):
+        for y in (3, 7, 11):
+            center = x == 7 and y == 7
+            art.rect(x, y, 3, 3, "ender3" if center else "ink").box(x, y, 3, 3, "ender2" if center else "edge")
+            art.dot(x + 1, y + 1, "cyan1" if center else ("gold1" if (x + y) % 8 else "violet1"))
+    art.dot(8, 8, "cyan0")
+    art.points(((2, 14), (14, 2)), "blue1")
+    return art
+
+
+def wave_emitter():
+    """终界波发射器：紫色底座、末影钢天线、向上散开的三道波。"""
+    art = PixelArt()
+    art.rect(4, 11, 8, 3, "violet3").box(4, 11, 8, 3, "violet2").h(5, 11, 6, "violet1")
+    art.h(3, 14, 10, "violet4")
+    art.v(7, 6, 5, "ender2").v(8, 6, 5, "ender3").dot(7, 6, "ender1")
+    art.rect(6, 4, 4, 2, "cyan2").h(6, 4, 4, "cyan1").dot(7, 4, "cyan0")
+    # 两道同心弧
+    art.points(((4, 4), (4, 3), (5, 2), (10, 2), (11, 3), (11, 4)), "violet1")
+    art.points(((2, 5), (2, 4), (2, 3), (3, 2), (4, 1), (11, 1), (12, 2), (13, 3), (13, 4), (13, 5)), "violet2")
+    art.points(((5, 2), (10, 2), (4, 1), (11, 1)), "violet0")
+    art.points(((6, 12), (9, 12)), "cyan1")
     return art
 
 
@@ -206,23 +287,6 @@ def chip(family):
     return art
 
 
-def direction_core(expansion=False):
-    art = PixelArt()
-    art.rect(4, 3, 8, 10, "gold4").box(4, 3, 8, 10, "gold2")
-    art.h(5, 2, 6, "gold1").h(5, 13, 6, "gold3")
-    art.rect(6, 4, 4, 8, "cyan4").h(6, 4, 4, "cyan2")
-    art.rect(7, 6, 2, 4, "cyan1").dot(7, 6, "cyan0")
-    if expansion:
-        art.points(((3, 5), (2, 6), (1, 7), (2, 8), (3, 9),
-                    (12, 5), (13, 6), (14, 7), (13, 8), (12, 9)), "cyan1")
-        art.points(((1, 7), (14, 7)), "cyan0")
-    else:
-        art.points(((1, 5), (2, 6), (3, 7), (2, 8), (1, 9),
-                    (14, 5), (13, 6), (12, 7), (13, 8), (14, 9)), "cyan1")
-        art.points(((3, 7), (12, 7)), "cyan0")
-    return art
-
-
 def display_component():
     art = PixelArt()
     art.rect(1, 2, 14, 11, "edge").box(1, 2, 14, 11, "steel")
@@ -254,18 +318,6 @@ def wireless_core():
     art.h(6, 13, 4, "gold2").h(6, 2, 4, "cyan2")
     art.points(((3, 3), (2, 4), (2, 5), (3, 7), (12, 3), (13, 4), (13, 5), (12, 7)), "cyan2")
     art.points(((1, 1), (0, 3), (0, 5), (1, 7), (14, 1), (15, 3), (15, 5), (14, 7)), "cyan4")
-    return art
-
-
-def medium_casing():
-    art = PixelArt()
-    art.rect(2, 2, 12, 12, "shadow").box(2, 2, 12, 12, "steel")
-    art.h(3, 2, 10, "light").v(2, 3, 10, "white")
-    art.rect(4, 4, 8, 8, "ink").h(4, 11, 8, "deep")
-    art.rect(5, 5, 6, 5, "edge").rect(6, 6, 4, 3, "deep")
-    for x in (4, 6, 8, 10):
-        art.dot(x, 14, "gold1")
-    art.points(((3, 3), (12, 3), (3, 12), (12, 12)), "shadow")
     return art
 
 
@@ -303,18 +355,23 @@ def archive_core():
     return art
 
 
-def tape(archive=False):
+def tape(archive=False, housing=False):
+    """磁带；`housing` 为真时画外壳：卷轴窗是空的，没有带子。"""
     art = PixelArt()
     art.rect(1, 3, 14, 10, "deep" if archive else "wood3")
     art.box(1, 3, 14, 10, "edge" if archive else "wood2")
     art.h(2, 3, 12, "white" if archive else "wood0")
     art.h(2, 12, 12, "shadow" if archive else "wood4")
     for x in (3, 9):
-        art.rect(x, 5, 4, 5, "gold3" if archive else "wood4")
+        art.rect(x, 5, 4, 5, "black" if housing else ("gold3" if archive else "wood4"))
         art.box(x, 5, 4, 5, "gold1" if archive else "wood1")
+        if housing:
+            art.dot(x + 1, 6, "ink")
+            continue
         art.rect(x + 1, 6, 2, 3, "black")
         art.dot(x + 1, 7, "cyan0" if archive else "steel")
-    art.h(6, 7, 4, "cyan3" if archive else "wood4")
+    if not housing:
+        art.h(6, 7, 4, "cyan3" if archive else "wood4")
     art.h(5, 10, 6, "gold1" if archive else "wood0")
     art.points(((3, 11), (12, 11)), "cyan2" if archive else "wood2")
     if archive:
@@ -323,22 +380,34 @@ def tape(archive=False):
     return art
 
 
-def softdisk():
+def softdisk(housing=False):
+    """软盘；`housing` 为真时画外壳：标签位是空的盘仓。"""
     art = PixelArt()
     art.rect(3, 2, 10, 12, "shadow").box(3, 2, 10, 12, "steel")
     art.h(4, 2, 8, "white").v(3, 3, 10, "white")
     art.rect(5, 3, 6, 4, "deep").rect(7, 3, 3, 3, "steel")
-    art.rect(5, 8, 6, 4, "white").h(6, 9, 4, "violet3")
-    art.points(((6, 11), (7, 11), (9, 11), (10, 11)), "violet2")
+    if housing:
+        art.rect(5, 8, 6, 4, "ink").box(5, 8, 6, 4, "edge").h(6, 9, 4, "black")
+    else:
+        art.rect(5, 8, 6, 4, "white").h(6, 9, 4, "violet3")
+        art.points(((6, 11), (7, 11), (9, 11), (10, 11)), "violet2")
     art.dot(12, 2, ".").dot(4, 12, "ink")
     return art
 
 
 def harddisk(tier):
+    """硬盘；`tier` 为 0 时画外壳：盘仓是空的，只有读写臂和工程芯片的冰蓝指示灯。"""
     art = PixelArt()
     art.rect(2, 1, 12, 13, "shadow").box(2, 1, 12, 13, "steel")
     art.h(3, 1, 10, "light").v(2, 2, 11, "white")
     art.rect(4, 3, 8, 8, "black")
+    if not tier:
+        art.box(4, 3, 8, 8, "deep")
+        art.points(((11, 10), (10, 9), (9, 8)), "gold2").dot(10, 10, "gold0")
+        art.h(4, 12, 8, "deep").dot(5, 12, "cyan1")
+        art.h(4, 14, 7, "gold2").points(((4, 14), (6, 14), (8, 14), (10, 14)), "gold0")
+        art.points(((3, 2), (12, 2), (3, 11)), "shadow")
+        return art
     for y, a, b in ((3, 6, 9), (4, 5, 10), (5, 4, 11), (6, 4, 11),
                      (7, 4, 11), (8, 5, 10), (9, 6, 9)):
         art.h(a, y, b - a + 1, "edge")
@@ -407,6 +476,19 @@ def inscriber():
     return art
 
 
+def infuser():
+    """末影灌注器：中间一格注入室，末影珍珠悬在墨绿光里，上下两道末影粉注入口。"""
+    art = machine_frame()
+    art.rect(3, 3, 10, 9, "ink").box(3, 3, 10, 9, "ender3")
+    art.h(4, 4, 8, "ender4").h(4, 10, 8, "ender4")
+    art.rect(5, 5, 6, 5, "ender3").box(5, 5, 6, 5, "ender2")
+    art.rect(7, 6, 2, 3, "ender1").dot(7, 6, "ender0").dot(8, 8, "ender2")
+    art.points(((6, 6), (9, 8), (6, 8), (9, 6)), "violet2")
+    art.h(6, 3, 4, "violet1").h(6, 11, 4, "violet1")
+    art.h(4, 13, 3, "shadow").points(((9, 13), (10, 13), (11, 13)), "ender1")
+    return art
+
+
 def generator():
     art = machine_frame()
     art.rect(3, 3, 10, 9, "ink").box(3, 3, 10, 9, "shadow")
@@ -426,9 +508,11 @@ ITEM_DESIGNS = {
     "ender_dust": lambda: dust(False),
     "quartz_dust": lambda: dust(True),
     "resonance_glass": glass_panel,
-    "end_casing": lambda: casing(False),
-    "reinforced_end_casing": lambda: casing(True),
+    "quartz_casing": lambda: casing(False),
+    "reinforced_casing": lambda: casing(True),
+    "ender_steel": ender_steel,
     "silicon": silicon,
+    "silicon_plate": silicon,
     "magnetic_strip": magnetic_strip,
     "logic_circuit": lambda: circuit("gold"),
     "calculation_circuit": lambda: circuit("violet"),
@@ -436,12 +520,17 @@ ITEM_DESIGNS = {
     "logic_chip": lambda: chip("gold"),
     "calculation_chip": lambda: chip("violet"),
     "engineering_chip": lambda: chip("cyan"),
-    "convergence_core": lambda: direction_core(False),
-    "expansion_core": lambda: direction_core(True),
+    "network_core": network_core,
+    "interface_core": interface_core,
+    "resonance_matrix": resonance_matrix,
+    "ender_wave_emitter": wave_emitter,
     "display_component": display_component,
     "fluid_seal": fluid_seal,
     "wireless_resonance_core": wireless_core,
-    "medium_casing": medium_casing,
+    "tape_housing": lambda: tape(False, housing=True),
+    "softdisk_housing": lambda: softdisk(housing=True),
+    "harddisk_housing": lambda: harddisk(0),
+    "database_tape_housing": lambda: tape(True, housing=True),
     "storage_component_1k": lambda: storage_component(1),
     "storage_component_4k": lambda: storage_component(2),
     "storage_component_16k": lambda: storage_component(3),
@@ -454,6 +543,7 @@ ITEM_DESIGNS = {
     "harddisk_16": lambda: harddisk(3),
 }
 BLOCK_DESIGNS = {
+    "ender_infuser_front": infuser,
     "resonance_charger_front": charger,
     "resonance_inscriber_front": inscriber,
     "resonance_generator_front": generator,
@@ -527,7 +617,7 @@ def main(argv=None):
             for issue in missing + invalid:
                 print(issue)
             return 1
-        print("35 张材料/介质/矿石/机器贴图齐全，尺寸与透明度检查通过")
+        print("%d 张材料/介质/矿石/机器贴图齐全，尺寸与透明度检查通过" % len(list(textures())))
     else:
         print("写入 %d 张新增贴图，已有贴图默认保留" % len(written))
     if args.preview:

@@ -12,7 +12,7 @@
         },
         "ingredients": [
             {
-                "item": "endernet:magnetic_strip",
+                "item": "endernet:tape_housing",
                 "data": 0
             },
             {
@@ -20,11 +20,8 @@
                 "data": 0
             },
             {
-                "item": "minecraft:iron_ingot",
+                "item": "endernet:magnetic_strip",
                 "data": 0
-            },
-            {
-                "tag": "minecraft:planks"
             }
         ],
         "result": {

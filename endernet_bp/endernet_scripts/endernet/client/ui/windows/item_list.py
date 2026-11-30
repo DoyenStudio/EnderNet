@@ -27,7 +27,6 @@ from ..shared import window_control
 from .....tooldelta.define.item import Item
 from .select_item import (
     WINDOW_ATTRIBUTE as SELECT_WINDOW_ATTRIBUTE,
-    _unique_ids,
     show_select_item_window,
 )
 from .names import (
@@ -80,7 +79,8 @@ class ItemListWindow(object):
         self.closed = False
         self.root = None
         self.picker = None
-        self.network_item_ids = _unique_ids(network_item_ids or ())
+        #: 原样转给选择窗（函数或列表），由选择窗按需拉。
+        self.network_item_ids = network_item_ids if network_item_ids is not None else ()
         self._icons = {}
         screen._vars[self.WINDOW_ATTRIBUTE] = self
         try:
@@ -138,17 +138,6 @@ class ItemListWindow(object):
 
     def _show_picker(self):
         return show_select_item_window(self.screen, self.network_item_ids, self._on_item_selected)
-
-    def set_network_item_ids(self, item_ids):
-        # type: (object) -> None
-        """Update the owned picker's network source without resetting its search."""
-        if self.closed:
-            return
-        self.network_item_ids = _unique_ids(item_ids)
-        if self.picker is not None and not self.picker.closed:
-            self.picker.network_item_ids = list(self.network_item_ids)
-            if self.picker.source == "network":
-                self.picker.refresh()
 
     def _on_item_selected(self, item_id):
         self.picker = None

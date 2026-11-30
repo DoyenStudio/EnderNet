@@ -141,8 +141,9 @@ class StorageTransferTests(Fixture):
         self.assertEqual(sum(medium.count_of(STONE) for medium in restored), 40)
 
     def test_dos_rejects_and_tiny_accepts(self):
-        self.assertFalse(self.definitions.get("endernet:dos_network_endpoint").allows(STORAGE_TRANSFER_ID))
-        self.assertTrue(self.definitions.get("endernet:tiny_network_endpoint").allows(STORAGE_TRANSFER_ID))
+        transfer = self.definitions.get(STORAGE_TRANSFER_ID)
+        self.assertFalse(self.definitions.get("endernet:dos_network_endpoint").serves(transfer))
+        self.assertTrue(self.definitions.get("endernet:tiny_network_endpoint").serves(transfer))
 
     def test_full_target_is_skipped_and_other_resource_can_progress(self):
         source = self.source(entries={STONE: 8, DIRT: 8})

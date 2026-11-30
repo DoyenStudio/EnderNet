@@ -81,7 +81,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
     #: 会话的视图种类。纯状态面板只要设备状态与配置；要选网络物品的子类改成物品视图。
     VIEW_KIND = VIEW_DEVICE
-    #: 界面上有哪些按 `device_info` 写的部件（11-18，见 `info_gauges`）：能量条（接口类没有）、
+    #: 界面上有哪些按 `device_info` 写的部件（2026-11-18，见 `info_gauges`）：能量条（接口类没有）、
     #: 进度箭头、常显的一行状态、信息屏的数据行数。
     INFO_POWER = True
     INFO_PROGRESS = False
@@ -121,6 +121,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
     def OnTicking(self):
         self._ticks += 1
+        self._tick_always()
         if self.client is None:
             # 身份还没到（或推送丢了）。**每帧只做一次字典查询**，很便宜；
             # 拿到之前屏完全不动，容器格子照常由引擎渲染。
@@ -327,6 +328,11 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
         与 `_attach_models` 成对：`_release` 幂等，因此这里也可能被调两次。
         """
+        return None
+
+    def _tick_always(self):
+        # type: () -> None
+        """每帧都推进、不论有没有会话的钩子（生产机器的机器快照）。**基类什么都不做。**"""
         return None
 
     def _tick_extra(self):

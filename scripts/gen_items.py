@@ -132,7 +132,7 @@ def template_tip(spec, definitions):
         if definitions.has(device_id)
     ]
     where = "、".join(names) if names else "（尚未指定设备）"
-    return "\n§7%s\n§7放入%s使用。" % (spec.usage, where)
+    return "\n§7%s\n§7用于%s" % (spec.usage, where)
 
 
 def memory_tip(spec):
@@ -184,8 +184,11 @@ def build_resource_json(spec):
 
 
 def build_item_texture(existing, definitions):
-    """物品图集。保留已有条目，只补本模组自己的物品（`item_tips` 列出的全部）。"""
-    texture_data = dict(existing.get("texture_data", {}))
+    """物品图集。保留别人的条目；`endernet:` 开头的归本脚本，只留 `item_tips` 列出的物品（删掉的物品
+    一并撤掉）。"""
+    owned = set(item_icon_key(spec.id) for spec, _tip in item_tips(definitions))
+    texture_data = dict((key, value) for key, value in existing.get("texture_data", {}).items()
+                        if not key.startswith("endernet:") or key in owned)
     texture_data.pop("endernet:crafting_template", None)
     # 终端面板 2026-11-10 起是方块物品（同名展示方块），物品栏画方块几何，不再占物品图集
     for part_id in definitions.parts:

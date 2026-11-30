@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:transcriber_craft"
         },
@@ -10,34 +10,28 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
+        "pattern": [
+            "HIH",
+            "LML",
+            " I "
+        ],
+        "key": {
+            "H": {
+                "item": "minecraft:chest"
+            },
+            "I": {
+                "item": "endernet:interface_core",
                 "data": 0
             },
-            {
-                "item": "minecraft:chest"
-            },
-            {
-                "item": "minecraft:chest"
-            },
-            {
+            "L": {
                 "item": "endernet:logic_chip",
                 "data": 0
             },
-            {
-                "item": "endernet:logic_chip",
-                "data": 0
-            },
-            {
-                "item": "endernet:convergence_core",
-                "data": 0
-            },
-            {
-                "item": "endernet:expansion_core",
+            "M": {
+                "item": "endernet:quartz_casing",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:transcriber",
             "data": 0,

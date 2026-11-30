@@ -545,6 +545,20 @@ ENGINE_ITEM_SHAPE = {
 }
 
 
+def unconfigured_bandwidth(test, device_id):
+    """把这台设备的带宽占用临时设成未配置（R10），测完还原。
+
+    「带宽未知不等于 0」这套机制要一台未配置的设备当样例；现有设备的占用都定了，
+    所以在测试里临时造一台。定义对象全进程共用，必须还原，不然漏到别的测试里。
+    """
+    from endernet.common.definitions import UNCONFIGURED, DefinitionSet
+
+    bandwidth = DefinitionSet().get(device_id).bandwidth
+    original = bandwidth.base_quarters
+    bandwidth.base_quarters = UNCONFIGURED
+    test.addCleanup(setattr, bandwidth, "base_quarters", original)
+
+
 def item_dict_with_carrier(name, medium_id, count=1, version=None):
     # type: (str, str, int, object) -> dict
     """一件**带着载体**的介质物品字典——我方写进方块容器的那种形状。

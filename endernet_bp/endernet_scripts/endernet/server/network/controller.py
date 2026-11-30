@@ -28,6 +28,7 @@
 依赖方向只有「运行时 → 主控」一条。
 """
 
+from ...common.definitions import ORDER_MIN_CONTROLLER_TIER
 from ...common.identity import DeviceRef, NodeKey, ref_key  # noqa: F401（供 # type: 注释）
 from ...common.protocol import (
     BlockReason,
@@ -814,7 +815,7 @@ def compose_device_status(
             None,
             version=version,
             ui_applicable=not catalog.is_controller(device_id),
-            reasons=[BlockReason(Reason.PART_NOT_ON_CABLE, "面板没有接在光缆上")],
+            reasons=[BlockReason(Reason.PART_NOT_ON_CABLE, "面板未连接光缆")],
         )
 
     reasons = []
@@ -833,7 +834,7 @@ def compose_device_status(
     else:
         blockers = component_blockers(topology, node_key)
         if snapshot.component_of(node_key) is not None:
-            blockers.append(BlockReason(Reason.MASTER_ABSENT, "网络中没有可用的控制器"))
+            blockers.append(BlockReason(Reason.MASTER_ABSENT, "未连接控制器"))
         run_state = run_state_of(tuple(blockers))
         master_instance_id = None
         master_device_id = None
@@ -862,7 +863,7 @@ def compose_device_status(
             reasons.append(
                 BlockReason(
                     Reason.CONTROLLER_DOES_NOT_SERVE,
-                    "当前控制器不支持此设备",
+                    "控制器等级不足，%s" % (verdict.detail,),
                 )
             )
 
@@ -1213,8 +1214,8 @@ class MasterController(object):
                 version,
             )
 
-        # DOS 能使用普通/合成终端，但不支持它们发出的订单与预览请求。
-        if (record.device_id == "endernet:dos_network_endpoint"
+        # DOS（1 档）能使用通用、合成终端，但不处理它们发出的订单与预览请求。
+        if (self.catalog.controller_tier_of(record.device_id) < ORDER_MIN_CONTROLLER_TIER
                 and command.kind == CommandKind.ORDER):
             return None, CommandResult.rejected(
                 request_id,

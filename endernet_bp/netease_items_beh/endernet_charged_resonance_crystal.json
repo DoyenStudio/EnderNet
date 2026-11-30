@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7可手工充能，也可使用谐振充能器。"
+                "value": "\n§7充能后的谐振水晶"
             }
         },
         "description": {

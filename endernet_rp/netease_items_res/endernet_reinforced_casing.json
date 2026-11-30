@@ -2,10 +2,10 @@
     "format_version": "1.10",
     "minecraft:item": {
         "components": {
-            "minecraft:icon": "endernet:expansion_core"
+            "minecraft:icon": "endernet:reinforced_casing"
         },
         "description": {
-            "identifier": "endernet:expansion_core"
+            "identifier": "endernet:reinforced_casing"
         }
     }
 }

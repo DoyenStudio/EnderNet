@@ -55,7 +55,7 @@
                 "container_size": 5
             },
             "netease:custom_tips": {
-                "value": "\n§7持续从朝向的容器取出物品并存入网络。"
+                "value": "\n§7从目标容器吸入物品到网络"
             }
         },
         "description": {
@@ -162,31 +162,31 @@
                     "minecraft:material_instances": {
                         "*": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_side"
+                            "texture": "endernet:bus_item_input_io_side_offline"
                         },
                         "down": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_bottom"
+                            "texture": "endernet:bus_item_input_io_bottom_offline"
                         },
                         "east": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_side"
+                            "texture": "endernet:bus_item_input_io_side_offline"
                         },
                         "north": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_side"
+                            "texture": "endernet:bus_item_input_io_side_offline"
                         },
                         "south": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_side"
+                            "texture": "endernet:bus_item_input_io_side_offline"
                         },
                         "up": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_top"
+                            "texture": "endernet:bus_item_input_io_top_offline"
                         },
                         "west": {
                             "render_method": "opaque",
-                            "texture": "endernet:bus_item_input_io_side"
+                            "texture": "endernet:bus_item_input_io_side_offline"
                         }
                     }
                 }

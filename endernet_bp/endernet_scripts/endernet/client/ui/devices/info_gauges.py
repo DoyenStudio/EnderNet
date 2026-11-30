@@ -1,10 +1,11 @@
 # coding=utf-8
-"""网络设备界面的仪表（11-18）：能量条、进度箭头、数据行，按服务端 `device_info` 写。
+"""网络设备界面的仪表（2026-11-18）：能量条、进度箭头、数据行，按服务端 `device_info` 写。
 
 能量条画「供能满足度」= 本刻实供 ÷ 网络需求：接入口与发电机缺多少补多少，正常时满格，
 供不上时按比例变红，能源待确认时空条。悬停写网络需求与实供、本机耗能、网络储能与按当前
 需求还能撑多久。控件名与各设备界面 JSON 一致：`main/power_bar`、`main/progress`、
-`main/progress_hover`、`main/summary`、`main/rows/row_<n>/label|value`。
+`main/progress_hover`、`main/summary`、`main/rows/row_<n>/label|value`、`main/rows/detail`（行区下方按宽度
+换行的一段说明，长句子放这里，不塞进行的数值：数值右对齐，太长会盖住名目和能量条）。
 """
 
 from ..shared.production_gauges import (
@@ -53,10 +54,10 @@ def rate_text(value):
 def energy_tip(energy):
     # type: (object) -> str
     if not energy:
-        return "§7没有接入网络"
+        return "§7未入网"
     ratio, level = supply_level(energy)
     if level is None:
-        head = "§7能源待确认"
+        head = "§7同步中"
     elif level == LEVEL_OK:
         head = "§b供能满足： §f100%"
     else:
@@ -77,7 +78,7 @@ def energy_tip(energy):
 
 def rows_tip(rows):
     # type: (list) -> str
-    return "\n".join("§7%s： §f%s" % (label, value) for label, value in rows) or "§7等待设备数据"
+    return "\n".join("§7%s： §f%s" % (label, value) for label, value in rows) or "§7加载中"
 
 
 class DeviceInfoGauges(object):
@@ -97,6 +98,7 @@ class DeviceInfoGauges(object):
                       screen.GetElement(main + "rows/row_%d/label" % index).asLabel(),
                       screen.GetElement(main + "rows/row_%d/value" % index).asLabel())
                      for index in range(rows)]
+        self.detail = screen.GetElement(main + "rows/detail").asLabel() if rows else None
         self.previous = None
 
     def update(self, message):
@@ -104,7 +106,8 @@ class DeviceInfoGauges(object):
         energy = message.energy if message is not None else None
         rows = [tuple(row) for row in message.rows] if message is not None else []
         progress = message.progress if message is not None else None
-        signature = (repr(sorted(energy.items())) if energy else None, rows, progress)
+        detail = getattr(message, "detail", "") or ""
+        signature = (repr(sorted(energy.items())) if energy else None, rows, progress, detail)
         if signature == self.previous:
             return
         self.previous = signature
@@ -114,7 +117,7 @@ class DeviceInfoGauges(object):
             self.progress.SetSpriteClipRatio("fromRightToLeft", 1.0 - (progress or 0.0))
             set_hover_text(self.progress_hover, rows_tip(rows))
         if self.summary is not None:
-            self.summary.SetText(rows[0][1] if rows else "等待设备数据")
+            self.summary.SetText(rows[0][1] if rows else "加载中")
             set_hover_text(self.summary_hover, rows_tip(rows))
         for index, (panel, label, value) in enumerate(self.rows):
             visible = index < len(rows)
@@ -122,6 +125,9 @@ class DeviceInfoGauges(object):
             if visible:
                 label.SetText(rows[index][0])
                 value.SetText(rows[index][1])
+        if self.detail is not None:
+            self.detail.SetVisible(bool(detail))
+            self.detail.SetText(detail)
 
     def _update_power(self, energy):
         # type: (object) -> None

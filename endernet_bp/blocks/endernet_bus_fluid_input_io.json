@@ -31,7 +31,7 @@
                 "container_size": 1
             },
             "netease:custom_tips": {
-                "value": "\n§7持续从朝向的容器取出流体并存入网络。"
+                "value": "\n§7从目标容器吸入流体到网络"
             }
         },
         "description": {

@@ -223,9 +223,10 @@ class StorageService(NetworkService):
         grid_stack_limit=None,
         templates=None,
         template_policy=None,
+        template_recipes=None,
     ):
         # type: (object, object, object, object, object, object, object, object,
-        #        object, object, object, object, object, object) -> None
+        #        object, object, object, object, object, object, object) -> None
         #: 驱动器状态集合与介质权威表，由启动层注入（架构 §3）。
         #: **裸构造是合法的**（`default_stand_ins()` 会用 `None` 构造每个槽位），
         #: 此时 `is_ready()` 为假，一切业务给 `SERVICE_NOT_READY`——
@@ -259,6 +260,7 @@ class StorageService(NetworkService):
             grid_stack_limit=grid_stack_limit,
             templates=templates,
             template_policy=template_policy,
+            template_recipes=template_recipes,
         )
         #: 分派表（`_handler_table`），第一次 `handle` 时建。
         self._handlers = None

@@ -1113,7 +1113,7 @@ def preview_state_message(**overrides):
 
 
 def device_info_message(**overrides):
-    """一台能源接入口的界面数据（11-18）：能量四个数都在、待确认的判定、两行数据。"""
+    """一台能源接入口的界面数据（2026-11-18）：能量四个数都在、待确认的判定、两行数据。"""
     fields = dict(
         device_id="endernet:energy_input_interface",
         generation=2,

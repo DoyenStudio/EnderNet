@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:network_baseband_16_craft"
         },
@@ -10,32 +10,28 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "EXE",
+            "CBC"
+        ],
+        "key": {
+            "B": {
                 "item": "endernet:network_baseband_8",
                 "data": 0
             },
-            {
-                "item": "endernet:calculation_chip",
-                "data": 0
-            },
-            {
+            "C": {
                 "item": "endernet:charged_resonance_crystal",
                 "data": 0
             },
-            {
-                "item": "endernet:charged_resonance_crystal",
+            "E": {
+                "item": "endernet:ender_steel",
                 "data": 0
             },
-            {
-                "item": "minecraft:purpur_block",
-                "data": 0
-            },
-            {
-                "item": "minecraft:purpur_block",
+            "X": {
+                "item": "endernet:resonance_matrix",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:network_baseband_16",
             "data": 0,

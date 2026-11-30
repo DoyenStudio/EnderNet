@@ -31,7 +31,7 @@
                 "container_size": 1
             },
             "netease:custom_tips": {
-                "value": "\n§7持续从网络中取出指定流体，自动输入朝向的容器。"
+                "value": "\n§7从网络输出指定流体到目标容器"
             }
         },
         "description": {

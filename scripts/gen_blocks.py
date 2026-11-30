@@ -147,6 +147,9 @@ LAYOUT_PORT = "port"
 LAYOUT_MODEL = "model"
 
 BLOCK_LAYOUTS = {
+    "endernet:ender_infuser": LAYOUT_FRONT,
+    "endernet:resonance_charger": LAYOUT_FRONT,
+    "endernet:resonance_inscriber": LAYOUT_FRONT,
     "endernet:resonance_generator": LAYOUT_FRONT,
     "endernet:storage_transfer": LAYOUT_FRONT,
     "endernet:transcriber": LAYOUT_FRONT,
@@ -158,6 +161,7 @@ BLOCK_LAYOUTS = {
     "endernet:creative_energy_source": LAYOUT_UNIFORM,
     "endernet:dos_network_endpoint": LAYOUT_UNIFORM,
     "endernet:tiny_network_endpoint": LAYOUT_UNIFORM,
+    "endernet:ender_network_endpoint": LAYOUT_UNIFORM,
     "endernet:bus_item_io": LAYOUT_UNIFORM,
     "endernet:bus_fluid_io": LAYOUT_UNIFORM,
     "endernet:bus_fluid_input_io": LAYOUT_UNIFORM,
@@ -243,6 +247,7 @@ PORT_FACING_ROTATIONS = (
 TICKING = {
     "endernet:dos_network_endpoint": True,
     "endernet:tiny_network_endpoint": True,
+    "endernet:ender_network_endpoint": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
     "endernet:bus_item_output_io": True,
@@ -327,6 +332,7 @@ DIRECTIONAL = {
     "endernet:storage_transfer": True,
     "endernet:dos_network_endpoint": True,
     "endernet:tiny_network_endpoint": True,
+    "endernet:ender_network_endpoint": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
     "endernet:bus_item_output_io": True,
@@ -365,32 +371,33 @@ DEFAULT_TIER_LEVEL = 2
 
 #: 方块的简短说明，写进游戏内提示
 TIPS = {
-    "endernet:dos_network_endpoint": "最简单的仓储网络核心。不支持自动存货/取货与订单处理。",
-    "endernet:tiny_network_endpoint": "允许接入总线类设备；支持订单处理。",
-    "endernet:network_baseband_8": "网络传输介质，可接受最多 8u 网络负载。",
-    "endernet:network_baseband_16": "网络传输介质，可接受最多 16u 网络负载。",
-    "endernet:network_baseband_32": "网络传输介质，可接受最多 32u 网络负载。",
-    "endernet:bus_item_io": "与外部物流系统交换特定物品。",
-    "endernet:bus_fluid_io": "与外部物流系统交换特定流体。",
-    "endernet:bus_item_output_io": "持续从网络中取出指定物品，自动输入朝向的容器。",
-    "endernet:bus_fluid_output_io": "持续从网络中取出指定流体，自动输入朝向的容器。",
-    "endernet:bus_item_input_io": "持续从朝向的容器取出物品并存入网络。",
-    "endernet:bus_fluid_input_io": "持续从朝向的容器取出流体并存入网络。",
-    "endernet:bus_template_io": "按工厂样板，向邻近容器投入原料。",
-    "endernet:storage_driver": "放入存储介质，为网络提供仓储容量。",
-    "endernet:transcriber": "将左侧介质的内容转移到右侧介质；不占带宽。",
-    "endernet:storage_transfer": "将四槽非空介质中的内容转存至网络；占用 1u。",
-    "endernet:common_terminal_panel": "管理网络的仓储信息。",
-    "endernet:crafting_terminal_panel": "在通用终端的基础上增加工作台功能。",
-    "endernet:template_terminal_panel": "在通用终端的基础上增加样板配置功能。",
-    "endernet:factoric_terminal_panel": "在通用终端的基础上增加订单发配与状态查看。",
-    "endernet:parallel_processor_connector": "将并行处理器接入网络基带。",
-    "endernet:parallel_processor": "为网络提供 1 个配方处理槽位，须经连接器接入。",
-    "endernet:memory_slot": "插入内存条，为网络提供配方运行内存。",
-    "endernet:assemble_chamber": "为网络提供自动合成能力。",
-    "endernet:energy_input_interface": "将蔚蓝科技的 RF 转换为本模组的 EN。",
-    "endernet:creative_energy_source": "为网络提供 2147483647 EN/t 的能源功率。不占带宽。",
-    "endernet:wireless_connector": "用无线连接工具与另一台配对，两端合成一张网（同维度、256 格内）。",
+    "endernet:dos_network_endpoint": "1级控制器，仅支持基础仓储",
+    "endernet:tiny_network_endpoint": "2级控制器，支持总线与自动合成",
+    "endernet:ender_network_endpoint": "3级控制器，支持无线与P2P隧道",
+    "endernet:network_baseband_8": "网络基带，承载 8u 带宽",
+    "endernet:network_baseband_16": "网络基带，承载 16u 带宽",
+    "endernet:network_baseband_32": "网络基带，承载 32u 带宽",
+    "endernet:bus_item_io": "与外部物流交换物品",
+    "endernet:bus_fluid_io": "与外部物流交换流体",
+    "endernet:bus_item_output_io": "从网络输出指定物品到目标容器",
+    "endernet:bus_fluid_output_io": "从网络输出指定流体到目标容器",
+    "endernet:bus_item_input_io": "从目标容器吸入物品到网络",
+    "endernet:bus_fluid_input_io": "从目标容器吸入流体到网络",
+    "endernet:bus_template_io": "按样板向相邻容器发料",
+    "endernet:storage_driver": "放入存储介质以扩展网络容量",
+    "endernet:transcriber": "将左侧介质数据转写至右侧（0u）",
+    "endernet:storage_transfer": "将介质内物品转存至网络（1u）",
+    "endernet:common_terminal_panel": "存取网络内的物品",
+    "endernet:crafting_terminal_panel": "带合成台的网络终端",
+    "endernet:template_terminal_panel": "用于编写工厂样板",
+    "endernet:factoric_terminal_panel": "查看与管理自动合成订单",
+    "endernet:parallel_processor_connector": "用于连接并行处理器",
+    "endernet:parallel_processor": "提供 1 个并行槽位（需经连接器接入）",
+    "endernet:memory_slot": "插入内存条以扩展合成内存",
+    "endernet:assemble_chamber": "执行网络内的自动合成",
+    "endernet:energy_input_interface": "将外部能量转为网络 EN",
+    "endernet:creative_energy_source": "提供无限网络能源（0u）",
+    "endernet:wireless_connector": "成对使用以无线连网（同维度 256 格内）",
 }
 
 
@@ -433,14 +440,26 @@ def build_independent_machine_json(spec):
                                      "container_size": spec.slots},
         "netease:custom_tips": {"value": "\n§7" + spec.tip},
     })
+    traits = {"minecraft:placement_direction": {
+        "enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180.0}}
+    description = {"identifier": spec.id, "category": CREATIVE_CATEGORY, "base_block": "netease_container",
+                   "traits": traits}
+    permutations = [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % face,
+                     "components": {"minecraft:transformation": {"rotation": [0, angle, 0]}}}
+                    for face, angle in FACING_ROTATIONS]
+    statuses = definition_statuses(spec.id)
+    if statuses:
+        # 与其它设备同一套在线 / 离线外观（见模块说明）：物品栏图标画在线，放下的方块先画离线
+        traits["minecraft:placement_position"] = {"enabled_states": [PLACED_FACE_STATE, PLACED_HALF_STATE]}
+        description["states"] = {STATUS_STATE: list(statuses)}
+        permutations.extend(
+            {"condition": status_condition(status),
+             "components": {"minecraft:material_instances": material_instances(spec.id, status)}}
+            for status in statuses if status != STATUS_ONLINE)
     return {"format_version": FORMAT_VERSION, "minecraft:block": {
-        "description": {"identifier": spec.id, "category": CREATIVE_CATEGORY, "base_block": "netease_container",
-                        "traits": {"minecraft:placement_direction": {
-                            "enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180.0}}},
+        "description": description,
         "components": components,
-        "permutations": [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % face,
-                          "components": {"minecraft:transformation": {"rotation": [0, angle, 0]}}}
-                         for face, angle in FACING_ROTATIONS],
+        "permutations": permutations,
     }}
 
 
@@ -545,9 +564,10 @@ def face_textures(device_id, status=STATUS_ONLINE):
     if layout == LAYOUT_MODEL:
         return {"*": status_texture(model_texture(device_id), status)[0]}
     if layout == LAYOUT_PORT:
-        # 新贴图没有离线变体；两种状态共用作者原图，不再换回旧的 all_offline。
-        side = device_id + "_side"
-        return {"*": side, "up": device_id + "_top", "down": device_id + "_bottom",
+        # 三面各一张，离线各换 `_offline`（2026-11-20 起；以前两种状态共用在线图，看着一直在线）
+        suffix = STATUS_SUFFIXES[status]
+        side = device_id + "_side" + suffix
+        return {"*": side, "up": device_id + "_top" + suffix, "down": device_id + "_bottom" + suffix,
                 "north": side, "south": side, "east": side, "west": side}
     side = status_texture(common_device_texture("side"), status)[0]
     return {
@@ -566,8 +586,8 @@ def textures_of(device_id, statuses=(STATUS_ONLINE,)):
     """该方块用到的全部 `(图集键, 路径)`；`statuses` 是它的外观状态（`status_values_of`）。"""
     layout = layout_of(device_id)
     if layout == LAYOUT_PORT:
-        return [_device_texture(short_name(device_id) + "_" + face)
-                for face in ("top", "bottom", "side")]
+        base = [_device_texture(short_name(device_id) + "_" + face) for face in ("top", "bottom", "side")]
+        return [status_texture(texture, status) for status in statuses for texture in base]
     if layout == LAYOUT_MODEL:
         base = [model_texture(device_id)]
     elif layout == LAYOUT_UNIFORM:
@@ -845,9 +865,9 @@ def cable_tip(definition, definitions):
     # type: (object, object) -> str
     """光缆的方块说明。带宽、能否挂面板与扳手的名字都取自定义表，不在这里另写一份。"""
     units = definition.bandwidth.capacity_quarters / float(QUARTERS_PER_UNIT)
-    parts = "可在各面挂终端面板" if definition.accepts_parts else "不能挂终端面板"
+    parts = "支持挂面板" if definition.accepts_parts else "不支持挂面板"
     wrench = definitions.get_tool(WRENCH_ID).label
-    return "每格最多传输 %gu 网络带宽，%s。\n§7%s右键可切断或恢复某一面，潜行右键拆下。" % (
+    return "带宽 %gu，%s\n§7%s右键切断面连接，潜行右键拆除" % (
         units, parts, wrench)
 
 

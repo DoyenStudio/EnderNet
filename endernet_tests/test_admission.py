@@ -252,7 +252,7 @@ class TestPathCapacity(AdmissionFixture):
 
         result = self.status(terminals[8])
         self.assertEqual(result.reason_codes(), (Reason.BANDWIDTH_LINE_FULL,))
-        self.assertEqual(result.reasons[0].detail, "所在线路已满：末影玻璃光缆 8/8 u")
+        self.assertEqual(result.reasons[0].detail, "线路已满（末影玻璃光缆 8/8 u）")
         self.assertEqual(result.segment.segment_id, branch[0])
         self.assertEqual((result.segment.used_quarters, result.segment.capacity_quarters), (32, 32))
         self.assertFalse(result.ok)
@@ -313,7 +313,7 @@ class TestPathCapacity(AdmissionFixture):
         self.assertEqual(self.status(head).state, BandwidthState.GRANTED)
         self.assertEqual(self.denied(behind), [key(2, 65, 0)])
         result = self.status(key(2, 65, 0))
-        self.assertEqual(result.reasons[0].detail, "所在线路已满：通用终端面板 8/8 u")
+        self.assertEqual(result.reasons[0].detail, "线路已满（通用终端面板 8/8 u）")
         line = self.line_of(head)
         self.assertEqual(line.used[head], 8 * U)
         # 根：第一台自己 1u + 它后面放行的 8u。
@@ -344,7 +344,7 @@ class TestPathCapacity(AdmissionFixture):
             member = self.status(position)
             self.assertEqual((member.demand_quarters, member.allocated_quarters), (0, 0))
             self.assertTrue(member.ok)
-            self.assertIn("由 (0, 66, 0) 那台代表计入", member.notes[0])
+            self.assertIn("由 (0, 66, 0) 计入", member.notes[0])
 
     def test_groups_behind_one_connector_share_its_passthrough(self):
         """每组按 4u 算；一台连接器透传 8u，第三组被拒，瓶颈是连接器，整组一起离线。"""
@@ -361,7 +361,7 @@ class TestPathCapacity(AdmissionFixture):
         self.assertEqual(self.denied(up), up)
         for position in up:
             self.assertEqual(
-                self.status(position).reasons[0].detail, "所在线路已满：并行处理器连接器 8/8 u"
+                self.status(position).reasons[0].detail, "线路已满（并行处理器连接器 8/8 u）"
             )
         self.assertEqual(self.line_of(key(0, 65, 0)).used_quarters, 8 * U)
 
@@ -445,7 +445,7 @@ class TestBoundaries(AdmissionFixture):
         self.assertEqual(result.state, BandwidthState.DENIED)
         self.assertEqual(
             result.reasons[0].detail,
-            "所在线路已满：末影玻璃光缆 7/8 u，本设备需要 2 u",
+            "线路已满（末影玻璃光缆 7/8 u），需 2 u",
         )
 
     def test_single_demand_beyond_a_segment_is_not_reported_as_full(self):
@@ -775,7 +775,7 @@ class TestPanels(AdmissionFixture):
             [BandwidthState.GRANTED] * 8 + [BandwidthState.DENIED],
         )
         self.assertEqual(results[-1].node_key, PartKey(k2.node_key, "east"))
-        self.assertEqual(results[-1].reasons[0].detail, "所在线路已满：末影玻璃光缆 8/8 u")
+        self.assertEqual(results[-1].reasons[0].detail, "线路已满（末影玻璃光缆 8/8 u）")
         self.assertEqual(results[-1].segment.segment_id, k1.node_key)
 
     def test_panel_on_a_cable_without_a_baseband_has_no_path(self):
@@ -855,7 +855,8 @@ class TestDeviceStatus(AdmissionFixture):
         self.assertIsNone(result.bandwidth_domain_id)
 
     def test_unconfigured_definition_is_unknown_and_not_charged(self):
-        """R10：blocks.md 没给连接器的带宽，未知不等于 0。"""
+        """R10：定义里没给带宽占用的设备，未知不等于 0（连接器临时当样例）。"""
+        testsupport.unconfigured_bandwidth(self, CONNECTOR)
         connector = self.place(key(0, 64, -1), CONNECTOR)
         self.settle()
         result = self.admission.status_of(connector.ref)
@@ -975,7 +976,7 @@ class TestDeviceStatusComposition(AdmissionFixture):
         self.assertIs(status.bandwidth_ok, False)
         self.assertEqual(status.bandwidth_domain_id, "line:0:0,64,0:east")
         details = [reason.detail for reason in status.reasons if reason.code == Reason.BANDWIDTH_LINE_FULL]
-        self.assertEqual(details, ["所在线路已满：末影玻璃光缆 8/8 u"])
+        self.assertEqual(details, ["线路已满（末影玻璃光缆 8/8 u）"])
 
     def test_a_core_violation_takes_the_whole_network_offline(self):
         from endernet.server.network.controller import RunState
@@ -989,7 +990,7 @@ class TestDeviceStatusComposition(AdmissionFixture):
         self.assertFalse(status.is_online)
         self.assertEqual(status.run_state, RunState.BASEBAND_INVALID)
         self.assertIn(
-            (Reason.BASEBAND_TOO_LARGE, "网络基带超出 7×7×7 的范围"),
+            (Reason.BASEBAND_TOO_LARGE, "基带超出 7×7×7 限制"),
             [(reason.code, reason.detail) for reason in status.reasons],
         )
 

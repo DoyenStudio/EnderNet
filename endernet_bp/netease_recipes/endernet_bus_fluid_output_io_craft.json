@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:bus_fluid_output_io_craft"
         },
@@ -10,24 +10,29 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
+        "pattern": [
+            " T ",
+            "IMI",
+            " W "
+        ],
+        "key": {
+            "I": {
+                "item": "endernet:interface_core",
                 "data": 0
             },
-            {
-                "item": "endernet:expansion_core",
+            "M": {
+                "item": "endernet:quartz_casing",
                 "data": 0
             },
-            {
+            "T": {
                 "item": "endernet:fluid_seal",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_glass_cable",
+            "W": {
+                "item": "minecraft:piston",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:bus_fluid_output_io",
             "data": 0,

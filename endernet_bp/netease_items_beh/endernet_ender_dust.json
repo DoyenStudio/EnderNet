@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7传输核心与磁性带基的材料。"
+                "value": "\n§7末影灌注器燃料与合成材料"
             }
         },
         "description": {

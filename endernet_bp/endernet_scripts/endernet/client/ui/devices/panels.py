@@ -35,6 +35,9 @@ from .port_panel import (
     SUMMARY_BUTTON,
     ItemPortPanelBase,
 )
+from .production_panel import (
+    EnderInfuserPanel, ResonanceChargerPanel, ResonanceGeneratorPanel, ResonanceInscriberPanel,
+)
 from .proxy_panel import ProxyPanelBase
 from ..windows.select_item import WINDOW_ATTRIBUTE, show_select_item_window
 from ..shared import id_aux
@@ -215,7 +218,7 @@ class BusItemPanel(ItemPortPanelBase):
         if items[index]:
             select(None)
         else:
-            show_select_item_window(self, self._network_item_ids(), select)
+            show_select_item_window(self, self._network_item_ids, select)
 
 
 @RegistToolDeltaScreen("endernet_memory_slot.main", is_proxy=True)
@@ -251,4 +254,8 @@ PROXY_PANELS = (
     ("endernet:memory_slot", MemorySlotPanel),
     ("endernet:bus_fluid_input_io", BusFluidInputPanel),
     ("endernet:bus_fluid_output_io", BusFluidOutputPanel),
+    ("endernet:ender_infuser", EnderInfuserPanel),
+    ("endernet:resonance_charger", ResonanceChargerPanel),
+    ("endernet:resonance_inscriber", ResonanceInscriberPanel),
+    ("endernet:resonance_generator", ResonanceGeneratorPanel),
 )

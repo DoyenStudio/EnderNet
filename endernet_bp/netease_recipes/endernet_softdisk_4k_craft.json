@@ -12,23 +12,11 @@
         },
         "ingredients": [
             {
+                "item": "endernet:softdisk_housing",
+                "data": 0
+            },
+            {
                 "item": "endernet:storage_component_4k",
-                "data": 0
-            },
-            {
-                "item": "minecraft:paper",
-                "data": 0
-            },
-            {
-                "item": "minecraft:paper",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
                 "data": 0
             }
         ],

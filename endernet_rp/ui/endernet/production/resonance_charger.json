@@ -96,12 +96,10 @@
                                                     }
                                                 },
                                                 {
-                                                    "status_led@endernet_production_common.status_led": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
                                                         "offset": [
-                                                            65,
-                                                            2
+                                                            64,
+                                                            1
                                                         ]
                                                     }
                                                 },
@@ -251,6 +249,21 @@
                         176,
                         166
                     ]
+                }
+            },
+            {
+                "device_status_popup@endernet_windows.device_status_window_basic": {
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "bindings": [
+                        {
+                            "binding_condition": "always",
+                            "binding_name": "#EnderNetDeviceStatus.popup_visible",
+                            "binding_name_override": "#visible",
+                            "binding_type": "global"
+                        }
+                    ],
+                    "layer": 40
                 }
             }
         ]

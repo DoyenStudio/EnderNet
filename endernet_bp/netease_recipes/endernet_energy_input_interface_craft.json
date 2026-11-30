@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:energy_input_interface_craft"
         },
@@ -10,40 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "endernet:charged_resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "endernet:charged_resonance_crystal",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "CAC",
+            "RMR",
+            "I I"
+        ],
+        "key": {
+            "A": {
                 "item": "minecraft:amethyst_shard",
                 "data": 0
+            },
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:energy_input_interface",
             "data": 0,

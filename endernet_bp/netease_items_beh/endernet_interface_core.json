@@ -4,12 +4,12 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7硬盘和高密磁带的外壳。"
+                "value": "\n§7物流接口元件"
             }
         },
         "description": {
             "category": "endernet",
-            "identifier": "endernet:medium_casing"
+            "identifier": "endernet:interface_core"
         }
     }
 }

@@ -543,6 +543,29 @@
                         }
                     ]
                 }
+            },
+            {
+                "detail": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        13
+                    ],
+                    "size": [
+                        144,
+                        "default"
+                    ],
+                    "layer": 1,
+                    "text": "",
+                    "color": [
+                        0.3,
+                        0.3,
+                        0.3
+                    ],
+                    "visible": false
+                }
             }
         ]
     },

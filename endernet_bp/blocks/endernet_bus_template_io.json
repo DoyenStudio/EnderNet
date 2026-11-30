@@ -31,7 +31,7 @@
                 "container_size": 18
             },
             "netease:custom_tips": {
-                "value": "\n§7按工厂样板，向邻近容器投入原料。"
+                "value": "\n§7按样板向相邻容器发料"
             }
         },
         "description": {

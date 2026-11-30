@@ -4,12 +4,12 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7外界到网络的存货功能核心。"
+                "value": "\n§72级设备核心元件"
             }
         },
         "description": {
             "category": "endernet",
-            "identifier": "endernet:convergence_core"
+            "identifier": "endernet:resonance_matrix"
         }
     }
 }

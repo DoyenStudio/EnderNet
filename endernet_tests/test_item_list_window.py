@@ -178,20 +178,21 @@ class ItemListWindowTests(unittest.TestCase):
         self.assertFalse(self.screen._dyna_bindings)
         self.assertNotIn(picker, self.catalog.windows)
 
-    def test_network_source_updates_owned_picker_and_preserves_search(self):
+    def test_network_source_is_pulled_on_refresh_and_preserves_search(self):
+        """网络来源是宿主给的函数：选择窗刷新时现取一次（库存变了宿主只调 `refresh()`）。"""
         network = ["minecraft:stone", "minecraft:stone", "minecraft:air"]
         self.module.show_item_list_window(
-            self.screen, self.items, 4, network_item_ids=network)
+            self.screen, self.items, 4, network_item_ids=lambda: list(network))
         window = self.screen._vars[self.module.WINDOW_ATTRIBUTE]
         self.addCleanup(window.close)
-        network.append("minecraft:dirt")
         window.add()
         picker = window.picker
         picker._set_source("network")
         self.assertEqual(picker.visible_ids, ["minecraft:stone"])
         picker.on_search({"Text": "apple"})
         self.assertEqual(picker.visible_ids, [])
-        window.set_network_item_ids(["minecraft:apple", "minecraft:dirt"])
+        network[:] = ["minecraft:apple", "minecraft:dirt"]
+        picker.refresh()
         self.assertEqual(picker.query, "apple")
         self.assertEqual(picker.visible_ids, ["minecraft:apple"])
         picker._select(0)

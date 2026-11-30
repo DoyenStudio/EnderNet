@@ -281,12 +281,10 @@ class DeviceCatalog(object):
 
     def controller_serves(self, controller_device_id, device_id):
         # type: (str, str) -> ConnectionVerdict
-        """该型号控制器是否被允许控制这台设备。
+        """该型号控制器是否被允许控制这台设备：控制器档位不低于设备的最低档位。
 
-        这是**功能范围**判定，与物理连接无关。DOS 控制器
-        「仅能控制存储控制器、通用终端模版和合成终端面板」，
-        因此它所在的网络上出现总线时，设备本身连得上，
-        但这个控制器不认它——两件事要分开报。
+        这是**功能范围**判定，与物理连接无关：DOS 控制器（1 档）所在的网络上出现总线（2 档）时，
+        设备本身连得上，但这个控制器不认它——两件事要分开报。不认时说明写要哪台控制器。
         """
         if not self.definitions.has(controller_device_id):
             return ConnectionVerdict(False, "unknown_device", controller_device_id)
@@ -300,15 +298,22 @@ class DeviceCatalog(object):
                 "not_a_controller",
                 "%s 不是控制器" % (controller_device_id,),
             )
-        # 面板与对应整方块终端同一口径（全局约束 9）：DOS 控制器认通用 / 合成终端，
-        # 也就认它们的面板形态。
-        if definition.allows(device_id) or definition.allows(self.whole_block_of(device_id)):
+        # 面板与对应整方块终端同一口径（全局约束 9）：按整方块终端的档位算。
+        target = self.definitions.get(self.whole_block_of(device_id))
+        if definition.serves(target):
             return ConnectionVerdict(True)
         return ConnectionVerdict(
             False,
             "controller_does_not_accept_device",
-            "%s 不支持控制 %s" % (controller_device_id, device_id),
+            "需要%s或更高级的控制器" % (self.definitions.controller_label_for(target.min_controller_tier),),
         )
+
+    def controller_tier_of(self, controller_device_id):
+        # type: (str) -> int
+        """控制器的档位；不是控制器返回 0。"""
+        if not self.definitions.has(controller_device_id):
+            return 0
+        return self.definitions.get(controller_device_id).controller_tier or 0
 
     def connected_neighbors(self, registry, node_key):
         # type: (object, object) -> list

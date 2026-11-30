@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:parallel_processor_connector_craft"
         },
@@ -10,32 +10,28 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "RAR",
+            "LML"
+        ],
+        "key": {
+            "A": {
                 "item": "endernet:calculation_chip",
                 "data": 0
             },
-            {
-                "item": "minecraft:redstone",
+            "L": {
+                "item": "endernet:ender_cable",
                 "data": 0
             },
-            {
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "R": {
                 "item": "minecraft:redstone",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:parallel_processor_connector",
             "data": 0,

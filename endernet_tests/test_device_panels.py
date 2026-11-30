@@ -248,8 +248,11 @@ def _declared_containers():
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
     import gen_blocks
+    from endernet_bp.endernet_scripts.endernet.common.materials import MACHINE_BLOCKS
 
-    return gen_blocks.CONTAINERS
+    out = dict(gen_blocks.CONTAINERS)
+    out.update((spec.id, (spec.screen, spec.slots)) for spec in MACHINE_BLOCKS)
+    return out
 
 
 class FakeEvents(object):
@@ -1592,7 +1595,7 @@ def _main(document):
 
 
 class TestUnifiedDeviceLayout(unittest.TestCase):
-    """11-18 统一稿：宽 176、能量条在 (7, 17)、接口类不画能量条、盘位竖排对应实际槽位。"""
+    """2026-11-18 统一稿：宽 176、能量条在 (7, 17)、接口类不画能量条、盘位竖排对应实际槽位。"""
 
     POWERED = {"storage_driver.json": 90, "memory_slot.json": 90, "transcriber.json": 72,
                "storage_transfer.json": 72, "assemble_chamber.json": 54}
@@ -1617,7 +1620,9 @@ class TestUnifiedDeviceLayout(unittest.TestCase):
             _, main = _main(_load_ui(name))
             self.assertNotIn("power_bar", main, name)
         for _, panel in device_panels.PROXY_PANELS:
-            expected = panel.__name__.startswith("Bus")
+            # 发电机是电源，能量条画自己的缓存（机器快照），也不画网络供能；灌注器烧末影粉，没有能量条
+            expected = panel.__name__.startswith("Bus") or panel.__name__ in (
+                "ResonanceGeneratorPanel", "EnderInfuserPanel")
             self.assertEqual(not panel.INFO_POWER, expected, panel.__name__)
 
     def test_bays_are_two_columns_matching_the_block(self):
@@ -1643,11 +1648,82 @@ class TestUnifiedDeviceLayout(unittest.TestCase):
             popups = [name for name in _controls(document["content"]) if name == "device_status_popup"]
             self.assertEqual(bool(popups), "stat_bar" in main, device_id)
 
+    def test_info_screens_close_through_the_script(self):
+        """推开的屏不归引擎关：✕ 绑 `#EnderNetInfo.close`，也不带只有容器屏才有的工厂控件。"""
+        container_only = ("flying_item_renderer", "container_gamepad_helpers",
+                          "selected_item_details_factory", "item_lock_notification_factory")
+        for screen in INFO_SCREENS.values():
+            document = _load_ui(screen.split(".")[0][len("endernet_"):] + ".json")
+            self.assertFalse(set(container_only) & set(_controls(document["content"])), screen)
+            root = _controls(document["content"])["root_panel"][1]
+            close = _controls(_controls(root)["bg"][1])["close"]
+            self.assertEqual(close[0], "close@endernet_ui_common.terminal_close_button", screen)
+            self.assertEqual(close[1]["$pressed_button_name"], "#EnderNetInfo.close", screen)
+
     def test_rows_template_has_one_row_per_allowed_line(self):
         rows = _load_ui("ui_common.json")["device_info_rows"]
-        names = sorted(_controls(rows))
+        names = sorted(name for name in _controls(rows) if name.startswith("row_"))
         self.assertEqual(names, ["row_%d" % index for index in range(protocol.DEVICE_INFO_MAX_ROWS)])
+        detail = _controls(rows)["detail"][1]
+        self.assertEqual((detail["type"], detail["size"][0], detail["visible"]), ("label", 144, False),
+                         "长句子放行区下方按宽度换行，平时隐藏")
         self.assertEqual(info_panels.InfoPanelBase.INFO_ROWS, protocol.DEVICE_INFO_MAX_ROWS)
+
+
+class TestPortNetworkSource(unittest.TestCase):
+    """物品口的网络来源按需取：库存版本不变不重算，库存变了只刷新正显示网络来源的选择窗。"""
+
+    def panel(self):
+        from types import SimpleNamespace
+        panel = device_panels.BusItemOutputPanel("probe.main", FakeScreen())
+        panel._network_ids = None
+        panel._vars = {}
+        return panel, SimpleNamespace
+
+    def test_ids_are_recomputed_only_when_the_inventory_version_changes(self):
+        panel, Namespace = self.panel()
+        calls = []
+
+        class Model(object):
+            ver = 1
+
+            def version(self):
+                return self.ver
+
+            def query_generation(self):
+                return 0
+
+            def count(self):
+                return 1
+
+            def query_page(self, generation, start, count):
+                calls.append(start)
+                return [Namespace(key=Namespace(kind="item", name="minecraft:stone"), stored=3)]
+
+        model = Model()
+        panel.stock = Namespace(model=model)
+        self.assertEqual(panel._network_item_ids(), ["minecraft:stone"])
+        panel._network_item_ids()
+        self.assertEqual(len(calls), 1)
+        model.ver = 2
+        panel._network_item_ids()
+        self.assertEqual(len(calls), 2)
+
+    def test_only_a_picker_showing_the_network_refreshes(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.windows.select_item import WINDOW_ATTRIBUTE
+        panel, Namespace = self.panel()
+        refreshed = []
+        picker = Namespace(closed=False, source="network", refresh=lambda: refreshed.append(1))
+        panel._vars[WINDOW_ATTRIBUTE] = picker
+        changes = [None, object(), object()]
+        panel.stock = Namespace(tick=lambda: changes.pop(0))
+        panel._tick_stock()
+        self.assertEqual(refreshed, [], "库存没变不刷新")
+        panel._tick_stock()
+        self.assertEqual(refreshed, [1])
+        picker.source = "all"
+        panel._tick_stock()
+        self.assertEqual(refreshed, [1], "没在看网络来源不刷新")
 
 
 class _RecordingGauges(object):
@@ -1683,6 +1759,28 @@ class TestInfoPanels(unittest.TestCase):
         panel._drop_client()
         panel.OnTicking()
         self.assertIsNone(panel.client, "推屏参数只认一次，会话没了不拿旧身份重开")
+
+    def test_the_close_button_removes_the_screen(self):
+        panel = info_panels.DosNetworkEndpointPanel("probe.main", FakeScreen(), {})
+        removed = []
+        panel.RemoveUI = lambda: removed.append(True)
+        self.assertEqual(info_panels.InfoPanelBase.on_close_click.binding_name, "#EnderNetInfo.close")
+        panel.on_close_click({})
+        self.assertEqual(removed, [True])
+
+    def test_a_refused_session_writes_the_reason_into_the_rows(self):
+        """没接网、没有控制器、网络不能运行时会话开不了：数据行写同一句原因，不让信息屏空着。"""
+        panel = info_panels.EnergyInputInterfacePanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        panel.client.deliver("", protocol.SyncError("req-1", protocol.Reason.MASTER_UNLOADED,
+                                                    "网络中没有可用的控制器"))
+        panel.OnTicking()
+        self.assertIsNone(panel.client)
+        update = panel._gauges.updates[-1]
+        self.assertIsNone(update.energy)
+        self.assertEqual(update.rows, [["网络状态", "离线"]])
+        self.assertEqual(update.detail, "网络中没有可用的控制器")
 
     def test_info_for_another_session_is_ignored(self):
         panel = info_panels.EnergyInputInterfacePanel(

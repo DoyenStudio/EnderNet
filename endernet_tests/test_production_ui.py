@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 
 import testsupport  # noqa: F401
-from endernet.client.channels.production import ProductionCache
+from endernet.client.channels.production import ProductionClient, valid_snapshot
+from endernet.common.identity import DeviceRef, NodeKey
 from endernet.client.ui.shared import production_gauges
 from endernet.client.ui.shared.production_gauges import (
     IDLE_LOOK, RINGS, STATUS_LOOKS, ProductionGauges, energy_display, format_energy, fraction,
@@ -20,47 +21,51 @@ from endernet.common.materials import MACHINE_RECIPES, MODE_LABELS, inputs_of_mo
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def snapshot(session="one", opened=True, pos=None):
-    return {"session": session, "opened": opened, "device_id": "endernet:resonance_inscriber",
-            "dimension": 0, "pos": pos or [1, 2, 3], "energy": 100, "progress": 0}
+def snapshot(pos=None, **overrides):
+    data = {"device_id": "endernet:resonance_inscriber", "dimension": 0, "pos": pos or [1, 2, 3],
+            "energy": 0, "capacity": 0, "progress": 0, "duration": 80, "mode": "grind",
+            "status": "waiting_input", "burn": 0, "burn_duration": 1600}
+    data.update(overrides)
+    return data
 
 
-class ProductionCacheTests(unittest.TestCase):
-    def test_open_is_claimed_once_and_poll_updates_existing_screen(self):
-        cache = ProductionCache()
-        self.assertTrue(cache.offer(snapshot()))
-        self.assertEqual(cache.take("endernet:resonance_inscriber"), "one")
-        self.assertIsNone(cache.take("endernet:resonance_inscriber"))
-        newer = snapshot(opened=False)
-        newer["progress"] = 9
-        self.assertTrue(cache.offer(newer))
-        self.assertEqual(cache.current["one"]["progress"], 9)
-        self.assertIsNone(cache.take("endernet:resonance_inscriber"))
+class _Event(object):
+    def __init__(self, payload):
+        self.payload = payload
 
-    def test_delayed_update_cannot_reopen_closed_screen(self):
-        cache = ProductionCache()
-        cache.offer(snapshot())
-        cache.close("one")
-        self.assertFalse(cache.offer(snapshot(opened=False)))
-        self.assertFalse(cache.current)
-        self.assertFalse(cache.pending)
 
-    def test_new_open_before_claim_replaces_old_identity(self):
-        cache = ProductionCache()
-        cache.offer(snapshot())
-        cache.offer(snapshot(session="two", pos=[7, 8, 9]))
-        self.assertNotIn("one", cache.current)
-        self.assertEqual(cache.take("endernet:resonance_inscriber"), "two")
-        self.assertEqual(cache.current["two"]["pos"], [7, 8, 9])
+class ProductionChannelTests(unittest.TestCase):
+    """快照按机器位置存、屏按自己的设备身份取；请求带 `device_ref`，不按方块 id 猜。"""
 
-    def test_unrelated_device_and_malformed_positions_rejected(self):
-        cache = ProductionCache()
-        wrong = snapshot()
-        wrong["device_id"] = "endernet:dos_network_endpoint"
-        self.assertFalse(cache.offer(wrong))
-        wrong = snapshot()
-        wrong["pos"] = [1, 2]
-        self.assertFalse(cache.offer(wrong))
+    def client(self):
+        client = ProductionClient.__new__(ProductionClient)
+        client.current = {}
+        client.sent = []
+        client.request = lambda payload: type("Sent", (), {"send": lambda self: client.sent.append(payload)})()
+        return client
+
+    def test_snapshots_are_keyed_by_the_machine_position(self):
+        client = self.client()
+        ref = DeviceRef(NodeKey(0, 1, 2, 3), 5)
+        self.assertTrue(client.receive(_Event(snapshot(progress=9))))
+        self.assertEqual(client.snapshot(ref)["progress"], 9)
+        self.assertEqual(client.snapshot(DeviceRef(NodeKey(0, 7, 8, 9), 1)), {})
+
+    def test_requests_carry_the_device_ref(self):
+        client = self.client()
+        ref = DeviceRef(NodeKey(0, 1, 2, 3), 5)
+        client.receive(_Event(snapshot()))
+        client.send(ref, "mode", "press")
+        client.close(ref)
+        self.assertEqual(client.sent, [{"action": "mode", "device_ref": ref.to_dict(), "mode": "press"},
+                                       {"action": "close", "device_ref": ref.to_dict()}])
+        self.assertEqual(client.snapshot(ref), {})
+
+    def test_malformed_snapshots_are_rejected(self):
+        self.assertTrue(valid_snapshot(snapshot()))
+        for broken in (dict(device_id="endernet:dos_network_endpoint"), dict(pos=[1, 2]), dict(mode="x"),
+                       dict(progress=-1), dict(burn=True), dict(status=None), dict(dimension="0")):
+            self.assertFalse(valid_snapshot(snapshot(**broken)), broken)
 
 
 def all_controls(value):
@@ -95,7 +100,8 @@ class ProductionScreenTests(unittest.TestCase):
                        and binding.get("binding_name_override") == "#text"
                        for binding in node.get("bindings", [])):
                     self.assertEqual(node.get("text"), "#text")
-            self.assertNotIn("#EnderNetDeviceStatus.popup_visible", bindings)
+            # 2026-11-18 起接网：与其它网络设备一样有状态栏的详情弹窗
+            self.assertIn("#EnderNetDeviceStatus.popup_visible", bindings)
             if kind == "inscriber":
                 buttons = {node.get("$pressed_button_name") for node in nodes}
                 for mode in ("grind", "press", "assemble"):
@@ -113,7 +119,7 @@ class ProductionScreenTests(unittest.TestCase):
                 data = json.load(source)
             main = main_controls(data)
             names = set(main)
-            expected = {"title", "status_led", "power_bar", "progress_hover",
+            expected = {"title", "stat_bar", "power_bar", "progress_hover",
                         "flame" if generator else "progress"}
             expected |= set("ring_" + ring for ring in RINGS if not (generator and ring == "output"))
             self.assertTrue(expected <= names, (kind, sorted(expected - names)))
@@ -167,10 +173,15 @@ class ProductionStatusTests(unittest.TestCase):
         for relative in ("endernet_bp/endernet_scripts/endernet/server/production/machine.py",
                          "endernet_bp/endernet_scripts/endernet/server/adapters/production.py"):
             with open(os.path.join(ROOT, relative), encoding="utf-8") as source:
-                statuses |= set(re.findall(r'\.status = "([a-z_]+)"', source.read()))
+                text = source.read()
+                statuses |= set(re.findall(r'\.status = "([a-z_]+)"', text))
+                statuses |= set(re.findall(r'_wait\("([a-z_]+)"\)', text))
         self.assertTrue(statuses)
         for status in statuses - {"idle"}:
             self.assertIn(status, STATUS_LOOKS)
+        statuses |= set(re.findall(r'status = "([a-z_]+)"', open(os.path.join(
+            ROOT, "endernet_bp/endernet_scripts/endernet/server/adapters/production.py"), encoding="utf-8").read()))
+        self.assertEqual(set(STATUS_LOOKS) - statuses, set(), "表里不留服务端不会发的状态")
         for color, ring, text in list(STATUS_LOOKS.values()) + [IDLE_LOOK]:
             self.assertIn(ring, (None,) + RINGS)
             self.assertTrue(text.startswith("§"), text)
@@ -306,11 +317,12 @@ class ProductionGaugeTests(unittest.TestCase):
             screen = Screen()
             gauge = ProductionGauges(screen, "/bg", generator)
             rings = ["/bg/main/ring_" + name for name in RINGS if not (generator and name == "output")]
+            # 充能器、压印机的能量条画网络供能（info_gauges），这里只有发电机取它
+            power = ["/bg/main/power_bar"] if generator else []
             self.assertEqual(sorted(screen.requested), sorted(
-                ["/bg/main/power_bar", "/bg/main/" + indicator, "/bg/main/progress_hover",
-                 "/bg/main/status_led"] + rings))
+                power + ["/bg/main/" + indicator, "/bg/main/progress_hover"] + rings))
             gauge.update_status("no_power")
-            self.assertEqual(screen.requested["/bg/main/status_led"].color, STATUS_LOOKS["no_power"][0])
+            self.assertEqual(screen.requested["/bg/main/ring_energy"].color, STATUS_LOOKS["no_power"][0])
             self.assertTrue(screen.requested["/bg/main/ring_energy"].visible)
             self.assertFalse(screen.requested["/bg/main/ring_input"].visible)
             gauge.update_status("working")

@@ -5,47 +5,28 @@
         "layer": 1,
         "controls": [
             {
-                "flying_item_renderer@common.flying_item_renderer": {
-                    "layer": 11,
-                    "size": [
-                        0,
-                        0
-                    ]
-                }
-            },
-            {
-                "container_gamepad_helpers@common.container_gamepad_helpers": {
-                    "layer": 3
-                }
-            },
-            {
-                "selected_item_details_factory@common.selected_item_details_factory": {
-                    "layer": 4,
-                    "size": [
-                        0,
-                        0
-                    ]
-                }
-            },
-            {
-                "item_lock_notification_factory@common.item_lock_notification_factory": {
-                    "size": [
-                        0,
-                        0
-                    ]
-                }
-            },
-            {
                 "root_panel@common.root_panel": {
                     "controls": [
                         {
                             "bg@common.dialog_background_opaque": {
                                 "controls": [
                                     {
-                                        "close@endernet_ui_common.vanilla_close_button": {
+                                        "close@endernet_ui_common.terminal_close_button": {
+                                            "$pressed_button_name": "#EnderNetInfo.close",
                                             "size": [
                                                 18,
                                                 18
+                                            ],
+                                            "offset": [
+                                                0,
+                                                0
+                                            ],
+                                            "button_mappings": [
+                                                {
+                                                    "from_button_id": "button.menu_select",
+                                                    "mapping_type": "pressed",
+                                                    "to_button_id": "$pressed_button_name"
+                                                }
                                             ]
                                         }
                                     },

@@ -2,10 +2,10 @@
     "format_version": "1.10",
     "minecraft:item": {
         "components": {
-            "minecraft:icon": "endernet:end_casing"
+            "minecraft:icon": "endernet:silicon_plate"
         },
         "description": {
-            "identifier": "endernet:end_casing"
+            "identifier": "endernet:silicon_plate"
         }
     }
 }

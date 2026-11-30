@@ -2,10 +2,10 @@
     "format_version": "1.10",
     "minecraft:item": {
         "components": {
-            "minecraft:icon": "endernet:medium_casing"
+            "minecraft:icon": "endernet:ender_wave_emitter"
         },
         "description": {
-            "identifier": "endernet:medium_casing"
+            "identifier": "endernet:ender_wave_emitter"
         }
     }
 }

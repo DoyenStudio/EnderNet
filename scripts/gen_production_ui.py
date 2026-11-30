@@ -1,12 +1,15 @@
 # coding=utf-8
-"""生成三台独立生产机器的原生容器界面（`endernet_rp/ui/endernet/production/`）。
+"""生成生产机器的原生容器界面（`endernet_rp/ui/endernet/production/`）。
 
-三台同一套骨架：176 × 166 主面板、左上角标题页签、标题后一盏状态灯，内容区 (7, 17) 起 162 × 54；
+四台同一套骨架：176 × 166 主面板、左上角标题页签、标题后一盏状态灯，内容区 (7, 17) 起 162 × 54；
 能量条、进度箭头 / 闪电 / 火焰、状态灯的悬停说明都由 `client/ui/shared/production_gauges.py` 按服务端
 快照写。停机原因用「提示圈」套在对应部件上（缺电套能量条，等原料套主料格，成品满套成品格），平时隐藏。
 
-压印机（作者 11-18 选定方案 A）：三个 18 × 18 图标按钮竖排切模式，原料三格竖排、主料（格 0）在中间
+压印机（作者 2026-11-18 选定方案 A）：三个 18 × 18 图标按钮竖排切模式，原料三格竖排、主料（格 0）在中间
 正对箭头，当前模式用不到的原料格压暗；箭头与成品格同充能器一条中轴，箭头下写当前模式名。
+
+末影灌注器（2026-11-19）照压印机：注入 / 催化两个模式按钮，原料三格竖排（主料在中间、末影粉在上、
+辅料在下）；它烧末影粉、不从网络取能，没有能量条。
 
     py -3.11 scripts/gen_production_ui.py           生成
     py -3.11 scripts/gen_production_ui.py --check   只核对
@@ -27,6 +30,7 @@ from endernet.common.materials import (  # noqa: E402
 )
 
 INSCRIBER = "endernet:resonance_inscriber"
+INFUSER = "endernet:ender_infuser"
 GAUGE = "textures/endernet/ui/production/skybluetech/"
 TEXT_GREY = [0.298, 0.298, 0.298]
 
@@ -47,7 +51,7 @@ MACHINE_TITLE = {'type': 'image',
                               'text': 'tile.endernet:resonance_charger.name',
                               'text_alignment': 'center'}}]}
 #: 标题页签宽度（发电机名字长）
-TITLE_WIDTH = {"resonance_charger": 64, "resonance_inscriber": 64, "resonance_generator": 88}
+TITLE_WIDTH = {"ender_infuser": 64, "resonance_charger": 64, "resonance_inscriber": 64, "resonance_generator": 88}
 
 
 # Adapted from SkyblueTech SkybluePanelLib/ThermalGeneratorUI/ChargerUI.
@@ -117,28 +121,6 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
                  'layer': 10,
                  'keep_ratio': False,
                  'fill': True},
- # 标题后的状态灯：5 × 5 灯框里一块 3 × 3 色块，悬停区 9 × 11 盖住整盏灯
- 'status_led': {'type': 'panel',
-                'size': [9, 11],
-                'layer': 3,
-                'controls': [{'ring': {'type': 'image',
-                                       'texture': GAUGE + 'led_ring',
-                                       'anchor_from': 'top_left',
-                                       'anchor_to': 'top_left',
-                                       'offset': [2, 3],
-                                       'size': [5, 5],
-                                       'layer': 1}},
-                             {'fill': {'type': 'image',
-                                       'texture': 'textures/ui/white_background',
-                                       'anchor_from': 'top_left',
-                                       'anchor_to': 'top_left',
-                                       'offset': [3, 4],
-                                       'size': [3, 3],
-                                       'color': [0.545, 0.545, 0.545],
-                                       'layer': 2,
-                                       'keep_ratio': False,
-                                       'fill': True}},
-                             {'info@endernet_production_common.hover_info': {'layer': 4}}]},
  'burn_flame': {'type': 'panel',
                 'size': [13, 13],
                 'layer': 1,
@@ -226,19 +208,26 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
                'keep_ratio': False,
                'fill': True}}
 
-#: 压印机三种模式：(模式, 图标)。图标取这个模式的产物
-MODE_ICONS = (
-    ("grind", "textures/endernet/items/quartz_dust"),
-    ("press", "textures/endernet/items/logic_circuit"),
-    ("assemble", "textures/endernet/items/logic_chip"),
-)
+#: 有模式的机器：(模式, 图标)，按钮自上而下的顺序。图标取这个模式的产物
+MODE_ICONS = {
+    INSCRIBER: (
+        ("grind", "textures/endernet/items/quartz_dust"),
+        ("press", "textures/endernet/items/logic_circuit"),
+        ("assemble", "textures/endernet/items/logic_chip"),
+    ),
+    INFUSER: (
+        ("infuse", "textures/endernet/items/network_core"),
+        ("catalyze", "textures/items/amethyst_shard"),
+    ),
+}
 #: 模式按钮悬停说明里的原版物品名（EnderNet 自己的取 MATERIAL_ITEMS 的名字）
 VANILLA_NAMES = {
     "minecraft:quartz": "下界石英", "minecraft:gold_ingot": "金锭", "minecraft:diamond": "钻石",
-    "minecraft:amethyst_shard": "紫水晶碎片", "minecraft:redstone": "红石",
+    "minecraft:amethyst_shard": "紫水晶碎片", "minecraft:redstone": "红石", "minecraft:ender_pearl": "末影珍珠",
+    "minecraft:iron_ingot": "铁锭", "minecraft:ender_eye": "末影之眼",
 }
-#: 压印机原料格 → 坐标：主料（格 0）在中间、正对箭头，副料上、下
-INSCRIBER_INPUTS = ((0, 50, 35), (1, 50, 17), (2, 50, 53))
+#: 压印机、灌注器原料格 → 坐标：主料（格 0）在中间、正对箭头，格 1、格 2 上、下
+STACKED_INPUTS = ((0, 50, 35), (1, 50, 17), (2, 50, 53))
 
 
 def item_name(identifier):
@@ -248,15 +237,19 @@ def item_name(identifier):
     return VANILLA_NAMES.get(identifier, identifier)
 
 
-def mode_tip(mode):
+def counted(name, count):
+    return item_name(name) + (" ×%d" % count if count > 1 else "")
+
+
+def mode_tip(machine, mode):
     """模式按钮的悬停说明：模式名、这个模式能做的配方。"""
     lines = [MODE_LABELS[mode]]
     for recipe in MACHINE_RECIPES:
-        if recipe.machine != INSCRIBER or recipe.mode != mode:
+        if recipe.machine != machine or recipe.mode != mode:
             continue
-        output = item_name(recipe.output) + (" ×%d" % recipe.count if recipe.count > 1 else "")
-        lines.append("§7%s → %s" % (" + ".join(item_name(name) for name, _count in recipe.inputs), output))
-    lines.append("§8加工中不能切换")
+        lines.append("§7%s → %s" % (" + ".join(counted(name, count) for name, count in recipe.inputs),
+                                    counted(recipe.output, recipe.count)))
+    lines.append("§8加工中不可切换")
     return "\n".join(lines)
 
 
@@ -278,9 +271,9 @@ def machine_title(kind):
     return {"title": result}
 
 
-def status_led(kind):
-    """标题页签后 3 像素一盏灯（灯框在面板里的 (2, 3)，所以面板从页签宽 + 1 起）。"""
-    return common_control("status_led", "status_led", TITLE_WIDTH[kind] + 1, 2)
+def stat_bar(kind):
+    """标题页签后接网络状态栏，与其它网络设备同一个控件（2026-11-18 起生产机器接网）。"""
+    return {"stat_bar@endernet_ui_common.device_stat_bar": {"offset": [TITLE_WIDTH[kind], 1]}}
 
 
 def slot(index, x, y):
@@ -302,7 +295,7 @@ def binding(name, override):
             "binding_name": name, "binding_name_override": override}
 
 
-def mode_button(mode, icon, y):
+def mode_button(machine, mode, icon, y):
     """18 × 18 图标按钮，三态照共用按钮（每态只有 normal / selected 两张底板）：选中的用按下态；
     悬停态的底板多一个悬停说明（模式名与配方，写死在 $mode_tip）。"""
     selected = "#EnderNetProduction.%s_selected" % mode
@@ -335,7 +328,7 @@ def mode_button(mode, icon, y):
            "$button_content_control": "endernet_ui_common.button_image_content",
            "$image_texture": icon,
            "$image_size": [16, 16],
-           "$mode_tip": mode_tip(mode)})}
+           "$mode_tip": mode_tip(machine, mode)})}
 
 
 def mode_highlight(mode, y):
@@ -383,16 +376,18 @@ def generator_controls():
     ]
 
 
-def inscriber_controls():
+def modal_controls(machine, powered):
+    """压印机、灌注器：模式按钮竖排，原料三格竖排，箭头、模式名与成品格同充能器一条中轴。"""
     controls = [
         common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
         common_control("ring_energy", "status_ring", 7, 17, [12, 54]),
-    ]
-    controls += [mode_button(mode, icon, 17 + 18 * index) for index, (mode, icon) in enumerate(MODE_ICONS)]
-    controls += [mode_highlight(mode, 17 + 18 * index) for index, (mode, _icon) in enumerate(MODE_ICONS)]
-    controls += [slot(index, x, y) for index, x, y in INSCRIBER_INPUTS]
-    # 格 0 每个模式都用，只有副料格可能压暗
-    controls += [slot_lock(index, x, y) for index, x, y in INSCRIBER_INPUTS if index]
+    ] if powered else []
+    modes = MODE_ICONS[machine]
+    controls += [mode_button(machine, mode, icon, 17 + 18 * index) for index, (mode, icon) in enumerate(modes)]
+    controls += [mode_highlight(mode, 17 + 18 * index) for index, (mode, _icon) in enumerate(modes)]
+    controls += [slot(index, x, y) for index, x, y in STACKED_INPUTS]
+    # 格 0 每个模式都用，只有格 1、格 2 可能压暗
+    controls += [slot_lock(index, x, y) for index, x, y in STACKED_INPUTS if index]
     controls += [
         common_control("ring_input", "status_ring", 50, 35, [18, 18]),
         common_control("progress", "progress_arrow", 77, 37),
@@ -405,8 +400,9 @@ def inscriber_controls():
 
 
 CONTENT = {
+    "ender_infuser": lambda: modal_controls(INFUSER, False),
     "resonance_charger": charger_controls,
-    "resonance_inscriber": inscriber_controls,
+    "resonance_inscriber": lambda: modal_controls(INSCRIBER, True),
     "resonance_generator": generator_controls,
 }
 
@@ -420,15 +416,15 @@ def build(kind):
     result["main@common.inventory_screen_common"]["$window_content"] = namespace + ".content"
     content = result["content"]["controls"]
     content[:] = [entry for entry in content if not any(
-        key.startswith(("device_status_popup@", "endernet_importer_overlay@")) for key in entry)]
+        key.startswith("endernet_importer_overlay@") for key in entry)]
     root = next(entry["root_panel@common.root_panel"] for entry in content if "root_panel@common.root_panel" in entry)
     root["size"] = [176, 166]
     bg = root["controls"][0]["bg@common.dialog_background_opaque"]
-    # 与装配仓同一套面板与槽位贴图，不要它的网络状态栏
+    # 与装配仓同一套面板与槽位贴图
     bg["texture"] = "textures/endernet/ui/background_panel_opaque"
     bg["$background_images"] = "endernet_production_common.machine_slot_background"
     main = next(entry["main"] for entry in bg["controls"] if "main" in entry)
-    main["controls"] = [machine_title(kind), status_led(kind)] + CONTENT[kind]()
+    main["controls"] = [machine_title(kind), stat_bar(kind)] + CONTENT[kind]()
     return result
 
 
@@ -463,7 +459,7 @@ def main():
         defs_path.write_text(json.dumps(defs, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Production UI: three screens and shared controls %s" % ("checked" if args.check else "generated"))
+    print("Production UI: %d screens and shared controls %s" % (len(CONTENT), "checked" if args.check else "generated"))
 
 
 if __name__ == "__main__":

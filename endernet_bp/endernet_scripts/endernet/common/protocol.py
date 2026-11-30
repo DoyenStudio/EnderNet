@@ -1153,7 +1153,7 @@ MSG_PREVIEW_CHUNK = "preview_chunk"
 #: 这条说「玩家把它配成了什么样」。两条都按会话的设备身份发，因此任何一台
 #: 设备的屏都能同时收到；非接口设备收不到这一条（服务端读不到就不发）。
 MSG_PORT_CONFIG = "port_config"
-#: 一台设备界面上要显示的数：网络供能、本机耗能、进度与数据行（11-18）。服务端
+#: 一台设备界面上要显示的数：网络供能、本机耗能、进度与数据行（2026-11-18）。服务端
 #: 单向推，见 `DeviceInfoMessage`。与 `MSG_DEVICE_STATUS` 分开：那条只回答「能不能
 #: 干活」，控制器收不到；这条每台有界面的设备都收得到，包括控制器。
 MSG_DEVICE_INFO = "device_info"
@@ -1212,11 +1212,12 @@ def require_count(value, name):
     return value
 
 
-def require_text(value, name):
-    # type: (object, str) -> str
-    """非空文本校验。空串对身份类字段永远是错的（它等于「没说」）。"""
-    if not isinstance(value, _TEXT_TYPES) or not value:
-        raise ValueError("%s 必须是非空文本，得到 %r" % (name, value))
+def require_text(value, name, allow_empty=False):
+    # type: (object, str, bool) -> str
+    """文本校验。默认不收空串：空串对身份类字段永远是错的（它等于「没说」）；
+    说明文字这类可以为空的字段传 `allow_empty=True`。"""
+    if not isinstance(value, _TEXT_TYPES) or (not value and not allow_empty):
+        raise ValueError("%s 必须是%s文本，得到 %r" % (name, "" if allow_empty else "非空", value))
     return value
 
 
@@ -3393,7 +3394,7 @@ DEVICE_INFO_MAX_ROWS = 5
 
 
 class DeviceInfoMessage(SyncMessage):
-    """一台设备界面上要显示的数（11-18）。全量快照，内容不变就不重发。
+    """一台设备界面上要显示的数（2026-11-18）。全量快照，内容不变就不重发。
 
     - `energy`：所在网络的供能，None 表示这台设备不在任何网络里。`demand` 网络需求、
       `supplied` 本刻实际供上的、`own` 本机耗能、`stored` 网络里接入口与发电机存着的

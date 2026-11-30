@@ -132,10 +132,8 @@ class TestStatusLookAssets(unittest.TestCase):
                 return drawn_with(block, states)
 
             self.assertEqual(drawn(STATUS_OFFLINE, ICON), online, device_id)
+            # 物品存取口的三面图 2026-11-20 起也有离线变体（以前离线共用在线图，看着一直在线）
             offline = dict((face, texture + "_offline") for face, texture in online.items())
-            if device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
-                # 新的三面贴图尚无离线变体，离线也保留可辨识的 top / bottom / side。
-                offline = online
             conflict = dict((face, texture + "_conflict") for face, texture in online.items())
             for mark in PLACED:
                 self.assertEqual(drawn(STATUS_OFFLINE, mark), offline, (device_id, mark))

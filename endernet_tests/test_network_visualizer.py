@@ -11,7 +11,7 @@ from endernet.client.interaction.takeover import BlockUse
 from endernet.client.network_overlay import OverlayRenderer
 from endernet.server.network.admission import AdmissionService
 from endernet.server.network.view_graph import ViewGraph, identity, point
-from endernet.server.network.viewer import NetworkViewer
+from endernet.server.network.viewer import COLOR_SECONDS, NetworkViewer
 from endernet.server.runtime.lifecycle import LifecycleChange, ChangeKind
 from test_admission import AdmissionFixture, BB8, TINY, TERM, key
 from test_topology import GLASS, TERM_PART
@@ -99,6 +99,7 @@ class GraphTests(AdmissionFixture):
         self.assertNotIn(identity(key(-1)), [n["id"] for n in nodes])
 
     def test_unconfigured_bandwidth_is_gray_on_a_valid_network(self):
+        testsupport.unconfigured_bandwidth(self, "endernet:parallel_processor_connector")
         self.network()
         self.place(key(1, 65), "endernet:parallel_processor_connector")
         self.settle()
@@ -297,23 +298,39 @@ class SubscriptionTests(unittest.TestCase):
         self.assertTrue(original["edges"])
         built = self.viewer.stats["built"]
         self.status_reader.online = False
+        count = len(self.sent)
         self.time[0] += 0.21
+        self.viewer.advance()
+        self.assertEqual(len(self.sent), count, "结构没变时颜色按 COLOR_SECONDS 刷，0.2 秒不算")
+        self.time[0] += COLOR_SECONDS
         self.viewer.advance()
         offline = self.sent[-1][1]
         self.assertEqual(next(n["color"] for n in offline["nodes"] if n["id"] == identity(key(1))), "orange")
         self.assertEqual(offline["edges"], original["edges"])
         self.assertEqual(self.viewer.stats["built"], built)
         count = len(self.sent)
-        self.time[0] += 0.21
+        self.time[0] += COLOR_SECONDS
         self.viewer.advance()
         self.assertEqual(len(self.sent), count)
         self.status_reader.online = True
-        self.time[0] += 0.21
+        self.time[0] += COLOR_SECONDS
         self.viewer.advance()
         self.assertEqual(next(n["color"] for n in self.sent[-1][1]["nodes"]
                               if n["id"] == identity(key(1))), "green")
         self.assertGreater(self.sent[-1][1]["revision"], offline["revision"])
 
+
+    def test_runtime_change_marks_selection_dirty(self):
+        self.rig.place(key(-1), BB8)
+        self.rig.place(key(-1, 63), TINY)
+        self.rig.place(key(1), TERM)
+        self.rig.step(5)
+        self.select()
+        selection = next(iter(self.viewer.sessions.values()))
+        self.assertFalse(selection.dirty)
+        self.assertIn(key(1), selection.hosts, "重建时把所在方块一并算好，observe 直接查")
+        self.viewer.mark_dirty([])
+        self.assertTrue(selection.dirty)
 
 class FakeModelPort(object):
     def __init__(self):

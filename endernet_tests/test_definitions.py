@@ -15,6 +15,7 @@ from endernet.common.definitions import (
     CATEGORY_ASSEMBLY,
     CATEGORY_CABLE,
     CATEGORY_MEMORY,
+    DYNAMIC_SUPPLY,
     DEVICE_CATEGORIES,
     DEVICE_PASSTHROUGH_QUARTERS,
     FORM_BLOCK,
@@ -68,6 +69,7 @@ from endernet.common.definitions import (
 DOCUMENTED_CONTROLLERS = {
     "endernet:dos_network_endpoint",
     "endernet:tiny_network_endpoint",
+    "endernet:ender_network_endpoint",
 }
 
 #: blocks.md 列出的全部网络设备方块。
@@ -97,6 +99,12 @@ DOCUMENTED_BLOCKS = {
     "endernet:assemble_chamber",
     "endernet:energy_input_interface",
     "endernet:resonance_generator",
+    "endernet:ender_network_endpoint",
+    # 2026-11-18 作者定：生产机器全部允许接网
+    "endernet:resonance_charger",
+    "endernet:resonance_inscriber",
+    # 2026-11-19 配方改革：末影灌注器（烧末影粉，不耗 EN）
+    "endernet:ender_infuser",
     "endernet:creative_energy_source",
     "endernet:wireless_connector",
 }
@@ -185,10 +193,11 @@ class TestControllerTypeSet(unittest.TestCase):
             "endernet:test_endpoint",
             "测试控制器",
             CATEGORY_CONTROLLER,
+            controller_tier=4,
         )
         defs = DefinitionSet(devices=DEVICES + (extra,))
         self.assertIn("endernet:test_endpoint", defs.controller_ids)
-        self.assertEqual(len(defs.controller_ids), 3)
+        self.assertEqual(len(defs.controller_ids), 4)
 
     def test_name_containing_controller_but_wrong_category_is_not_a_controller(self):
         """名字里有 controller 但分类不对，不得被算作控制器。"""
@@ -258,13 +267,17 @@ class TestBandwidthNumbers(unittest.TestCase):
         self.assertEqual(self.demand("endernet:storage_driver", disks=4), 4)
 
     def test_unlisted_bandwidth_is_unconfigured_not_zero(self):
-        """控制器与连接器的带宽 blocks.md 未列，必须是缺项而不是 0。"""
+        """控制器的带宽 blocks.md 未列，必须是缺项而不是 0。"""
         for device_id in (
             "endernet:dos_network_endpoint",
             "endernet:tiny_network_endpoint",
-            "endernet:parallel_processor_connector",
         ):
             self.assertIs(self.demand(device_id), UNCONFIGURED, device_id)
+
+    def test_processor_connector_does_not_charge_bandwidth(self):
+        """处理器组整组按一台处理器的 4u 计入连接器所在线路（2026-11-09 作者定案），连接器自己
+        不另占；以前写成未配置，准入永远「带宽状态未知」，连接器一直离线。"""
+        self.assertEqual(self.demand("endernet:parallel_processor_connector"), 0)
 
 
 class TestEnergyNumbers(unittest.TestCase):
@@ -404,9 +417,18 @@ class TestSupplyNumbers(unittest.TestCase):
             [
                 "endernet:creative_energy_source.supply",
                 "endernet:energy_input_interface.supply",
-                "endernet:resonance_generator.supply",
             ],
         )
+
+    def test_generator_supply_is_settled_each_tick_not_unresolved(self):
+        """发电机的供能每刻按缓存与额度结算，是 `DYNAMIC_SUPPLY` 而不是未定数值：不进未定项报告，
+        能源服务读到的仍是 `UNCONFIGURED`，实际供给由结算填上。"""
+        generator = self.defs.get("endernet:resonance_generator")
+        self.assertIs(generator.supply, DYNAMIC_SUPPLY)
+        self.assertIs(generator.supply_rate(), UNCONFIGURED)
+        self.assertTrue(generator.supplies())
+        reported = [path for path, _ in self.defs.unconfigured_report()]
+        self.assertNotIn("endernet:resonance_generator.supply", reported)
 
     def test_silent_supply_resolution_is_caught(self):
         """供能速率若被悄悄定案（带标记却不是测试值），装配期守卫必须报错。"""
@@ -725,7 +747,8 @@ class TestConnectionRules(unittest.TestCase):
         表外的一律不连：主控只接基带；处理器只接处理器与连接器；连接器之间不连；
         面板不是方块，不在表里。
         """
-        devices = ["bus", "terminal", "storage", "memory", "assembly", "energy_input", "transcriber", "storage_transfer"]
+        devices = ["bus", "terminal", "storage", "memory", "assembly", "energy_input", "transcriber", "storage_transfer",
+                   "production"]
         expected = set()
 
         def allow(first, second):
@@ -1034,22 +1057,58 @@ class TestControllerAllowance(unittest.TestCase):
     def setUp(self):
         self.defs = DefinitionSet()
 
-    def test_dos_controller_allows_documented_targets(self):
-        dos = self.defs.get("endernet:dos_network_endpoint")
-        self.assertTrue(dos.allows("endernet:storage_driver"))
-        self.assertTrue(dos.allows("endernet:common_terminal_panel"))
-        self.assertTrue(dos.allows("endernet:crafting_terminal_panel"))
+    def test_controllers_are_tiered_one_two_three(self):
+        tiers = dict((device_id, self.defs.get(device_id).controller_tier) for device_id in DOCUMENTED_CONTROLLERS)
+        self.assertEqual(tiers, {"endernet:dos_network_endpoint": 1, "endernet:tiny_network_endpoint": 2,
+                                 "endernet:ender_network_endpoint": 3})
 
-    def test_dos_controller_rejects_buses_and_processors(self):
-        dos = self.defs.get("endernet:dos_network_endpoint")
-        self.assertFalse(dos.allows("endernet:bus_item_io"))
-        self.assertFalse(dos.allows("endernet:parallel_processor"))
+    def test_every_device_states_its_minimum_controller_tier(self):
+        """2026-11-18 作者定的档位：1 档 DOS 起，2 档小型起（总线、自动合成），3 档末影起（无线）。"""
+        expected = {
+            2: {"endernet:bus_item_io", "endernet:bus_fluid_io", "endernet:bus_item_output_io",
+                "endernet:bus_fluid_output_io", "endernet:bus_item_input_io", "endernet:bus_fluid_input_io",
+                "endernet:bus_template_io", "endernet:storage_transfer", "endernet:template_terminal_panel",
+                "endernet:factoric_terminal_panel", "endernet:parallel_processor_connector",
+                "endernet:parallel_processor", "endernet:memory_slot", "endernet:assemble_chamber"},
+            3: {"endernet:wireless_connector", "endernet:p2p_network_tunnel"},
+        }
+        actual = {}
+        for definition in list(self.defs.devices.values()) + list(self.defs.parts.values()):
+            if definition.min_controller_tier > 1:
+                actual.setdefault(definition.min_controller_tier, set()).add(definition.id)
+        self.assertEqual(actual, expected)
+        for device_id in ("endernet:creative_energy_source", "endernet:network_baseband_32"):
+            self.assertEqual(self.defs.get(device_id).min_controller_tier, 1, device_id)
 
-    def test_tiny_controller_is_undocumented_unrestricted(self):
-        """小型控制器的接入范围 blocks.md 未限定，保持 None 而不是编一个集合。"""
-        tiny = self.defs.get("endernet:tiny_network_endpoint")
-        self.assertIsNone(tiny.allowed_device_ids)
-        self.assertTrue(tiny.allows("endernet:bus_item_io"))
+    def test_a_controller_serves_devices_up_to_its_tier(self):
+        dos, tiny, ender = (self.defs.get(device_id) for device_id in (
+            "endernet:dos_network_endpoint", "endernet:tiny_network_endpoint", "endernet:ender_network_endpoint"))
+        driver, bus, wireless = (self.defs.get(device_id) for device_id in (
+            "endernet:storage_driver", "endernet:bus_item_io", "endernet:wireless_connector"))
+        self.assertEqual([dos.serves(d) for d in (driver, bus, wireless)], [True, False, False])
+        self.assertEqual([tiny.serves(d) for d in (driver, bus, wireless)], [True, True, False])
+        self.assertEqual([ender.serves(d) for d in (driver, bus, wireless)], [True, True, True])
+
+    def test_the_refusal_names_the_controller_to_use(self):
+        from endernet.common.definitions import ORDER_MIN_CONTROLLER_TIER
+        from endernet.server.devices.catalog import DeviceCatalog
+        catalog = DeviceCatalog(self.defs)
+        verdict = catalog.controller_serves("endernet:tiny_network_endpoint", "endernet:p2p_network_tunnel")
+        self.assertFalse(verdict.allowed)
+        self.assertEqual(verdict.detail, "需要末影网络控制器或更高级的控制器")
+        verdict = catalog.controller_serves("endernet:dos_network_endpoint", "endernet:template_terminal_part")
+        self.assertEqual(verdict.detail, "需要小型网络控制器或更高级的控制器", "面板按整方块终端算")
+        self.assertLess(catalog.controller_tier_of("endernet:dos_network_endpoint"), ORDER_MIN_CONTROLLER_TIER)
+        self.assertGreaterEqual(catalog.controller_tier_of("endernet:tiny_network_endpoint"), ORDER_MIN_CONTROLLER_TIER)
+
+    def test_tier_fields_are_validated(self):
+        make = type(DEVICES[0])
+        with self.assertRaises(ValueError):
+            make("endernet:x", "x", CATEGORY_CONTROLLER)
+        with self.assertRaises(ValueError):
+            make("endernet:x", "x", CATEGORY_BASEBAND, controller_tier=1)
+        with self.assertRaises(ValueError):
+            make("endernet:x", "x", CATEGORY_BASEBAND, min_controller_tier=0)
 
 
 class TestDiagnostics(unittest.TestCase):

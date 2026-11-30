@@ -16,11 +16,11 @@
                 "data": 0
             },
             {
-                "item": "endernet:logic_chip",
+                "item": "endernet:ender_glass_cable",
                 "data": 0
             },
             {
-                "item": "endernet:ender_glass_cable",
+                "item": "minecraft:redstone",
                 "data": 0
             }
         ],

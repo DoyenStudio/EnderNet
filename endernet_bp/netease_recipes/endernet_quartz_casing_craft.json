@@ -1,0 +1,38 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:quartz_casing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "IQI",
+            "QRQ",
+            "IQI"
+        ],
+        "key": {
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
+            },
+            "Q": {
+                "item": "minecraft:quartz",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:quartz_casing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

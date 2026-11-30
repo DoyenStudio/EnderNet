@@ -45,10 +45,12 @@ from endernet.server.network.admission import BandwidthState
 from endernet.server.network.services import ServiceId
 from endernet.server.network.topology import TunnelSegment
 from test_cable_intents import CENTER
-from test_cable_panels import GLASS, ServerRig, STONE
+from test_cable_panels import GLASS, ServerRig, STONE, TINY
 from test_cable_states import key
 
 DENSE = "endernet:ender_dense_cable"
+#: P2P 隧道要 3 档控制器（2026-11-18），隧道的用例都在末影网络控制器下跑
+ENDER = "endernet:ender_network_endpoint"
 TERM = "endernet:common_terminal_panel"
 
 H1, H2 = key(1), key(2)
@@ -120,8 +122,10 @@ class TunnelRig(ServerRig):
 
 
 class TunnelFixture(unittest.TestCase):
+    CONTROLLER = ENDER
+
     def setUp(self):
-        self.rig = TunnelRig()
+        self.rig = TunnelRig(controller=self.CONTROLLER)
 
     def tearDown(self):
         self.rig.stop()
@@ -174,7 +178,7 @@ class TestConfigCard(TunnelFixture):
         rig.hand.data.clear()
         result = rig.card(INPUT, ACTION_TUNNEL_INPUT)
         self.assertEqual((result.reason, rig.card_freq()), (REASON_TUNNEL_INPUT, freq))
-        self.assertIn("已记下", result.message)
+        self.assertIn("已记录", result.message)
         self.assertEqual(rig.world.part_configs[INPUT]["freq"], freq)
 
     def test_sneak_click_elsewhere_clears_the_card(self):
@@ -293,6 +297,23 @@ class TestTunnelTopology(TunnelFixture):
         self.assertIsNot(snapshot.component_of(TERMINAL), snapshot.component_of(H1))
 
 
+class TestSmallControllerTunnel(TunnelFixture):
+    """小型控制器（2 档）下隧道结构上照样连成一张网，但不接通：后面的设备不准入，状态栏写要哪台控制器。"""
+
+    CONTROLLER = TINY
+
+    def test_the_far_terminal_is_denied(self):
+        freq = self.linked()
+        rig = self.rig
+        snapshot = rig.server.topology.snapshot()
+        self.assertIs(snapshot.component_of(TERMINAL), snapshot.component_of(F1))
+        result = rig.server.admission.status_of(rig.server.registry.get(TERMINAL).ref)
+        self.assertEqual(result.reason_codes(), (Reason.TUNNEL_OFFLINE,))
+        self.assertIn("P2P #%s 未接通" % (freq,), result.reasons[0].detail)
+        self.assertIn("需末影网络控制器", result.reasons[0].detail)
+        self.assertFalse(rig.term_status().is_online)
+
+
 class TestTunnelAdmission(TunnelFixture):
     def test_tunnel_panels_take_one_u_and_two_en(self):
         rig = self.rig
@@ -325,7 +346,7 @@ class TestTunnelAdmission(TunnelFixture):
         self.assertEqual(result.state, BandwidthState.DENIED)
         self.assertEqual(result.reason_codes(), (Reason.TUNNEL_OFFLINE,))
         detail = result.reasons[0].detail
-        self.assertEqual(detail, "P2P 隧道（频率 #%s）未接通：(1, 64, 2) 未接入网络"
+        self.assertEqual(detail, "P2P #%s 未接通：(1, 64, 2) 未接入网络"
                          % (rig.card_freq(),))
         self.assertFalse(rig.term_status().is_online)
 

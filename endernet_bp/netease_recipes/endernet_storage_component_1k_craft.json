@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:storage_component_1k_craft"
         },
@@ -10,44 +10,25 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "RCR",
+            "CLC",
+            "RCR"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:resonance_crystal",
+                "data": 0
+            },
+            "L": {
                 "item": "endernet:logic_chip",
                 "data": 0
             },
-            {
-                "item": "endernet:resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "endernet:resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "endernet:resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "endernet:resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
+            "R": {
                 "item": "minecraft:redstone",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:storage_component_1k",
             "data": 0,

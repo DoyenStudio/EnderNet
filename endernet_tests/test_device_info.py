@@ -1,8 +1,8 @@
 # coding=utf-8
-"""设备界面数据（11-18）：线上消息、上行发布与去重、各类数据行、客户端能量条的口径、
+"""设备界面数据（2026-11-18）：线上消息、上行发布与去重、各类数据行、客户端能量条的口径、
 信息屏的右键打开。
 
-能量条画「供能满足度」= 本刻实供 ÷ 网络需求（作者 11-18 定）：接入口与发电机缺多少补多少，
+能量条画「供能满足度」= 本刻实供 ÷ 网络需求（作者 2026-11-18 定）：接入口与发电机缺多少补多少，
 所以正常时满格，供不上时按比例变红。
 """
 
@@ -217,7 +217,7 @@ class TestGauges(unittest.TestCase):
         for text in ("100%", "40 EN/t", "本机耗能： §f4 EN/t", "网络储能", "约 1 分钟"):
             self.assertIn(text, tip)
         self.assertIn("待定", info_gauges.energy_tip(dict(ENERGY, own=None)))
-        self.assertEqual(info_gauges.energy_tip(None), "§7没有接入网络")
+        self.assertEqual(info_gauges.energy_tip(None), "§7未入网")
 
 
 class TestInfoScreenOpener(unittest.TestCase, _FakeClockFixture):

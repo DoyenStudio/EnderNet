@@ -4,12 +4,12 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7网络到外界的取货功能核心。"
+                "value": "\n§7基础设备外壳"
             }
         },
         "description": {
             "category": "endernet",
-            "identifier": "endernet:expansion_core"
+            "identifier": "endernet:quartz_casing"
         }
     }
 }

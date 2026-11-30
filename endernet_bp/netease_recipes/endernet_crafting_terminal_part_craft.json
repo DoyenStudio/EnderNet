@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:crafting_terminal_part_craft"
         },
@@ -10,28 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:display_component",
+        "pattern": [
+            " D ",
+            "LTA",
+            " C "
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:calculation_chip",
                 "data": 0
             },
-            {
-                "item": "endernet:logic_chip",
-                "data": 0
-            },
-            {
+            "C": {
                 "item": "endernet:ender_glass_cable",
                 "data": 0
             },
-            {
-                "item": "minecraft:crafting_table",
+            "D": {
+                "item": "endernet:display_component",
                 "data": 0
             },
-            {
-                "item": "endernet:calculation_chip",
+            "L": {
+                "item": "endernet:logic_chip",
+                "data": 0
+            },
+            "T": {
+                "item": "minecraft:crafting_table",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:crafting_terminal_part",
             "data": 0,

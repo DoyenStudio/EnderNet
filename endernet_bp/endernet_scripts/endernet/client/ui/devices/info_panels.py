@@ -1,16 +1,32 @@
 # coding=utf-8
-"""没有容器的网络设备的信息屏（11-18）：能量条与数据行。
+"""没有容器的网络设备的信息屏（2026-11-18）：能量条与数据行。
 
 与终端同一条打开路：服务端 `PushUIRequest` 推开（`common/definitions.py` 的 `INFO_SCREENS`），
 参数带 `device_ref` 与维度。会话、保活、状态栏与 `device_info` 的接法全部沿用
 `ProxyPanelBase`，这里只把「身份从哪来」换成推屏参数。控制器不套用设备状态栏
 （blocks.md 第 5 条），网络状态写在第一行数据里。
+
+推开的屏不归引擎关：✕ 绑 `#EnderNetInfo.close`、ESC 走按键监听，都由脚本 `RemoveUI()`，
+与终端同一条路（`client/ui/shared/keys.py`）。
 """
 
-from .....tooldelta.ui import RegistToolDeltaScreen
+from .....tooldelta.ui import Binder, RegistToolDeltaScreen
 
 from ....common.identity import DeviceRef
+from ..shared import keys
 from .proxy_panel import ProxyPanelBase
+
+
+class OfflineInfo(object):
+    """会话开不了时画给信息屏的那一份：能量条空着，第一行写「离线」，原因放行区下方的说明里
+    （原因是一整句，塞进行的数值会盖住名目和能量条）。"""
+
+    energy = None
+    progress = None
+
+    def __init__(self, detail):
+        self.rows = [["网络状态", "离线"]]
+        self.detail = detail or "网络离线"
 
 
 class InfoPanelBase(ProxyPanelBase):
@@ -32,6 +48,30 @@ class InfoPanelBase(ProxyPanelBase):
             return None
         return device_ref, params.get("dimension", 0)
 
+    def _go_offline(self):
+        """会话开不了（没接网、没有控制器、网络不能运行）：状态栏标离线，信息屏写「离线」和原因，
+        不让它空着。"""
+        reasons = self._refusal or ()
+        ProxyPanelBase._go_offline(self)
+        self._info = OfflineInfo(reasons[0].get("detail") if reasons else "")
+        self._render_info()
+
+    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetInfo.close")
+    def on_close_click(self, params):
+        self.RemoveUI()
+
+    @keys.listen_key_event
+    def on_escape_key(self, event):
+        """ESC：详情弹窗开着先关弹窗，否则关屏。只认按下。"""
+        if not self._activated or getattr(event, "isDown", 0) != 1:
+            return
+        if keys.ESCAPE_KEY is None or getattr(event, "key", None) != keys.ESCAPE_KEY:
+            return
+        if self.status is not None and self.status.popup_visible():
+            self.status.close_popup()
+        else:
+            self.RemoveUI()
+
 
 @RegistToolDeltaScreen("endernet_dos_network_endpoint.main")
 class DosNetworkEndpointPanel(InfoPanelBase):
@@ -41,6 +81,11 @@ class DosNetworkEndpointPanel(InfoPanelBase):
 @RegistToolDeltaScreen("endernet_tiny_network_endpoint.main")
 class TinyNetworkEndpointPanel(InfoPanelBase):
     """小型网络控制器。"""
+
+
+@RegistToolDeltaScreen("endernet_ender_network_endpoint.main")
+class EnderNetworkEndpointPanel(InfoPanelBase):
+    """末影网络控制器。"""
 
 
 @RegistToolDeltaScreen("endernet_parallel_processor.main")
@@ -67,6 +112,7 @@ class EnergyInputInterfacePanel(InfoPanelBase):
 INFO_PANELS = (
     ("endernet:dos_network_endpoint", DosNetworkEndpointPanel),
     ("endernet:tiny_network_endpoint", TinyNetworkEndpointPanel),
+    ("endernet:ender_network_endpoint", EnderNetworkEndpointPanel),
     ("endernet:parallel_processor", ParallelProcessorPanel),
     ("endernet:parallel_processor_connector", ParallelProcessorConnectorPanel),
     ("endernet:creative_energy_source", CreativeEnergySourcePanel),

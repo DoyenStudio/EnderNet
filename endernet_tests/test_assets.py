@@ -370,11 +370,12 @@ class TestBlockJsonCoverage(AssetFixture):
                 facing = permutation["condition"].split("==")[1].strip().strip("'")
                 angles = permutation["components"]["minecraft:transformation"]["rotation"]
                 for instances in materials:
-                    side_faces = [face for face in normals
-                                  if instances[face]["texture"] == device_id + "_side"]
+                    # 离线那一套是同样三张图的 `_offline` 变体，箭头方向一样要对
+                    plain = dict((face, instances[face]["texture"].replace("_offline", "")) for face in normals)
+                    side_faces = [face for face in normals if plain[face] == device_id + "_side"]
                     self.assertEqual(len(side_faces), 4)
                     for face in normals:
-                        texture = instances[face]["texture"]
+                        texture = plain[face]
                         context = (device_id, facing, face)
                         if texture == device_id + "_top":
                             self.assertEqual(rotate(normals[face], angles), normals[facing], context)
@@ -1013,7 +1014,7 @@ class TestItemResources(AssetFixture):
         payload = read_json(os.path.join(BP_ITEMS, item_file_name("endernet:network_wrench")))
         self.assertEqual(
             payload["minecraft:item"]["components"]["netease:customtips"],
-            {"value": u"\n§7用于对终界网络设备进行维护"},
+            {"value": u"\n§7右键切断面连接，潜行右键拆除设备"},
         )
 
     def test_resource_json_has_no_category(self):

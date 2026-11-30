@@ -1,8 +1,7 @@
 # coding=utf-8
-"""Private, read-only viewer channel. No engine imports; both sides share the schema."""
-from .cable_intent import _finite, _text, parse_intent
-from ..protocol import _require_fields
-from ..identity import _require_int
+"""网络查看器的私有只读通道：两侧共用的消息形状与校验，不碰引擎。"""
+from .cable_intent import finite_triple, parse_intent
+from ..protocol import _require_fields, require_count, require_text
 
 ACTION_VIEW = "view_network"
 REQUEST = "endernet:network_view_request"
@@ -16,7 +15,7 @@ MARKER_SIZE = 0.36
 
 def parse_request(data):
     _require_fields(data, ("session", "action", "intent"), "network_view_request")
-    session = _text(data["session"], "session", False)
+    session = require_text(data["session"], "session")
     if len(session) > 80 or data["action"] not in ("select", "close", "keepalive"):
         raise ValueError("invalid viewer request")
     if data["action"] == "select":
@@ -31,23 +30,23 @@ def parse_request(data):
 def parse_update(data):
     _require_fields(data, ("session", "revision", "dimension", "clear", "message", "nodes", "edges"),
                     "network_view_update")
-    _text(data["session"], "session", False)
-    if _require_int(data["revision"], "revision") < 1:
+    require_text(data["session"], "session")
+    if require_count(data["revision"], "revision") < 1:
         raise ValueError("invalid revision")
-    _require_int(data["dimension"], "dimension")
+    require_count(data["dimension"], "dimension")
     if type(data["clear"]) is not bool:
         raise ValueError("invalid clear flag")
-    _text(data["message"], "message", True)
+    require_text(data["message"], "message", allow_empty=True)
     if not isinstance(data["nodes"], list) or not isinstance(data["edges"], list):
         raise ValueError("invalid graph")
     ids = set()
     for node in data["nodes"]:
         _require_fields(node, ("id", "pos", "color", "marker"), "viewer_node")
-        identity = _text(node["id"], "id", False)
+        identity = require_text(node["id"], "id")
         if identity in ids or node["color"] not in ("green", "red", "orange", "gray"):
             raise ValueError("invalid node")
         ids.add(identity)
-        _finite(node["pos"], "pos")
+        finite_triple(node["pos"], "pos")
         if type(node["marker"]) is not bool:
             raise ValueError("invalid marker")
     pairs = set()

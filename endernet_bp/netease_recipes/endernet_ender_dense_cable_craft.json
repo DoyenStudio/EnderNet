@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:ender_dense_cable_craft"
         },
@@ -10,32 +10,24 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_cable",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "LCL",
+            "LEL"
+        ],
+        "key": {
+            "C": {
                 "item": "endernet:charged_resonance_crystal",
                 "data": 0
             },
-            {
-                "item": "minecraft:amethyst_shard",
+            "E": {
+                "item": "endernet:ender_steel",
+                "data": 0
+            },
+            "L": {
+                "item": "endernet:ender_cable",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:ender_dense_cable",
             "data": 0,
