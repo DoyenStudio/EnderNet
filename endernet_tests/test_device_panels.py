@@ -408,6 +408,45 @@ class TestPortConfigPanels(unittest.TestCase):
             self.assertEqual(len(windows), 1)
             self.assertFalse(windows[0]["visible"])
 
+    def test_summary_label_uses_display_name_and_truncates_long_names(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.devices import (
+            port_config_model,
+            port_panel,
+        )
+
+        with mock.patch.object(port_panel.stack_size, "display_name", return_value="草方块"):
+            self.assertEqual(
+                port_panel._format_summary_text("minecraft:grass_block", "minecraft:grass_block"),
+                "草方块",
+            )
+        with mock.patch.object(port_panel.stack_size, "display_name", return_value="超级非常长的模组自定义设备名称"):
+            short = port_panel._format_summary_text("mod:long_item", "mod:long_item", max_units=16)
+            self.assertTrue(short.endswith(".."), short)
+            self.assertLessEqual(len(short), 10)
+        self.assertEqual(
+            port_panel._format_summary_text(port_config_model.BARRIER_ITEM, "未设定物品"),
+            "未设定物品",
+        )
+        self.assertEqual(
+            port_panel._format_summary_text("minecraft:stone", "已设定 3 项"),
+            "已设定 3 项",
+        )
+
+    def test_port_visual_bindings_have_safe_defaults_and_reflect_state(self):
+        out_panel = self.OUTPUT("probe.main", FakeScreen())
+        self.assertFalse(out_panel.port_facing_connected())
+        self.assertTrue(out_panel.port_facing_disconnected())
+        self.assertTrue(out_panel.port_cache_enabled())
+        self.assertFalse(out_panel.port_cache_disabled())
+        self.assertTrue(out_panel.port_conduit_idle())
+        self.assertEqual(out_panel.port_filter_count(), "--")
+
+        in_panel = self.INPUT("probe.main", FakeScreen())
+        self.assertFalse(in_panel.port_is_whitelist())
+        self.assertTrue(in_panel.port_is_blacklist())
+        self.assertEqual(in_panel.port_mode_title(), "过滤：黑名单")
+        self.assertEqual(in_panel.port_filter_detail(), "黑白名单独立保存")
+
 
 class TestPortConfigPanelLifecycle(unittest.TestCase):
     """屏的模型装配与「没有控件也不炸」。"""

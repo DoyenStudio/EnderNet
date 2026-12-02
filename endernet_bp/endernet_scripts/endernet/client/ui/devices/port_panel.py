@@ -37,7 +37,7 @@
 from ..shared import window_control
 from ....common.protocol import MSG_PORT_CONFIG, VIEW_ITEM
 from . import port_config_model
-from ..shared import slot_layout
+from ..shared import slot_layout, stack_size
 from ..windows.item_list import WINDOW_ATTRIBUTE as ITEM_LIST_WINDOW_ATTRIBUTE
 from ..windows.item_list import show_item_list_window
 from .proxy_panel import ProxyPanelBase
@@ -79,6 +79,38 @@ def _reasons_text(result):
         if isinstance(reason, dict):
             parts.append(reason.get("detail") or reason.get("code") or "")
     return "；".join(part for part in parts if part)
+
+
+def _format_summary_text(item_id, summary, max_units=16):
+    # type: (str, str, int) -> str
+    """单项过滤优先显示本地化物品名，并对超长文本做安全截断。"""
+    text = summary
+    if summary == item_id and item_id and item_id != port_config_model.BARRIER_ITEM:
+        localized = stack_size.display_name(item_id)
+        if localized:
+            text = localized
+    if isinstance(text, bytes):
+        unicode_text = text.decode("utf-8", "ignore")
+    else:
+        unicode_text = text
+    units = 0
+    kept = []
+    truncated = False
+    for ch in unicode_text:
+        step = 2 if ord(ch) > 127 else 1
+        if units + step > max_units:
+            truncated = True
+            break
+        kept.append(ch)
+        units += step
+    if truncated:
+        while kept and units + 2 > max_units:
+            removed = kept.pop()
+            units -= 2 if ord(removed) > 127 else 1
+        unicode_text = u"".join(kept) + u".."
+    if isinstance(unicode_text, str):
+        return unicode_text
+    return unicode_text.encode("utf-8")
 
 
 class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMixin,
@@ -465,7 +497,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 self.failures["errors"] += 1
         if text is not None:
             try:
-                text.asLabel().SetText(summary)
+                text.asLabel().SetText(_format_summary_text(name, summary))
             except Exception:
                 self.failures["errors"] += 1
 

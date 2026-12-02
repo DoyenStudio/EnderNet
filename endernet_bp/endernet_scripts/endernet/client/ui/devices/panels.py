@@ -73,10 +73,48 @@ class BusItemOutputPanel(ItemPortPanelBase):
         model = getattr(self, "port_config", None)
         return model.facing_status if model is not None else "外部容器：未知"
 
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.facing_connected")
+    def port_facing_connected(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.facing_connected())
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.facing_disconnected")
+    def port_facing_disconnected(self):
+        return not self.port_facing_connected()
+
     @Binder.binding(Binder.BF_BindString, "#EnderNetPort.hint")
     def port_hint(self):
         model = getattr(self, "port_config", None)
         return model.status_hint() if model is not None else "等待设备配置"
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.filter_count")
+    def port_filter_count(self):
+        model = getattr(self, "port_config", None)
+        return model.filter_count_text() if model is not None else "--"
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.cache_enabled")
+    def port_cache_enabled(self):
+        model = getattr(self, "port_config", None)
+        return True if model is None or not model.ready() else model.cache_enabled()
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.cache_disabled")
+    def port_cache_disabled(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.ready() and not model.cache_enabled())
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.conduit_active")
+    def port_conduit_active(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.facing_connected() and model.cache_enabled())
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.conduit_bypass")
+    def port_conduit_bypass(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.facing_connected() and not model.cache_enabled())
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.conduit_idle")
+    def port_conduit_idle(self):
+        return not (self.port_conduit_active() or self.port_conduit_bypass())
 
 
 @RegistToolDeltaScreen("endernet_bus_item_input_io.main", is_proxy=True)
@@ -105,10 +143,45 @@ class BusItemInputPanel(ItemPortPanelBase):
         model = getattr(self, "port_config", None)
         return model.facing_status if model is not None else "外部容器：未知"
 
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.facing_connected")
+    def port_facing_connected(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.facing_connected())
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.facing_disconnected")
+    def port_facing_disconnected(self):
+        return not self.port_facing_connected()
+
     @Binder.binding(Binder.BF_BindString, "#EnderNetPort.hint")
     def port_hint(self):
         model = getattr(self, "port_config", None)
         return model.status_hint() if model is not None else "等待设备配置"
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.filter_count")
+    def port_filter_count(self):
+        model = getattr(self, "port_config", None)
+        return model.filter_count_text() if model is not None else "--"
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.is_whitelist")
+    def port_is_whitelist(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.ready() and model.filter_mode() == "whitelist")
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.is_blacklist")
+    def port_is_blacklist(self):
+        return not self.port_is_whitelist()
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.mode_title")
+    def port_mode_title(self):
+        model = getattr(self, "port_config", None)
+        return model.filter_mode_title() if model is not None and model.ready() else "过滤：黑名单"
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.filter_detail")
+    def port_filter_detail(self):
+        model = getattr(self, "port_config", None)
+        if model is None or not model.ready():
+            return "黑白名单独立保存"
+        return "当前 %s 项 · 独立保存" % (model.filter_count_text(),)
 
 
 @RegistToolDeltaScreen("endernet_bus_template_io.main", is_proxy=True)

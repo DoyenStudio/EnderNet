@@ -1155,6 +1155,49 @@
             }
         ]
     },
+    "settings_labeled_button_content": {
+        "type": "panel",
+        "controls": [
+            {
+                "gear_icon": {
+                    "type": "image",
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        5.0,
+                        0.0
+                    ],
+                    "size": [
+                        10.0,
+                        10.0
+                    ],
+                    "layer": 4,
+                    "texture": "textures/endernet/ui/settings_icon_dark"
+                }
+            },
+            {
+                "settings_label": {
+                    "type": "label",
+                    "anchor_from": "right_middle",
+                    "anchor_to": "right_middle",
+                    "offset": [
+                        -5.0,
+                        0.0
+                    ],
+                    "layer": 4,
+                    "color": [
+                        0.22,
+                        0.21,
+                        0.29
+                    ],
+                    "font_scale_factor": 0.85,
+                    "font_type": "default",
+                    "text": "设置",
+                    "text_alignment": "center"
+                }
+            }
+        ]
+    },
     "filter_mode_button_content": {
         "type": "panel",
         "controls": [

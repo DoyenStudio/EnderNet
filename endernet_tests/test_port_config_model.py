@@ -63,6 +63,7 @@ def message(ref, config_overrides=None, **fields):
         filter_modes=["whitelist"],
         blocker=None,
         buffer_summary=None,
+        facing_status="外部容器：未知",
     )
     defaults.update(fields)
     return PortConfigMessage(
@@ -70,6 +71,7 @@ def message(ref, config_overrides=None, **fields):
         defaults["config"], defaults["filter_limit"],
         filter_modes=defaults["filter_modes"], blocker=defaults["blocker"],
         buffer_summary=defaults["buffer_summary"],
+        facing_status=defaults["facing_status"],
     )
 
 
@@ -232,6 +234,25 @@ class TestPresentation(ModelFixture):
                    filter_modes=["blacklist", "whitelist"])
         self.model.desired["filter_mode"] = "either"
         self.assertEqual(self.model.next_mode(), "blacklist")
+
+    def test_facing_connected_and_count_badges_reflect_authority(self):
+        self.assertFalse(self.model.facing_connected())
+        self.assertEqual(self.model.filter_count_text(), "--")
+        self.apply(facing_status="外部容器：未接入")
+        self.assertFalse(self.model.facing_connected())
+        self.assertEqual(self.model.filter_count_text(), "0/9")
+        self.model.facing_status = "外部容器：已接入"
+        self.assertTrue(self.model.facing_connected())
+        self.apply(
+            config_overrides={
+                "filter_mode": "blacklist",
+                "filter": [ResourceKey.item("minecraft:stone").to_dict()],
+            },
+            filter_limit=16,
+            device_id=OUTPUT,
+        )
+        self.assertEqual(self.model.filter_count_text(), "1/16")
+        self.assertEqual(self.model.filter_mode_title(), "过滤：黑名单")
 
 
 class TestDiagnostics(ModelFixture):

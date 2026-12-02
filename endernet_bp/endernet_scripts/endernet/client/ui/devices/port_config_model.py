@@ -237,6 +237,28 @@ class PortConfigModel(object):
             return "空黑名单：全部吸取" if self.filter_mode() == "blacklist" else "空白名单：不主动吸取"
         return "%s %d/16 项" % (self.mode_visual()[2], len(self.filter_names()))
 
+    def facing_connected(self):
+        # type: () -> bool
+        """朝向容器是否已接入。仅在收到权威推送后按 `facing_status` 判定。"""
+        if not self.ready():
+            return False
+        status = self.facing_status or ""
+        if isinstance(status, bytes):
+            status = status.decode("utf-8", "ignore")
+        return u"已接入" in status
+
+    def filter_count_text(self):
+        # type: () -> str
+        """简短条目计数（如 `0/9`、`3/16`）；未就绪时返回 `--`。"""
+        if not self.ready() or self.filter_limit <= 0:
+            return "--"
+        return "%d/%d" % (len(self.filter_names()), self.filter_limit)
+
+    def filter_mode_title(self):
+        # type: () -> str
+        """供主界面过滤状态卡展示的模式标题。"""
+        return "过滤：%s" % (self.mode_visual()[2],)
+
     # -- 在途与回执 ----------------------------------------------------
 
     def expect(self, request_id, intent):
