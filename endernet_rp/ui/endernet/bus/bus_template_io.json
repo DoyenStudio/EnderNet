@@ -123,7 +123,7 @@
                                                         "type": "panel",
                                                         "offset": [
                                                             0.0,
-                                                            -24.0
+                                                            -32.0
                                                         ],
                                                         "size": [
                                                             0.0,
@@ -220,6 +220,26 @@
                                                         "font_type": "default",
                                                         "text": "产物回流槽"
                                                     }
+                                                },
+                                                {
+                                                    "buffer_summary": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [6, 104],
+                                                        "size": [162, 18],
+                                                        "text_alignment": "left",
+                                                        "layer": 2,
+                                                        "font_scale_factor": 0.8,
+                                                        "color": [0.26, 0.26, 0.26],
+                                                        "text": "#text",
+                                                        "bindings": [{
+                                                            "binding_type": "global",
+                                                            "binding_name": "#EnderNetTemplatePort.buffer_summary",
+                                                            "binding_name_override": "#text",
+                                                            "binding_condition": "always_when_visible"
+                                                        }]
+                                                    }
                                                 }
                                             ]
                                         }
@@ -243,7 +263,7 @@
                     "layer": 0,
                     "size": [
                         174,
-                        200
+                        216
                     ]
                 }
             },

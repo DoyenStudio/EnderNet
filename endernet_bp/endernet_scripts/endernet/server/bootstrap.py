@@ -65,10 +65,11 @@ from .adapters.containers import (
 )
 from .adapters import ServerEventBinder
 from .adapters import engine_play_sound
-from ..common.definitions import ENERGY_INPUT_ID
+from ..common.definitions import ENERGY_INPUT_ID, TEMPLATE_PORT_ID
 from ..common.materials import GENERATOR_ID
 from .adapters.compat import EnergyInputs
 from .adapters.compat import RadiumFluidProvider
+from .adapters.compat import TemplateFluidReturns
 from .adapters import AdapterSyncPort
 from .adapters import notify_order_completed
 from .adapters.channels import CableIntentPort, publish_slot_display
@@ -617,8 +618,9 @@ class ServerBootstrap(object):
         on_order_completed=None,
         on_slot_display=None,
         fluid_provider=None,
+        template_fluid_returns=None,
     ):
-        # type: (DefinitionSet, object, int, int, int, object, int, object, str, object, object, object, int, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, int, int, object, object, object) -> None
+        # type: (DefinitionSet, object, int, int, int, object, int, object, str, object, object, object, int, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, int, int, object, object, object, object) -> None
         self.definitions = definitions if definitions is not None else DefinitionSet()
         #: 逻辑时钟（04-01）。**它是业务时间的唯一依据**，由 `drive_once()`
         #: 每帧推进一步，经 `context["tick"]` 下传给各服务。注入自有实例即可
@@ -629,6 +631,9 @@ class ServerBootstrap(object):
         self.energy_inputs = EnergyInputs(self.world) if hasattr(self.world, "energy_block_entity") else None
         self._energy_sim_tick = -1
         self._energy_nodes = set()
+        self._fluid_wakes = set()
+        self._template_fluid_sim_tick = -1
+        self._template_fluid_nodes = set()
         self.drain_limit = int(drain_limit)
         self.backfill_chunks_per_tick = int(backfill_chunks_per_tick)
         #: 每帧允许展开多少个图节点。跨帧重建的预算（02-02）。
@@ -694,6 +699,16 @@ class ServerBootstrap(object):
         if repository is None and persistence_backend is not None:
             repository = ExtraDataRepository(persistence_backend)
         self.repository = repository
+        if template_fluid_returns is not None:
+            self.template_fluids = template_fluid_returns
+            if getattr(self.template_fluids, "on_received", None) is None:
+                self.template_fluids.on_received = self._note_template_fluid_received
+        elif hasattr(self.world, "template_block_entity"):
+            self.template_fluids = TemplateFluidReturns(
+                self.world, on_received=self._note_template_fluid_received, repository=repository
+            )
+        else:
+            self.template_fluids = None
         self.persistence_enabled = repository is not None
         #: 启动恢复失败时的原因。**失败不等于没有存档**——见 `restore_persistence`。
         self.persistence_restore_error = ""
@@ -893,6 +908,7 @@ class ServerBootstrap(object):
             containers=self.containers,
             fluids=self.fluids,
             migrate_facing=getattr(self.world, "migrate_item_port_facing", None),
+            template_fluids=self.template_fluids,
         )
         if isinstance(self.containers, EngineContainerProvider):
             self.containers.accepts_put = self.ports.accepts_container_put
@@ -1095,6 +1111,7 @@ class ServerBootstrap(object):
             clock=self.clock,
             event_api=event_api,
             energy_inputs=self.energy_inputs,
+            template_fluids=self.template_fluids,
             patterns=self.patterns,
             memory_slots=self.memory_slots,
             # 驱动器槽位的容器事件（2026-10-04）：玩家往驱动器里放/取介质物品时
@@ -1278,6 +1295,8 @@ class ServerBootstrap(object):
                 self.sync_port.on_player_join(self._return_player_cursor)
             if hasattr(self.sync_port, "on_player_death") and hasattr(self.inventories, "cursor_of"):
                 self.sync_port.on_player_death(self._on_cursor_death, self._return_player_cursor)
+            if self.template_fluids is not None:
+                self.template_fluids.discover()
         self._backfill_generator = None
         self._backfill_finished = False
         # 启动时全量标脏：注册表里可能已有记录（重启、手动重扫），
@@ -1351,6 +1370,10 @@ class ServerBootstrap(object):
         if self.energy_inputs is not None:
             self.energy_inputs.close()
         self._energy_nodes.clear()
+        if self.template_fluids is not None:
+            self.template_fluids.close()
+        self._template_fluid_nodes.clear()
+        self._fluid_wakes.clear()
         self.event_binder.unbind()
         self._invalidate_fluid_ports()
         # 会话与订阅缓存一并丢掉。**监听器已经注销了，但订阅表还活着**——
@@ -1416,6 +1439,7 @@ class ServerBootstrap(object):
         # 白等一帧。集合为空时 `take_wakes()` 是 O(1)，空闲帧几乎不花钱。
         wakes = self.event_binder.take_wakes()
         delivered = self.runtimes.deliver_wakes(wakes) if wakes else 0
+        delivered += self._wake_template_fluid_ports()
         # 重建之后才推进运行时：发布 → 运行时同步（含主控绑定与服务挂载）
         # → 服务推进。顺序不能倒——先在旧图上推进服务，等于让它们按已经
         # 不成立的归属动手。
@@ -1424,6 +1448,7 @@ class ServerBootstrap(object):
         self.transcribers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self.storage_transfers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self._settle_input_power()
+        self._sync_template_fluids()
         service_steps = self.runtimes.tick(self.runtime_budget, self._tick_context())
         # 在线 / 离线外观紧跟运行时推进：本帧的网络状态算完了再写方块状态；面板外观的变化
         # 由帧尾的槽位模块显示发出去
@@ -1682,6 +1707,8 @@ class ServerBootstrap(object):
         平时由 `advance_persistence` 按时间窗把网络台账与介质同批写出，
         崩服最多丢最后一个窗口；这里补写停机那一刻的完整状态。
         """
+        if self.template_fluids is not None:
+            self.template_fluids.flush()
         if not self.persistence_enabled or self.persistence_restore_error:
             return 0
         records = self.drivers.save_to_repository(self.repository, budget=None)
@@ -1826,6 +1853,54 @@ class ServerBootstrap(object):
 
     def _transcriber_online(self, ref):
         return self.recovery.is_open() and self.runtimes.device_status(ref).is_online
+
+    def _note_template_fluid_received(self, node_key):
+        # type: (object) -> None
+        if node_key is not None:
+            self._fluid_wakes.add(node_key)
+
+    def _take_fluid_wakes(self):
+        # type: () -> set
+        if not self._fluid_wakes:
+            return set()
+        wakes = set(self._fluid_wakes)
+        self._fluid_wakes.clear()
+        return wakes
+
+    def _wake_template_fluid_ports(self):
+        # type: () -> int
+        """流体回流槽收到外部写入后，立刻把该样板接口的轮询提前到本帧。"""
+        wakes = self._take_fluid_wakes()
+        if not wakes:
+            return 0
+        woken = 0
+        for node_key in wakes:
+            record = self.registry.get(node_key)
+            if record is None:
+                continue
+            runtime = self.runtimes.runtime_of(node_key)
+            if runtime is None:
+                continue
+            scheduler = runtime.services.get(ServiceId.SCHEDULER)
+            if scheduler is not None and scheduler.wake(record.ref):
+                woken += 1
+        return woken
+
+    def _sync_template_fluids(self):
+        # type: () -> None
+        if self.template_fluids is None:
+            return
+        pulse = self.event_binder.counts.get(EventKind.SIM_TICK, 0)
+        if pulse == self._template_fluid_sim_tick:
+            return
+        previous = self._template_fluid_sim_tick
+        self._template_fluid_sim_tick = pulse
+        if previous < 0 or pulse // 20 != previous // 20:
+            self.template_fluids.discover()
+        if self.template_fluids.api is None:
+            return
+        for key in list(self._template_fluid_nodes):
+            self.template_fluids.load(key)
 
     def _settle_input_power(self):
         if self.energy_inputs is None:
@@ -2676,6 +2751,18 @@ class ServerBootstrap(object):
                 elif change.kind in (ChangeKind.REMOVED, ChangeKind.UNLOADED):
                     self._energy_nodes.discard(key)
                     self.energy_inputs.unload(key)
+            if self.template_fluids is not None and change.device_id == TEMPLATE_PORT_ID:
+                key = change.ref.node_key
+                if change.kind in (ChangeKind.ADDED, ChangeKind.LOADED):
+                    self._template_fluid_nodes.add(key)
+                    if self.template_fluids.api is not None:
+                        self.template_fluids.load(key)
+                elif change.kind == ChangeKind.UNLOADED:
+                    self._template_fluid_nodes.discard(key)
+                    self.template_fluids.unload(key, flush=True)
+                elif change.kind == ChangeKind.REMOVED:
+                    self._template_fluid_nodes.discard(key)
+                    self.template_fluids.unload(key, flush=False)
             # 样板提供者状态也从**同一批变化**推导（07）。它按能力判定
             # 谁是提供者，因此非提供者的变化在这里是空操作。
             self.patterns.observe(change)
@@ -2958,6 +3045,8 @@ class ServerBootstrap(object):
         report = self.ports.diagnostics()
         report["containers"] = self.containers.diagnostics()
         report["fluids"] = self.fluids.diagnostics()
+        if self.template_fluids is not None:
+            report["template_fluids"] = self.template_fluids.diagnostics()
         report["inventories"] = self.inventories.diagnostics()
         report["transfer_policy"] = self.transfer_policy.describe()
         report["transfer_unresolved"] = self.transfer_policy.unresolved_report()

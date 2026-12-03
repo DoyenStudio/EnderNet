@@ -6,15 +6,23 @@ radium script package is imported. A query proxy lives for one operation only.
 """
 
 import math
+import random
 
+from ....common.definitions import TEMPLATE_FLUID_RETURN_CAPACITY_MB, TEMPLATE_PORT_ID
+from ....common.identity import NodeKey, node_key_text
 from ....common.protocol import ContainerCapabilities, Reason, TransferReceipt, TransferStatus
-from ....common.resources.key import ResourceKey, _INT_TYPES, _require_count
+from ....common.resources.key import ResourceKey, _INT_TYPES, _TEXT_TYPES, _require_count
+from ...persistence.repository import MemoryRepository, Record
 from ..containers import ContainerAdapter, ContainerEntry
 
 
 # Largest consecutive integer exactly representable by the public float API.
 # Also bounds the supply hint for explicit creative infinite sources.
 MAX_FLUID_COUNT = 2 ** 53 - 1
+TEMPLATE_FLUID_RETURN_FIELD = "endernet_template_fluid_return"
+_TANK_ID = "endernet_template_fluid_return_id"
+_RECOVERY_KIND = "template_fluid_return"
+_VALID_FACES = frozenset((0, 1, 2, 3, 4, 5))
 
 
 def get_transfer_api():
@@ -45,8 +53,8 @@ def public_resource(api, key):
     return resource if resource_key_of(api, resource) == key else None
 
 
-class RadiumFluidContainer(ContainerAdapter):
-    """A side-specific public port. Each write is one root transaction.
+class _FluidHandlerAdapter(ContainerAdapter):
+    """Bridge a radium fluid handler to integer-mB ContainerAdapter receipts.
 
     Override the base delta check: creative sources and voiding receivers have
     legitimate transfers without a storage delta. radium's committed actual
@@ -56,23 +64,13 @@ class RadiumFluidContainer(ContainerAdapter):
 
     adapter_id = "radium_fluid"
 
-    def __init__(self, api_getter, node_key, face):
-        # type: (object, object, int) -> None
-        self.api_getter = api_getter
-        self.node_key = node_key
-        self.face = face
+    def __init__(self):
+        # type: () -> None
         self.valid = True
         self.last_error = ""
 
     def _resolve(self):
-        if not self.valid:
-            return None, None
-        api = self.api_getter()
-        if not compatible_api(api):
-            return None, None
-        handler = api.query(api.FLUID, self.node_key.dimension,
-                            self.node_key.as_tuple(), face=self.face)
-        return api, handler
+        raise NotImplementedError
 
     def is_valid(self):
         try:
@@ -113,8 +111,12 @@ class RadiumFluidContainer(ContainerAdapter):
                     candidate = whole
             return 0
         except api.TransactionError as exc:
-            # Public contract: stale guards and failed apply roll back the root.
+            # RecoveryError (radium >= 1.3) indicates unconfirmed native recovery;
+            # halt scheduling on this endpoint instead of retrying as no-capacity.
             self.last_error = str(exc)
+            recovery_error = getattr(api, "RecoveryError", None)
+            if recovery_error is not None and isinstance(exc, recovery_error):
+                return TransferStatus.UNCERTAIN
             return 0
         except Exception as exc:
             self.last_error = str(exc)
@@ -139,7 +141,7 @@ class RadiumFluidContainer(ContainerAdapter):
                 # Visible input-only tanks must not starve a later output tank.
                 available = self._operate(api, handler, resource, count, True,
                                           simulate=True, slot=slot)
-                if available:
+                if isinstance(available, _INT_TYPES) and available > 0:
                     entries.append((slot, ContainerEntry(resource_key_of(api, resource), available)))
             return entries
         except Exception as exc:
@@ -159,7 +161,8 @@ class RadiumFluidContainer(ContainerAdapter):
             resource = public_resource(api, resource_key)
             if resource is None:
                 return 0
-            return self._operate(api, handler, resource, count, False, simulate=True)
+            accepted = self._operate(api, handler, resource, count, False, simulate=True)
+            return accepted if isinstance(accepted, _INT_TYPES) else 0
         except Exception as exc:
             self.last_error = str(exc)
             return 0
@@ -194,6 +197,29 @@ class RadiumFluidContainer(ContainerAdapter):
 
     def extract(self, op_id, resource_key, count):
         return self._transfer(op_id, resource_key, count, True)
+
+
+class RadiumFluidContainer(_FluidHandlerAdapter):
+    """A side-specific public port. Each write is one root transaction."""
+
+    adapter_id = "radium_fluid"
+
+    def __init__(self, api_getter, node_key, face):
+        # type: (object, object, int) -> None
+        _FluidHandlerAdapter.__init__(self)
+        self.api_getter = api_getter
+        self.node_key = node_key
+        self.face = face
+
+    def _resolve(self):
+        if not self.valid:
+            return None, None
+        api = self.api_getter()
+        if not compatible_api(api):
+            return None, None
+        handler = api.query(api.FLUID, self.node_key.dimension,
+                            self.node_key.as_tuple(), face=self.face)
+        return api, handler
 
 
 class RadiumFluidProvider(object):
@@ -243,3 +269,318 @@ class RadiumFluidProvider(object):
             report["available"] = False
             report["error"] = str(exc)
         return report
+
+
+class _WholeMillibucketInput(object):
+    """Keep the public view's slot guards and storage identity for pipe transactions."""
+
+    def __init__(self, view):
+        self.view = view
+
+    def __getattr__(self, name):
+        return getattr(self.view, name)
+
+    def insert(self, fluid_id, amount, tx, slot=None):
+        if isinstance(amount, bool) or not isinstance(amount, _INT_TYPES + (float,)):
+            raise TypeError("fluid amount must be numeric")
+        if amount < 0 or math.isinf(amount) or math.isnan(amount):
+            raise ValueError("fluid amount must be finite and non-negative")
+        stored = self.view.get_amount(0, tx)
+        # A pre-upgrade tank may hold a fraction. Accept its exact complement
+        # first; subsequent writes in this same transaction see the new balance.
+        complement = math.ceil(stored) - stored
+        room = self.view.get_capacity(0) - stored
+        limit = min(amount, room)
+        accepted = 0 if limit < complement else complement + math.floor(limit - complement)
+        if accepted > limit:
+            accepted -= 1
+        return self.view.insert(fluid_id, max(0, accepted), tx, slot=slot)
+
+
+class TemplateFluidReturnTank(object):
+    """Headless 8000 mB fluid return buffer on endernet:bus_template_io."""
+
+    def __init__(self, api, entity, node_key,
+                 capacity=TEMPLATE_FLUID_RETURN_CAPACITY_MB.value,
+                 on_received=None, saved=None):
+        # type: (object, object, object, int, object, object) -> None
+        self.api = api
+        self.entity = entity
+        self.node_key = node_key
+        self.capacity = int(capacity)
+        self.on_received = on_received
+        self.alive = True
+        self.unsaved = None
+        self.storage = api.create_fluid_storage(
+            {0: self.capacity},
+            saved=entity[TEMPLATE_FLUID_RETURN_FIELD] if saved is None else saved,
+            persist=self.save,
+            changed=self._on_changed,
+            owner=self,
+        )
+        self.storage.valid = self.valid
+        cells = getattr(self.storage, "cells", None)
+        if isinstance(cells, dict):
+            for cell in cells.values():
+                cell.valid = self.valid
+        elif cells is not None:
+            for cell in cells:
+                cell.valid = self.valid
+        self.input = _WholeMillibucketInput(api.fluid_view(
+            self.storage, (0,), output_slots=(), valid=self.valid
+        ))
+
+    def valid(self):
+        return self.alive
+
+    def save(self):
+        if not self.alive:
+            return
+        snapshot = self.api.save_fluid(self.storage)
+        self.unsaved = snapshot
+        self.entity[TEMPLATE_FLUID_RETURN_FIELD] = snapshot
+        if self.entity[TEMPLATE_FLUID_RETURN_FIELD] != snapshot:
+            raise IOError("could not persist template fluid return tank")
+        self.unsaved = None
+
+    def _on_changed(self, changes):
+        if not self.alive or self.on_received is None:
+            return
+        for item in changes or ():
+            if len(item) < 3:
+                continue
+            before, after = item[1], item[2]
+            old_amount = before[1] if isinstance(before, tuple) and len(before) >= 2 else 0.0
+            new_amount = after[1] if isinstance(after, tuple) and len(after) >= 2 else 0.0
+            if new_amount > old_amount:
+                self.on_received(self.node_key)
+                return
+
+
+class TemplateFluidTankAdapter(_FluidHandlerAdapter):
+    """Internal integer-mB view over a template bus's 8000 mB return tank."""
+
+    adapter_id = "template_fluid_return"
+
+    def __init__(self, returns, node_key):
+        # type: (object, object) -> None
+        _FluidHandlerAdapter.__init__(self)
+        self.returns = returns
+        self.node_key = node_key
+
+    def capabilities(self):
+        return ContainerCapabilities(can_read=True, can_insert=True,
+                                     can_simulate=True, supports_partial=True,
+                                     is_atomic=True, notify_token=None,
+                                     note="radium >= 1.1; 8000 mB template fluid return tank")
+
+    def _resolve(self):
+        if not self.valid:
+            return None, None
+        api = self.returns.api
+        if not compatible_api(api):
+            return None, None
+        tank = self.returns.load(self.node_key)
+        if tank is None or not tank.valid():
+            return None, None
+        return api, tank.storage
+
+
+class TemplateFluidReturns(object):
+    """Manage 8000 mB radium fluid return tanks for loaded endernet:bus_template_io blocks."""
+
+    def __init__(self, world, api_getter=get_transfer_api,
+                 capacity=TEMPLATE_FLUID_RETURN_CAPACITY_MB.value,
+                 on_received=None, repository=None):
+        # type: (object, object, int, object, object) -> None
+        self.world = world
+        self.api_getter = api_getter
+        self.capacity = int(capacity)
+        self.on_received = on_received
+        self.api = None
+        self.tanks = {}
+        self._adapters = {}
+        self.provider = self._provide
+        self.error = ""
+        self.repository = repository if repository is not None else MemoryRepository()
+        self.pending = {}
+
+    def discover(self):
+        # type: () -> bool
+        if self.api is not None:
+            self._retry_pending()
+            return True
+        try:
+            api = self.api_getter()
+            if not compatible_api(api):
+                return False
+            api.register_provider(api.FLUID, TEMPLATE_PORT_ID, self.provider)
+            self.api = api
+            self.error = ""
+            return True
+        except Exception as exc:
+            self.error = str(exc)
+            return False
+
+    def _in_transaction(self):
+        # type: () -> bool
+        if self.api is None:
+            return False
+        manager = getattr(self.api, "manager", None)
+        if manager is not None and getattr(manager, "current", None) is not None:
+            return True
+        return getattr(self.api, "current", None) is not None
+
+    def load(self, key):
+        # type: (object) -> object
+        if self.api is None:
+            return None
+        tank = self.tanks.get(key)
+        if tank is not None and tank.valid():
+            return tank
+        if self._in_transaction():
+            return None
+        entity = self.world.template_block_entity(key)
+        if entity is None:
+            return None
+        try:
+            position = node_key_text(key)
+            token = entity[_TANK_ID]
+            if token is None:
+                token = "%032x" % random.getrandbits(128)
+                entity[_TANK_ID] = token
+                if entity[_TANK_ID] != token:
+                    raise IOError("could not persist template fluid tank identity")
+            if not isinstance(token, _TEXT_TYPES) or len(token) != 32:
+                raise ValueError("invalid template fluid tank identity")
+            self._commit_pending(position)
+            record = self.repository.load(_RECOVERY_KIND, position)
+            if record is not None and record.read_only:
+                raise ValueError("unsupported template fluid recovery record")
+            recovering = record is not None and record.owner_id == token
+            saved = record.payload["snapshot"] if recovering else entity[TEMPLATE_FLUID_RETURN_FIELD]
+            if recovering and not isinstance(saved, dict):
+                raise ValueError("invalid template fluid recovery snapshot")
+            tank = TemplateFluidReturnTank(
+                self.api, entity, key,
+                capacity=self.capacity,
+                on_received=self.on_received,
+                saved=saved,
+            )
+            tank.token = token
+            if recovering:
+                tank.save()
+            if record is not None:
+                self.pending[position] = None
+                self._commit_pending(position)
+        except Exception as exc:
+            self.error = str(exc)
+            return None
+        self.tanks[key] = tank
+        return tank
+
+    def _provide(self, dimension, pos, face):
+        if face is not None and face not in _VALID_FACES:
+            return None
+        key = NodeKey.from_tuple(dimension, pos)
+        tank = self.tanks.get(key)
+        if tank is None:
+            tank = self.load(key)
+        return tank.input if tank is not None and tank.valid() else None
+
+    def container_at(self, node_key):
+        # type: (object) -> object
+        if self.api is None:
+            return None
+        key = node_key.as_key()
+        adapter = self._adapters.get(key)
+        if adapter is None:
+            adapter = TemplateFluidTankAdapter(self, node_key)
+        if not adapter.is_valid():
+            return None
+        self._adapters[key] = adapter
+        return adapter
+
+    def flush(self):
+        # type: () -> None
+        if self.api is not None:
+            self.api.flush()
+        self._retry_pending()
+
+    def _commit_pending(self, position):
+        if position not in self.pending:
+            return
+        record = self.pending[position]
+        if record is None:
+            self.repository.delete(_RECOVERY_KIND, position)
+        else:
+            self.repository.write(record)
+        self.repository.commit()
+        del self.pending[position]
+
+    def _retry_pending(self):
+        for position in list(self.pending):
+            try:
+                self._commit_pending(position)
+            except Exception as exc:
+                self.error = str(exc)
+
+    def _detach(self, key, preserve):
+        tank = self.tanks.pop(key)
+        tank.alive = False
+        if preserve and tank.unsaved is not None:
+            position = node_key_text(key)
+            self.pending[position] = Record(
+                _RECOVERY_KIND, position, {"snapshot": tank.unsaved}, owner_id=tank.token)
+
+    def unload(self, key, flush=False):
+        # type: (object, bool) -> None
+        tank = self.tanks.get(key)
+        if tank is not None:
+            if flush:
+                self.api.flush()
+            self._detach(key, flush)
+            self.api.invalidate()
+            self._retry_pending()
+        adapter = self._adapters.pop(key.as_key(), None)
+        if adapter is not None:
+            adapter.invalidate()
+
+    def unload_chunk(self, chunk_key):
+        # type: (object) -> None
+        matching = [key for key in list(self.tanks) if key.chunk_key() == chunk_key]
+        if matching:
+            self.api.flush()
+            for key in matching:
+                self._detach(key, True)
+            self.api.invalidate()
+            self._retry_pending()
+        for raw_key in list(self._adapters):
+            node_key = NodeKey(*raw_key)
+            if node_key.chunk_key() == chunk_key:
+                self._adapters.pop(raw_key).invalidate()
+
+    def close(self):
+        # type: () -> None
+        if self.api is not None:
+            self.api.flush()
+            for key in list(self.tanks):
+                self._detach(key, True)
+            self._retry_pending()
+            if self.pending:
+                raise IOError("pending template fluid recovery snapshots: %s" % self.error)
+            self.api.unregister_provider(self.api.FLUID, TEMPLATE_PORT_ID, self.provider)
+            self.api = None
+        for adapter in self._adapters.values():
+            adapter.invalidate()
+        self._adapters.clear()
+
+    def diagnostics(self):
+        # type: () -> dict
+        return {
+            "ready": self.api is not None,
+            "loaded_tanks": len(self.tanks),
+            "pending_recovery_writes": len(self.pending),
+            "capacity_mb": self.capacity,
+            "last_error": self.error,
+        }

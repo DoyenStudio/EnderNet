@@ -1814,8 +1814,15 @@ class OrderExecutor(object):
             # 靠「一帧只做一次」来防是脆的（帧号可能缺失），靠批次归属才是结构性的。
             instance.status = StepStatus.DISPATCHED
             return 1
-        item = pending[0]
+        return self._stage_input(order, instance, port, pending[0], tick)
+
+    def _stage_input(self, order, instance, port, item, tick, extending=None):
+        # type: (object, object, object, object, int, object) -> int
         need = item.to_stage()
+        if extending is not None:
+            need = min(need, extending.requested - extending.staged, port.buffer.free_for(item.key))
+            if need <= 0:
+                return 0
         blocker = self._stock_blocker_for_staging(order, item, need)
         if blocker is not None:
             return self._block_instance(order, instance, tick, blocker)
@@ -1831,9 +1838,14 @@ class OrderExecutor(object):
         op_id = "%s/%s#%d" % (instance.execution_id, item.canonical, instance.op_attempt)
         # 换批之前把上一批的终值折进基线：新批次的 `delivered` 从 0 重新数，
         # 不折基线会让这一步以为料还没投出去，然后**把整批重投一遍**。
-        item.delivered_base = item.delivered
+        if extending is None:
+            item.delivered_base = item.delivered
         released = self._release_for_staging(order, item, need)
-        result = self._port_stage(port, item.key, need, op_id)
+        if extending is None:
+            result = self._port_stage(port, item.key, need, op_id)
+        else:
+            before = extending.staged
+            result = self._port_stage(port, item.key, need, op_id, extending)
         if result is None:
             # 网关不可用（没有主控 / 网络没开放）。预留已经放掉了，
             # 立刻补回去——下一帧再来。
@@ -1852,11 +1864,15 @@ class OrderExecutor(object):
             ])[0]
             return self._block_instance(order, instance, tick, reason)
         moved = int(batch.get("staged") or 0)
-        if op_id != instance.op_id:
+        if extending is not None:
+            moved -= before
+            item.staged += moved
+        elif op_id != instance.op_id:
             # **只在真的换了一条命令时累加。** 同一条 `op_id` 的第二条命令会
             # 拿到重放的原回执（数字和上次一样），累加就是重复计数。
             item.staged += moved
-        instance.op_id = op_id
+        if extending is None:
+            instance.op_id = op_id
         instance.port_node_key = port.node_key.as_key()
         if released > moved:
             self._restore_reservation(order, item, released - moved)
@@ -2136,8 +2152,8 @@ class OrderExecutor(object):
                 return None, blocker
         return port, None
 
-    def _port_stage(self, port, key, count, op_id):
-        # type: (object, object, int, str) -> object
+    def _port_stage(self, port, key, count, op_id, extending=None):
+        # type: (object, object, int, str, object) -> object
         """把 `port_stage` 作为一条**设备发起的存储命令**交出去。
 
         这是 07-05 明令的那条路：`push_inputs` 必须是 `port_stage` 的薄封装、
@@ -2153,18 +2169,18 @@ class OrderExecutor(object):
         if gateway is None or not gateway.available():
             return None
         ref = port.ref
+        payload = {"action": "port_stage", "key": key.to_dict(), "count": int(count), "op_id": op_id}
+        if extending is not None:
+            # A fresh request id deduplicates this attempt. Compare the original
+            # batch id and staged amount before adding to the same batch.
+            payload.update(op_id=extending.op_id, expected_staged=extending.staged)
         command = DeviceCommand(
             _port_stage_request_id(op_id, ref.node_key),
             CommandKind.STORAGE,
             CommandSource(
                 None, ref, ref.node_key.as_key()[0], distance_ok=True
             ),
-            payload={
-                "action": "port_stage",
-                "key": key.to_dict(),
-                "count": int(count),
-                "op_id": op_id,
-            },
+            payload=payload,
             topology_version=gateway.topology_version(),
             device_ref=ref,
         )
@@ -2219,12 +2235,16 @@ class OrderExecutor(object):
             # 「投一次料要好几秒」，而执行器本来就在每帧推进这张订单。
             # 两边同时做不会超发：`dispatch_template` 每次都用**当时的**
             # `batch.remaining()` 夹一次，而两次调用在同一线程里是先后发生的。
-            self._port_dispatch(port)
+            dispatch = self._port_dispatch(port)
             if instance.op_id is None:
                 # 投料命令已同步确认这一批，并推进到下一种原料或等待产物。
                 return 1
             # 推完**再读一次**：这一次可能就投完了，而多等一帧纯属浪费。
             self._sync_own_batch(instance, port)
+            if dispatch is not None and (dispatch.payload or {}).get("top_up_allowed"):
+                item = _input_of(instance, batch.resource_key)
+                if item is not None and item.to_stage() > 0:
+                    return self._stage_input(order, instance, port, item, tick, extending=batch)
         if _batch_is_dead(port, instance):
             # 这一批推不动了（还差一截，而中转位空了）。回 STAGING 按差额
             # 再备一批——**只备差额**，不是把整批重发一遍。

@@ -818,10 +818,15 @@ TEMPLATE_PATTERN_SLOT_COUNT = Value(
     note="样板接口的工厂样板专用槽数；也是方块容器格数（blocks.md 已确定）",
 )
 
+TEMPLATE_PORT_ID = "endernet:bus_template_io"
 TEMPLATE_RETURN_SLOT_COUNT = Value(9, note="样板接口产物回流槽数")
 TEMPLATE_CONTAINER_SLOT_COUNT = Value(
     TEMPLATE_PATTERN_SLOT_COUNT.value + TEMPLATE_RETURN_SLOT_COUNT.value,
     note="样板接口样板槽与产物回流槽合计",
+)
+TEMPLATE_FLUID_RETURN_CAPACITY_MB = Value(
+    8000,
+    note="样板接口隐藏流体回流槽容量（mB，遵循 transferlib 流体规范，暂不显示在界面）",
 )
 
 #: 装配仓的槽数：**19**，槽号从 0 开始（`blocks.md` 2026-09-27 确认）。

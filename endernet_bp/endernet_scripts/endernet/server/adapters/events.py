@@ -21,6 +21,7 @@ from ...common.definitions import (
     CONTAINER_SCREENS,
     ENERGY_INPUT_ID,
     SIX_WAY_ITEM_PORTS,
+    TEMPLATE_PORT_ID,
     TERMINAL_OPEN_LIMIT_SECONDS,
     TERMINAL_SCREENS,
 )
@@ -234,6 +235,7 @@ class ServerEventBinder(object):
         player_dimension=None,
         ports=None,
         energy_inputs=None,
+        template_fluids=None,
     ):
         self.queue = queue
         self.world = world
@@ -264,6 +266,7 @@ class ServerEventBinder(object):
         self.drivers = drivers
         self.ports = ports
         self.energy_inputs = energy_inputs
+        self.template_fluids = template_fluids
         #: 玩家维度解析。默认是引擎实现；注入替身即可在离线测试里走通
         #: 「自定义容器事件没有维度」那条路径——而插槽拒收正挂在它上面。
         self.player_dimension = (
@@ -543,6 +546,8 @@ class ServerEventBinder(object):
         self._count("remove")
         if block_name == ENERGY_INPUT_ID and self.energy_inputs is not None:
             self.energy_inputs.unload(NodeKey(dimension, x, y, z))
+        if block_name == TEMPLATE_PORT_ID and self.template_fluids is not None:
+            self.template_fluids.unload(NodeKey(dimension, x, y, z))
         if not self._is_ours(block_name):
             return
         self.queue.push(
@@ -607,6 +612,8 @@ class ServerEventBinder(object):
         chunk_key = ChunkKey(dimension, chunk_x, chunk_z)
         if self.energy_inputs is not None:
             self.energy_inputs.unload_chunk(chunk_key)
+        if self.template_fluids is not None:
+            self.template_fluids.unload_chunk(chunk_key)
         self.world.note_chunk_unloaded(chunk_key)
         self.queue.push(NormalizedEvent.chunk_unloaded(chunk_key, tick=self._tick()))
 

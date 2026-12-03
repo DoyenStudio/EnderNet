@@ -901,17 +901,23 @@ def _unescape_tree(value):
     return value
 
 
-def describe_tip(definition, name_of=None):
-    # type: (PatternDefinition, object) -> str
+def describe_tip(definition, name_of=None, legacy_fluid_lore=False):
+    # type: (PatternDefinition, object, bool) -> str
     """样板的多行配方提示；展示名称由引擎边界注入，不参与配方摘要。"""
     def display_name(key):
-        text = name_of(key) if name_of is not None else key.name
+        text = key.name
+        if name_of is not None and not (legacy_fluid_lore and key.is_fluid()):
+            text = name_of(key)
         if isinstance(text, bytes):
             text = text.decode("utf-8")
         return text
 
-    lines = [u"§r§f制作： %s" % display_name(definition.outputs[0].key),
-             u"§r§f使用："]
+    primary = definition.outputs[0]
+    if primary.is_fluid() and not legacy_fluid_lore:
+        title = u"§r§f制作： %s %dmB" % (display_name(primary.key), primary.count)
+    else:
+        title = u"§r§f制作： %s" % display_name(primary.key)
+    lines = [title, u"§r§f使用："]
     keys = []
     counts = {}
     for stack in definition.inputs:
@@ -919,8 +925,11 @@ def describe_tip(definition, name_of=None):
             keys.append(stack.key)
             counts[stack.key] = 0
         counts[stack.key] += stack.count
-    lines.extend(u"§r§7 - %sx%d" % (display_name(key), counts[key])
-                 for key in keys)
+    for key in keys:
+        if key.is_fluid() and not legacy_fluid_lore:
+            lines.append(u"§r§7 - %s %dmB" % (display_name(key), counts[key]))
+        else:
+            lines.append(u"§r§7 - %sx%d" % (display_name(key), counts[key]))
     return u"\n".join(lines)
 
 

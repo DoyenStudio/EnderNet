@@ -478,6 +478,24 @@ class TestPortConfigPanelLifecycle(unittest.TestCase):
         self.assertIsNone(panel.port_config)
         self.assertIsNone(panel.stock)
 
+    def test_template_panel_displays_the_authoritative_buffer_summary(self):
+        cls = device_panels.BusTemplatePanel
+        self.offer(cls)
+        panel = self.panel(cls)
+        panel.OnCreate()
+        self.assertEqual(panel.buffer_summary(), "")
+        panel.client.establish()
+        summary = "物品备料 0/576 件（剩余 576 件）\n流体备料 1000/28800 mB（剩余 27800 mB）"
+        from endernet.server.devices.bus_io import PortConfig
+        message = protocol.PortConfigMessage("endernet:bus_template_io", self.ref.generation,
+                                             "template", PortConfig().to_dict(), 9, buffer_summary=summary)
+        panel.client.deliver("previous-session", message)
+        self.assertEqual(panel.buffer_summary(), "")
+        panel.client.deliver(panel.client.session_id, message)
+        self.assertEqual(panel.buffer_summary(), summary)
+        panel.OnDestroy()
+        self.assertEqual(panel.buffer_summary(), "")
+
     def test_active_port_network_picker_receives_snapshot_and_live_removals(self):
         from test_select_item_window import Screen, ItemStub as SearchItem
         from endernet_bp.endernet_scripts.endernet.client.ui.windows import select_item

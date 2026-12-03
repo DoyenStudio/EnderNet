@@ -1195,6 +1195,7 @@ class TransferBuffer(object):
 
     __slots__ = (
         "capacity",
+        "fluid_capacity",
         "port_id",
         "schema_version",
         "tick",
@@ -1205,9 +1206,10 @@ class TransferBuffer(object):
     )
 
     def __init__(self, capacity, port_id="", schema_version=TRANSFER_SCHEMA_VERSION,
-                 backing=None):
-        # type: (int, str, int, object) -> None
+                 backing=None, fluid_capacity=None):
+        # type: (int, str, int, object, object) -> None
         self.capacity = int(capacity)
+        self.fluid_capacity = int(fluid_capacity) if fluid_capacity is not None else None
         self.port_id = port_id
         self.schema_version = int(schema_version)
         #: 最近一次由调用方设定的逻辑帧号。批次的时间戳来自它，
@@ -1223,6 +1225,8 @@ class TransferBuffer(object):
         self.backing = backing
         if self.capacity <= 0:
             raise ValueError("缓冲容量必须为正，得到 %r" % (self.capacity,))
+        if self.fluid_capacity is not None and self.fluid_capacity <= 0:
+            raise ValueError("流体缓冲容量必须为正，得到 %r" % (self.fluid_capacity,))
         #: FIFO 批次表。退出的顺序决定「先搬哪一批」，因此必须有序，
         #: 不能是 set 或 dict 的遍历顺序。
         self._lots = []
@@ -1252,9 +1256,28 @@ class TransferBuffer(object):
         # type: () -> int
         return self._total
 
+    def total_items(self):
+        # type: () -> int
+        return sum(lot.count for lot in self._lots if not lot.resource_key.is_fluid())
+
+    def total_fluids(self):
+        # type: () -> int
+        return sum(lot.count for lot in self._lots if lot.resource_key.is_fluid())
+
     def free(self):
         # type: () -> int
+        if self.fluid_capacity is not None:
+            return self.capacity - self.total_items()
         return self.capacity - self._total
+
+    def free_for(self, resource_key):
+        # type: (ResourceKey) -> int
+        """指定资源类别的剩余容量。未单独配置流体容量时退回 `free()`。"""
+        if self.fluid_capacity is None:
+            return self.free()
+        if resource_key is not None and resource_key.is_fluid():
+            return max(0, self.fluid_capacity - self.total_fluids())
+        return max(0, self.capacity - self.total_items())
 
     def total_of(self, resource_key):
         # type: (ResourceKey) -> int
@@ -1282,7 +1305,7 @@ class TransferBuffer(object):
 
     def describe(self):
         # type: () -> dict
-        return {
+        report = {
             "port_id": self.port_id,
             "capacity": self.capacity,
             "total": self._total,
@@ -1291,6 +1314,12 @@ class TransferBuffer(object):
             "schema_version": self.schema_version,
             "stats": dict(self.stats),
         }
+        if self.fluid_capacity is not None:
+            items = self.total_items()
+            fluids = self._total - items
+            report.update(total=items, fluid_total=fluids, fluid_capacity=self.fluid_capacity,
+                          fluid_free=self.fluid_capacity - fluids)
+        return report
 
     # -- 提交 ----------------------------------------------------------
 
@@ -1299,7 +1328,7 @@ class TransferBuffer(object):
         """存入。返回**实际接下的数量**（可能少于请求，放不下时就是这么多）。"""
         if count <= 0:
             return 0
-        accepted = min(count, self.free())
+        accepted = min(count, self.free_for(resource_key))
         if accepted <= 0:
             self.stats["refused"] += 1
             return 0
@@ -1383,12 +1412,15 @@ class TransferBuffer(object):
 
     def to_dict(self):
         # type: () -> dict
-        return {
+        out = {
             "schema_version": self.schema_version,
             "port_id": self.port_id,
             "capacity": self.capacity,
             "lots": [lot.to_dict() for lot in self._lots],
         }
+        if self.fluid_capacity is not None:
+            out["fluid_capacity"] = self.fluid_capacity
+        return out
 
     @classmethod
     def from_dict(cls, data):
@@ -1404,18 +1436,36 @@ class TransferBuffer(object):
                 "缓冲存档版本 %r 无法识别（本实现只认 %r）"
                 % (version, TRANSFER_SCHEMA_VERSION)
             )
-        buffer = cls(data["capacity"], data.get("port_id", ""), version)
+        fluid_capacity = data.get("fluid_capacity")
+        buffer = cls(data["capacity"], data.get("port_id", ""), version,
+                     fluid_capacity=fluid_capacity)
         for raw in data.get("lots", ()):
             lot = BufferLot.from_dict(raw)
             buffer._lots.append(lot)
             buffer._total += lot.count
-        if buffer._total > buffer.capacity:
-            raise ValueError(
-                "缓冲存档超出容量：%d > %d" % (buffer._total, buffer.capacity)
-            )
+        if buffer.fluid_capacity is None:
+            if buffer._total > buffer.capacity:
+                raise ValueError(
+                    "缓冲存档超出容量：%d > %d" % (buffer._total, buffer.capacity)
+                )
+        else:
+            if buffer.total_items() > buffer.capacity:
+                raise ValueError(
+                    "缓冲存档物品超出容量：%d > %d"
+                    % (buffer.total_items(), buffer.capacity)
+                )
+            if buffer.total_fluids() > buffer.fluid_capacity:
+                raise ValueError(
+                    "缓冲存档流体超出容量：%d > %d"
+                    % (buffer.total_fluids(), buffer.fluid_capacity)
+                )
         return buffer
 
     def __repr__(self):
+        if self.fluid_capacity is not None:
+            return "TransferBuffer(%s, %d/%d items, %d/%d mB)" % (
+                self.port_id, self.total_items(), self.capacity,
+                self.total_fluids(), self.fluid_capacity)
         return "TransferBuffer(%s, %d/%d)" % (
             self.port_id, self._total, self.capacity
         )
@@ -1495,7 +1545,7 @@ class BufferEndpoint(TransferEndpoint):
 
     def probe_space(self, resource_key, count):
         # type: (ResourceKey, int) -> object
-        return min(count, self.buffer.free())
+        return min(count, self.buffer.free_for(resource_key))
 
     def last_extract_origins(self):
         # type: () -> tuple
@@ -1557,7 +1607,7 @@ class BufferEndpoint(TransferEndpoint):
         放不下的部分既不在 backing 里、也没有批次记录，因此它仍归原主——
         回执里的 `moved` 就是真正落下的数量。
         """
-        room = min(count, self.buffer.free())
+        room = min(count, self.buffer.free_for(resource_key))
         accepted, uncertain = self._backing_insert(op_id, resource_key, room)
         if uncertain is not None:
             # 同取出：存放处说不清就不能报「缓冲满了」。后者会让调用方
@@ -1643,7 +1693,8 @@ class BufferDisposition(object):
             "ok": False,
             "policy": self.policy_id,
             "reason": reason,
-            "held": buffer.total(),
+            "held": buffer.total_items(),
+            "held_fluid_mb": buffer.total_fluids(),
             "lots": buffer.lots(),
             "note": "R05 未定案：本轮保留在缓冲与方块容器里并标记待恢复，不掉落、不复制",
         }

@@ -2177,6 +2177,10 @@ class StorageService(NetworkService):
             return self._reject(command, Reason.BAD_PARAMETER, "需要 key 与整数 count")
         if count <= 0:
             return self._reject(command, Reason.OUT_OF_RANGE, "count 必须为正")
+        expected = payload.get("expected_staged")
+        if "expected_staged" in payload and (isinstance(expected, bool)
+                or not isinstance(expected, INTEGER_TYPES) or expected <= 0):
+            return self._reject(command, Reason.BAD_PARAMETER, "待追加批次的已备量无效")
         return self._dispatcher().stage_batch(
             state,
             ResourceKey.from_dict(raw),
@@ -2184,6 +2188,7 @@ class StorageService(NetworkService):
             op_id,
             command.request_id,
             command.topology_version,
+            expected_staged=expected,
         )
 
     def _cmd_port_clear(self, command, payload):

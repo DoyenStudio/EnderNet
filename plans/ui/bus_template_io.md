@@ -15,6 +15,7 @@ namespace：`bus_template_io_ui`；内容模板：`bus_template_io_ui.content`�
 - **后 9 格（UI 索引 9–17，第二行）为产物回流槽**，用于接收所放样板对应配方在外部合成设备中产生的实物，再送入网络。
 - 回流方向为 **外部合成设备 → 产物回流槽 → 网络存储**。实物仍在回流槽中不表示已入网或订单已完成。
 - 原料投放／缓冲使用独立业务身份，后 9 格不作为原料缓冲、配方预览或额外样板槽。
+- 回流行与背包之间显示两行备料摘要，分别列出物品件数和流体 mB 的占用、上限与剩余量。8000 mB 本地流体回流槽独立于备料容量。
 
 依据：[方块说明](../blocks.md)、[Task 07](../tasks/07.%20样板与配方服务.md)、[Task 10](../tasks/10.%20产物回流与分配服务.md)、[Task 11](../tasks/11.%20终端与客户端同步.md)。两组槽位的用途已明确；同列样板与回流槽是否固定一一对应、多产物如何分配槽位，仍待确认。
 
@@ -24,7 +25,7 @@ namespace：`bus_template_io_ui`；内容模板：`bus_template_io_ui.content`�
 | --- | --- |
 | 屏幕入口 | `main@common.inventory_screen_common`，`$screen_content=bus_template_io_ui.content` |
 | 内容根 | `content`，panel，layer=1；含容器辅助控件及 `root_panel@common.root_panel` |
-| 主面板 | `root_panel` 为 174×200；`bg@common.dialog_background_opaque` 使用 `textures/ui/endernet/background_panel_opaque` |
+| 主面板 | `root_panel` 为 174×216；`bg@common.dialog_background_opaque` 使用 `textures/ui/endernet/background_panel_opaque` |
 | 打开入口 | 方块已声明 `screen_name=bus_template_io_ui.main`；引擎打开及脚本代理待游戏验证 |
 | 登记与依赖 | `_ui_defs.json` 已登记；依赖 `common`、`endernet_ui_common`、`endernet_container_common` |
 | 本地化 | 标题键 `tile.endernet:bus_template_io.name`；槽位标签目前为中文直写 |
@@ -51,7 +52,8 @@ main → bus_template_io_ui.content
 | `B/close` | `common.close_button`，18×18 | 关闭界面并清理订阅，不清空设备库存 |
 | `M/title/title_text` | 方块名称 label | 显示本地化名称 |
 | `M/stat_bar` | `endernet_ui_common.device_stat_bar`，偏移 [84, 1] | 接入实际设备状态；状态按钮用途待核实 |
-| `M/items` | panel，偏移 [0, -24]，size=[0, 0] | 承载两行物品槽 |
+| `M/items` | panel，偏移 [0, -32]，size=[0, 0] | 承载两行物品槽 |
+| `M/buffer_summary` | 左上偏移 [6, 104]，两行备料摘要 | 绑定 `#EnderNetTemplatePort.buffer_summary`，使用本台设备的权威配置推送 |
 | `M/items/container_items` | `endernet_container_common.container_grid_items`，居中，size=["default", 80]，grid_dimensions=[9, 2]，maximum_grid_items=18 | 固定顺序显示样板及回流库存 |
 | `M/template_slot_tip` | 左上偏移 [4, 24]，文字“样板槽” | 标识第一行用途 |
 | `M/input_slot_tip` | 左上偏移 [4, 64]，文字“产物回流槽” | 标识第二行用途；名称中的 input 不代表原料槽 |

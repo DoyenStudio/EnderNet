@@ -4,7 +4,7 @@
 门面：只导出包外生产代码在用的名字（见 `__all__`）；包内模块之间写模块路径，不经本门面（`test_package_layout` 守着）。
 """
 
-from .key import KIND_ITEM, MICRO_UNITS_PER_UNIT, ResourceKey, canonical_tree, tree_text
+from .key import KIND_FLUID, KIND_ITEM, MICRO_UNITS_PER_UNIT, ResourceKey, canonical_tree, tree_text
 from .amount import format_resource_amount
 from .item_codec import (
     engine_item_key,
@@ -19,6 +19,7 @@ from .item_codec import (
 from .sync import ResourceDescriptions, ResourceResyncRequired
 
 __all__ = [
+    "KIND_FLUID",
     "KIND_ITEM",
     "MICRO_UNITS_PER_UNIT",
     "ResourceKey",

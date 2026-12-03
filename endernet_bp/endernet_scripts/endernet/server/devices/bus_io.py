@@ -35,8 +35,10 @@ from ...common.definitions import (
     PASSIVE_PORT_SLOT_COUNT,
     PICKUP_FILTER_LIMIT,
     SIX_WAY_ITEM_PORTS,
-    TEMPLATE_PATTERN_SLOT_COUNT,
     TEMPLATE_CONTAINER_SLOT_COUNT,
+    TEMPLATE_FLUID_RETURN_CAPACITY_MB,
+    TEMPLATE_PATTERN_SLOT_COUNT,
+    TEMPLATE_PORT_ID,
 )
 from ...common.identity import FACING_NAMES, FACING_OFFSETS, NodeKey, node_key_text
 from ...common.protocol import (
@@ -52,7 +54,7 @@ from ...common.protocol import (
     TransferRequest,
     TransferStatus,
 )
-from ...common.resources import ResourceKey  # noqa: F401 (仅用于 # type: 注释)
+from ...common.resources import MICRO_UNITS_PER_UNIT, ResourceKey  # noqa: F401 (ResourceKey 仅用于 # type: 注释)
 from ...common.resources.key import _TEXT_TYPES
 from ..persistence import Record
 from .capabilities import (
@@ -90,7 +92,7 @@ ROLE_OF = {
     "endernet:bus_fluid_input_io": INTAKE,
     "endernet:bus_item_output_io": OUTPUT,
     "endernet:bus_fluid_output_io": OUTPUT,
-    "endernet:bus_template_io": TEMPLATE,
+    TEMPLATE_PORT_ID: TEMPLATE,
 }
 
 #: 走流体路径的三台。**它们的引擎适配属 13-03，尚未实现**，
@@ -249,6 +251,7 @@ class PortPolicy(object):
 
     __slots__ = (
         "template_buffer_capacity",
+        "template_fluid_buffer_capacity",
         "output_cache_capacity",
         "intake_buffer_capacity",
         "intake_filter_limit",
@@ -272,8 +275,9 @@ class PortPolicy(object):
         intake_buffer_capacity=None,
         cached_items_on_disable=CACHE_KEEP,
         output_cache_strategy="demand_round_robin",
+        template_fluid_buffer_capacity=None,
     ):
-        # type: (int, int, str, str, int, int, int, int, str, str) -> None
+        # type: (int, int, str, str, int, int, int, int, str, str, int) -> None
         #: **R05**：样板接口的**原料缓冲**能装多少件。
         #: 与它那 9 个样板槽无关——规格明写「不能用 9 个样板槽推算」。
         #: 替身按「若干格 × 一个通用堆叠上限」估；真实值定案前不落进交付。
@@ -281,6 +285,16 @@ class PortPolicy(object):
             template_buffer_capacity
             if template_buffer_capacity is not None
             else TEMPLATE_PATTERN_SLOT_COUNT.value * DEFAULT_STACK_LIMIT
+        )
+        #: 样板接口流体投料中转容量（mB）。按单位尺度换算并至少容纳单槽 8000 mB，
+        #: 避免 1000 mB 桶级或更高流体配方被 576 件上限截断。
+        self.template_fluid_buffer_capacity = int(
+            template_fluid_buffer_capacity
+            if template_fluid_buffer_capacity is not None
+            else max(
+                TEMPLATE_FLUID_RETURN_CAPACITY_MB.value,
+                self.template_buffer_capacity * MICRO_UNITS_PER_UNIT,
+            )
         )
         #: 取货口 5 格缓存的**件数**上界。
         #:
@@ -338,6 +352,11 @@ class PortPolicy(object):
             raise ValueError(
                 "template_buffer_capacity 必须为正，得到 %r"
                 % (self.template_buffer_capacity,)
+            )
+        if self.template_fluid_buffer_capacity <= 0:
+            raise ValueError(
+                "template_fluid_buffer_capacity 必须为正，得到 %r"
+                % (self.template_fluid_buffer_capacity,)
             )
         if self.intake_filter_limit <= 0:
             raise ValueError(
@@ -442,6 +461,7 @@ class PortPolicy(object):
         # type: () -> dict
         return {
             "template_buffer_capacity": self.template_buffer_capacity,
+            "template_fluid_buffer_capacity": self.template_fluid_buffer_capacity,
             "output_cache_capacity": self.output_cache_capacity,
             "output_cache_strategy": self.output_cache_strategy,
             "intake_buffer_capacity": self.intake_buffer_capacity,
@@ -874,7 +894,7 @@ class PortItemPort(object):
 
 
 class PortFluidPort(PortItemPort):
-    """主动流体口通过注入的公共流体适配器访问朝向机器。"""
+    """主动流体口访问朝向机器；样板接口对外暴露 8000 mB 流体回流槽（只入不出）。"""
 
     adapter_id = "endernet_fluid_port"
 
@@ -889,21 +909,47 @@ class PortFluidPort(PortItemPort):
         # type: (str, ResourceKey, int) -> TransferReceipt
         if self.state.role == PASSIVE or not resource_key.is_fluid():
             return self._refuse(op_id, count, resource_key)
+        if self.state.role == TEMPLATE:
+            if self.ports.template_fluids is None:
+                return self._refuse(op_id, count, resource_key)
+            endpoint = self.ports.template_fluid_return_endpoint(self.state)
+            if endpoint is None:
+                return TransferReceipt(
+                    op_id, count, 0, TransferStatus.REFUSED, Reason.NO_CONTAINER,
+                    resource_key,
+                )
+            return endpoint.commit_insert(
+                op_id, resource_key, count, "", ORIGIN_EXTERNAL
+            )
         return PortItemPort.insert(self, op_id, resource_key, count)
 
     def extract(self, op_id, resource_key, count):
         # type: (str, ResourceKey, int) -> TransferReceipt
         if self.state.role == PASSIVE or not resource_key.is_fluid():
             return self._refuse(op_id, count, resource_key)
+        if self.state.role == TEMPLATE:
+            if self.ports.template_fluids is None:
+                return self._refuse(op_id, count, resource_key)
+            return TransferReceipt(
+                op_id, count, 0, TransferStatus.REFUSED, Reason.CONTAINER_REFUSED,
+                resource_key,
+            )
         return PortItemPort.extract(self, op_id, resource_key, count)
 
     def describe(self):
         # type: () -> dict
-        return {
+        available = self.state.role != PASSIVE and (
+            self.ports.fluids is not None
+            or (self.state.role == TEMPLATE and self.ports.template_fluids is not None)
+        )
+        out = {
             "adapter_id": self.adapter_id,
-            "available": self.state.role != PASSIVE and self.ports.fluids is not None,
+            "available": available,
             "pending_task": "13-03" if self.state.role == PASSIVE else "",
         }
+        if self.state.role == TEMPLATE:
+            out["return_tank_available"] = self.ports.template_fluids is not None
+        return out
 
 
 # -- 设备状态 --------------------------------------------------------------
@@ -1078,8 +1124,9 @@ class PortStore(object):
     """
 
     def __init__(self, definitions, registry, policy=None, containers=None,
-                 disposition=None, fluids=None, migrate_facing=None):
-        # type: (object, object, PortPolicy, object, object, object, object) -> None
+                 disposition=None, fluids=None, migrate_facing=None,
+                 template_fluids=None):
+        # type: (object, object, PortPolicy, object, object, object, object, object) -> None
         #: 定义表。**它被读**：`_register_capabilities` 按定义表声明的能力
         #: 决定注册哪些能力对象——注册多了会造出「声称能传物品、实际没有
         #: 对应实现」的端口（架构 §4 点名的形态）。
@@ -1092,6 +1139,8 @@ class PortStore(object):
         self.containers = containers
         #: 公共流体提供者：container_at(node_key, 目标原生绝对面)。
         self.fluids = fluids
+        #: 样板接口流体回流槽提供者：container_at(node_key) -> ContainerAdapter。
+        self.template_fluids = template_fluids
         self.migrate_facing = migrate_facing
         #: R05 未定：缓冲里剩下的东西怎么处置。默认只保留并留痕。
         self.disposition = disposition if disposition is not None else BufferDisposition()
@@ -1110,6 +1159,7 @@ class PortStore(object):
             "buffers_created": 0,
             "unrecovered": 0,
             "disposed": 0,
+            "disposed_fluid_mb": 0,
         }
         # -- 存档（12-04）------------------------------------------------
         #: 还没写进存档的接口 `node_key` 文本。**谁改状态谁调
@@ -1172,7 +1222,9 @@ class PortStore(object):
             # **独立的内存缓冲**，容量归 R05。两者从此不共用任何结构，
             # 「投料不得占用样板槽」因此是结构性的，不靠自觉。
             state.buffer = TransferBuffer(
-                self.policy.template_buffer_capacity, ref.node_key.as_key()
+                self.policy.template_buffer_capacity,
+                ref.node_key.as_key(),
+                fluid_capacity=self.policy.template_fluid_buffer_capacity,
             )
             state.buffer_kind = BUFFER_MEMORY
             self.stats["buffers_created"] += 1
@@ -1267,11 +1319,14 @@ class PortStore(object):
         definition = self.definitions.get(state.device_id) if self.definitions else None
         declared = set(definition.capabilities) if definition is not None else set()
         if not declared:
-            # 定义表里查不到（离线夹具常这样）：按角色把对应的那一样挂上，
-            # 而不是两样都挂——多挂一样就多一个说谎的对象。
-            declared = set(
-                [FLUID_PORT] if is_fluid_port(state.device_id) else [ITEM_PORT]
-            )
+            # 定义表里查不到（离线夹具常这样）：按角色把对应的能力挂上，
+            # 而不是无条件两样都挂——多挂一样就多一个说谎的对象。
+            if state.role == TEMPLATE:
+                declared = set([ITEM_PORT, FLUID_PORT])
+            else:
+                declared = set(
+                    [FLUID_PORT] if is_fluid_port(state.device_id) else [ITEM_PORT]
+                )
         if ITEM_PORT in declared:
             state.item_port = PortItemPort(state, self)
             state.capabilities.register(ITEM_PORT, state.item_port)
@@ -1315,6 +1370,7 @@ class PortStore(object):
             report["tick"] = self.tick
             self._disposed.append(report)
             self.stats["disposed"] += report.get("held", 0)
+            self.stats["disposed_fluid_mb"] += report.get("held_fluid_mb", 0)
         key = node_key_text(state.node_key)
         if state.buffer is not None and state.buffer.total() > 0:
             # 处置报告落盘：接口记录马上要被删掉，这份留痕是「东西还在」
@@ -1567,6 +1623,18 @@ class PortStore(object):
                     adapter, "container:%s" % (target.as_key(),))))
         return endpoints
 
+    def template_fluid_return_endpoint(self, state):
+        # type: (PortState) -> object
+        """样板接口的本地流体回流槽端点（8000 mB，遵循 transferlib 规范）。"""
+        if state.role != TEMPLATE or self.template_fluids is None:
+            return None
+        adapter = self.template_fluids.container_at(state.node_key)
+        if adapter is None:
+            return None
+        return ContainerEndpoint(
+            adapter, "template_fluid_return:%s" % (state.node_key.as_key(),)
+        )
+
     def buffer_endpoint(self, state, op_id, origin=ORIGIN_INTERNAL):
         # type: (PortState, str, str) -> object
         """缓冲端点。
@@ -1737,6 +1805,8 @@ class PortStore(object):
             return False
         # 物品的实际存放处不随存档走（它在方块容器里），重新挂上。
         buffer.backing = state.buffer.backing
+        if buffer.fluid_capacity is None and state.buffer.fluid_capacity is not None:
+            buffer.fluid_capacity = state.buffer.fluid_capacity
         state.buffer = buffer
         return True
 
@@ -1890,6 +1960,7 @@ class PortStore(object):
         held = 0
         loaded = 0
         buffered = 0
+        fluid_mb = 0
         for state in self._states.values():
             by_role[state.role] = by_role.get(state.role, 0) + 1
             if state.hold:
@@ -1897,13 +1968,15 @@ class PortStore(object):
             if state.loaded:
                 loaded += 1
             if state.buffer is not None:
-                buffered += state.buffer.total()
+                buffered += state.buffer.total_items()
+                fluid_mb += state.buffer.total_fluids()
         return {
             "ports": len(self._states),
             "by_role": by_role,
             "held": held,
             "loaded": loaded,
             "buffered": buffered,
+            "buffered_fluid_mb": fluid_mb,
             "tick": self.tick,
             "stats": dict(self.stats),
             "unrecovered": self.unrecovered(),
@@ -2300,8 +2373,12 @@ def config_view(state, policy, ports=None):
         summary = "5 格真实缓冲，库存以方块容器为准"
     elif buffer is not None:
         described = buffer.describe()
-        summary = "占用 %d/%d 单位物，%d 组" % (
-            described["total"], described["capacity"], described["lots"])
+        if buffer.fluid_capacity is not None:
+            summary = ("物品备料 %(total)d/%(capacity)d 件（剩余 %(free)d 件）\n"
+                       "流体备料 %(fluid_total)d/%(fluid_capacity)d mB（剩余 %(fluid_free)d mB）") % described
+        else:
+            summary = "占用 %d/%d 单位物，%d 组" % (
+                described["total"], described["capacity"], described["lots"])
     facing_status = "外部容器：未知"
     if ports is not None and state.device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
         endpoint, reason, detail = ports.facing_endpoint(state)
@@ -2702,7 +2779,12 @@ class PortDispatcher(object):
             return CommandResult.blocked(
                 request_id, [BlockReason(Reason.INSUFFICIENT_STOCK, batch.reason)]
             )
-        wanted = min(staged, batch.remaining(), state.config.effective_limit(self.ports.policy))
+        wanted = min(
+            staged,
+            batch.remaining(),
+            self._template_transfer_limit(state, batch.resource_key),
+        )
+        all_refused = True
         for facing, endpoint in endpoints:
             # 各面的尝试必须有独立身份，否则拒收回执会被下一面重放。
             result = self._pump(
@@ -2711,6 +2793,9 @@ class PortDispatcher(object):
                 topology_version,
             )
             receipt = (result.payload or {}).get("receipt", {})
+            if not any(code in (Reason.NO_CAPACITY, Reason.CONTAINER_REFUSED)
+                       for code in result.reason_codes()):
+                all_refused = False
             # 一面接收后结束本轮；部分接收的余量下轮继续尝试六面。
             # 不确定时立即停下，交由 PortRunner 设置待核对标记。
             if int(receipt.get("moved", 0) or 0) > 0 or receipt.get("status") == "uncertain":
@@ -2725,32 +2810,66 @@ class PortDispatcher(object):
         else:
             batch.reason = ""
         result.payload["batch"] = batch.to_dict()
+        if all_refused and not moved and batch.resource_key.is_fluid() and batch.staged < batch.requested:
+            result.payload["top_up_allowed"] = True
         return result
+
+    def _template_transfer_limit(self, state, resource_key):
+        # type: (PortState, ResourceKey) -> int
+        limit = state.config.effective_limit(self.ports.policy)
+        if resource_key is not None and resource_key.is_fluid():
+            return limit * MICRO_UNITS_PER_UNIT
+        return limit
 
     def _template_return(self, state, request_id, topology_version):
         # type: (PortState, str, object) -> object
-        """只从第二行回流槽搬入网络，并发布外部产物回流回执。"""
+        """从第二行物品回流槽或 8000 mB 流体回流槽搬入网络，发布外部产物回流回执。"""
         adapter = self.ports.container_at(state.node_key)
-        if adapter is None:
-            return None
-        slot_count = adapter.slots_count()
-        if slot_count is None:
-            return None
-        for slot in range(TEMPLATE_PATTERN_SLOT_COUNT.value,
-                          min(slot_count, TEMPLATE_CONTAINER_SLOT_COUNT.value)):
-            endpoint = self.ports.supply_view(state, slot)
-            if endpoint is None:
-                return None
-            view = endpoint.slot_view()
-            if view["key"] is None or view["count"] <= 0:
-                continue
-            take = min(view["count"], state.config.effective_limit(self.ports.policy))
-            return self._pump(request_id, view["key"], take, endpoint, self.network,
-                              ORIGIN_EXTERNAL, topology_version)
+        slot_count = adapter.slots_count() if adapter is not None else None
+        if slot_count is not None:
+            for slot in range(TEMPLATE_PATTERN_SLOT_COUNT.value,
+                              min(slot_count, TEMPLATE_CONTAINER_SLOT_COUNT.value)):
+                endpoint = self.ports.supply_view(state, slot)
+                if endpoint is None:
+                    break
+                view = endpoint.slot_view()
+                if view["key"] is None or view["count"] <= 0:
+                    continue
+                take = min(view["count"], self._template_transfer_limit(state, view["key"]))
+                space = self.network.probe_space(view["key"], take)
+                if space == 0:
+                    continue
+                if space is not None:
+                    take = min(take, int(space))
+                if take <= 0:
+                    continue
+                return self._pump(request_id, view["key"], take, endpoint, self.network,
+                                  ORIGIN_EXTERNAL, topology_version)
+        fluid_return = self.ports.template_fluid_return_endpoint(state)
+        if fluid_return is not None:
+            for _, entry in fluid_return.adapter.entries():
+                if entry.count <= 0 or not entry.resource_key.is_fluid():
+                    continue
+                take = min(
+                    entry.count,
+                    self._template_transfer_limit(state, entry.resource_key),
+                )
+                space = self.network.probe_space(entry.resource_key, take)
+                if space == 0:
+                    continue
+                if space is not None:
+                    take = min(take, int(space))
+                if take <= 0:
+                    continue
+                return self._pump(
+                    request_id, entry.resource_key, take, fluid_return, self.network,
+                    ORIGIN_EXTERNAL, topology_version,
+                )
         return None
 
-    def stage_batch(self, state, key, count, op_id, request_id, topology_version=None):
-        # type: (PortState, ResourceKey, int, str, str, object) -> CommandResult
+    def stage_batch(self, state, key, count, op_id, request_id, topology_version=None,
+                    expected_staged=None):
+        # type: (PortState, ResourceKey, int, str, str, object, object) -> CommandResult
         """成批备料：网络 -> 中转位（06-07 的投料入口，由 09 调用）。
 
         调用方给出 `op_id`，因此**同一次备料重发不会备第二遍**——
@@ -2758,8 +2877,16 @@ class PortDispatcher(object):
         """
         if state.is_held():
             return CommandResult.blocked(request_id, [BlockReason(state.hold, state.hold_detail)])
-        batch = BatchState(op_id, key, count)
-        state.batch = batch
+        if expected_staged is None:
+            batch = BatchState(op_id, key, count)
+            state.batch = batch
+        else:
+            batch = state.batch
+            if (batch is None or batch.op_id != op_id or batch.resource_key != key
+                    or not key.is_fluid() or batch.staged != expected_staged
+                    or count > batch.requested - batch.staged):
+                return CommandResult.stale(request_id, [BlockReason(
+                    Reason.STALE_VERSION, "待追加的流体批次已经变化")])
         buffer_endpoint = self.ports.buffer_endpoint(state, op_id, ORIGIN_INTERNAL)
         if buffer_endpoint is None:
             return CommandResult.blocked(
@@ -2771,7 +2898,7 @@ class PortDispatcher(object):
         )
         moved = int((result.payload or {}).get("receipt", {}).get("moved", 0) or 0)
         self.ports.hold_if_uncertain(state, result.payload.get("receipt") or {})
-        batch.staged = moved
+        batch.staged += moved
         if not batch.is_complete():
             batch.reason = "备料未完成，批次已保留"
         result.payload["batch"] = batch.to_dict()

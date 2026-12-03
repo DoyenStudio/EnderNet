@@ -1209,14 +1209,19 @@ class TerminalActions(object):
             )
 
         key, _item = encode_template_item(definition, name_of=self.templates.name_of)
-        room = self.templates.room_for(state, RESULT_SLOT, key)
         result = state.slots.entry(RESULT_SLOT)
+        if (result is not None and result[0] != key and
+                any(stack.is_fluid() for stack in definition.inputs + definition.outputs)):
+            legacy_key, _item = encode_template_item(
+                definition, name_of=self.templates.name_of, legacy_fluid_lore=True)
+            if result[0] == legacy_key:
+                key = legacy_key
         if result is not None and result[0] != key:
             return self._reject(
                 command, Reason.SLOT_OCCUPIED,
                 "无法与输出槽内的样板堆叠，请先取出",
             )
-        if room < self.template_policy.encode_output_count:
+        if self.templates.room_for(state, RESULT_SLOT, key) < self.template_policy.encode_output_count:
             return self._reject(
                 command, Reason.NO_CAPACITY, "输出槽放不下这一块样板",
             )

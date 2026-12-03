@@ -894,8 +894,8 @@ class TemplateStore(object):
 
 # -- 样板 → 物品 ------------------------------------------------------------
 
-def encode_template_item(definition, item_id=None, name_of=None):
-    # type: (object, str, object) -> tuple
+def encode_template_item(definition, item_id=None, name_of=None, legacy_fluid_lore=False):
+    # type: (object, str, object, bool) -> tuple
     """把一份样板编成一件引擎物品。返回 `(ResourceKey, 引擎物品字典)`。
 
     **默认的物品标识恒为工厂样板**（`definitions.TEMPLATE_PANEL_ITEM_ID`），
@@ -915,7 +915,7 @@ def encode_template_item(definition, item_id=None, name_of=None):
         item_id = TEMPLATE_PANEL_ITEM_ID
     user_data = patterns.write_pattern(None, definition)
     # 配方说明只写 Lore，不覆盖引擎原生物品名称/提示。
-    tips = patterns.describe_tip(definition, name_of)
+    tips = patterns.describe_tip(definition, name_of, legacy_fluid_lore)
     user_data["display"] = {"Lore": [
         line.encode("utf-8") if bytes is str else line
         for line in tips.split(u"\n")

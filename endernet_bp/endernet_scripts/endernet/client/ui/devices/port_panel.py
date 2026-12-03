@@ -113,8 +113,30 @@ def _format_summary_text(item_id, summary, max_units=16):
     return unicode_text.encode("utf-8")
 
 
+class PortConfigPanelBase(ProxyPanelBase):
+    """Subscribe to the authoritative configuration for this screen's device."""
+
+    def _attach_models(self, device_ref, client):
+        model = port_config_model.PortConfigModel(device_ref)
+        self.port_config = model
+
+        def on_config(envelope, message):
+            if (message is not None and message.kind == MSG_PORT_CONFIG
+                    and client.has_session() and envelope.session_id == client.session_id
+                    and self.port_config is model and model.apply(message)):
+                self._refresh_controls()
+
+        client.on_message(on_config)
+
+    def _refresh_controls(self):
+        """Read-only screens use JSON bindings refreshed by the engine."""
+
+    def _detach_models(self):
+        self.port_config = None
+
+
 class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMixin,
-                        ProxyPanelBase):
+                        PortConfigPanelBase):
     """物品接口屏的配置半边。子类用类属性描述差异，**不重写方法**。"""
 
     #: 名单与逐槽选物品要看网络库存，因此仍开物品视图。
@@ -163,13 +185,12 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
     # -- 模型装配 ------------------------------------------------------
 
     def _attach_models(self, device_ref, client):
-        self.port_config = port_config_model.PortConfigModel(device_ref)
+        PortConfigPanelBase._attach_models(self, device_ref, client)
         self.stock = TerminalCache(client=client)
         self.settings = None
         self.controls = {}
         self.missing = set()
         self.draft = None
-        client.on_message(self._make_config_handler(client))
 
     def _detach_models(self):
         self._close_settings()
@@ -178,27 +199,6 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         self.settings = None
         self.controls = {}
         self.draft = None
-
-    def _make_config_handler(self, client):
-        # type: (object) -> object
-        """只喂给创建回调时那个模型，拒绝失效会话与旧屏的迟到推送。
-
-        与 `DeviceStatusBindingsMixin._make_status_handler` 逐条同形：会话号
-        由客户端校验，设备代次由模型校验，模型身份按引用比对。
-        """
-        model = self.port_config
-
-        def on_config_message(envelope, message):
-            # type: (object, object) -> None
-            if message is None or message.kind != MSG_PORT_CONFIG:
-                return
-            if not client.has_session() or envelope.session_id != client.session_id:
-                return
-            if model is not None and self.port_config is model:
-                if model.apply(message):
-                    self._refresh_controls()
-
-        return on_config_message
 
     # -- 每帧 ----------------------------------------------------------
 

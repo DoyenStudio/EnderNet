@@ -453,6 +453,30 @@ class TestCellEditing(Fixture):
 
 class TestEncode(Fixture):
 
+    def test_old_fluid_lore_merges_only_for_exact_recipe_and_item_data(self):
+        water = ResourceKey.fluid("minecraft:water")
+        self.send({"action": "template_mode", "target": "factory"})
+        self.fill_source((0, water, 1000))
+        self.fill_outputs((0, STICK, 1))
+        self.put_factory(3)
+        self.assertTrue(self.send({"action": "template_encode"}).is_applied())
+        current = self.slots.key_at(RESULT_SLOT)
+        data = current.raw_identity["user_data"]
+        data["display"]["Lore"] = [
+            "§r§f制作： minecraft:stick", "§r§f使用：", "§r§7 - minecraft:waterx1000"]
+        old = ResourceKey.item(TEMPLATE_PANEL_ITEM_ID, user_data=data)
+        self.slots.set_slot(RESULT_SLOT, old, 1)
+        self.assertTrue(self.send({"action": "template_encode"}).is_applied())
+        self.assertEqual((old, 2), self.slots.entry(RESULT_SLOT))
+
+        self.fill_source((0, water, 999))
+        self.assertEqual([Reason.SLOT_OCCUPIED], self.reasons(self.send({"action": "template_encode"})))
+        self.fill_source((0, water, 1000))
+        data["extra"] = "player data"
+        self.slots.set_slot(RESULT_SLOT, ResourceKey.item(TEMPLATE_PANEL_ITEM_ID, user_data=data), 1)
+        self.assertEqual([Reason.SLOT_OCCUPIED], self.reasons(self.send({"action": "template_encode"})))
+        self.assertEqual(1, self.slots.count_at(INPUT_SLOT))
+
     def craftable(self, mode="crafting", input_count=1):
         """摆一份能编出东西的配置，并在输入槽放 `input_count` 块工厂样板。"""
         if mode != "crafting":

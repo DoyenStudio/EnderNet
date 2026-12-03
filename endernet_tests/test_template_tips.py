@@ -75,3 +75,43 @@ class TestTemplateTips(unittest.TestCase):
         self.assertEqual("花岗岩", resource_display_name(
             ResourceKey.item("minecraft:stone", 1), item_factory=FakeItem))
         self.assertEqual([("minecraft:stone", 1)], calls)
+
+    def test_fluid_inputs_and_outputs_format_millibucket_tips_and_localized_names(self):
+        lubricant = ResourceKey.fluid("skybluetech:lubricant")
+        iron = ResourceKey.item("minecraft:iron_ingot")
+        rod = ResourceKey.item("skybluetech:iron_stick")
+        hydrogen = ResourceKey.fluid("skybluetech:hydrogen")
+        names = {lubricant: "润滑油", iron: "铁锭", rod: "铁棒", hydrogen: "氢气"}
+        press_def = PatternDefinition(
+            MODE_FACTORY,
+            [PatternStack(lubricant, 10), PatternStack(iron, 1)],
+            [PatternStack(rod, 2)],
+        )
+        _key, data = encode_template_item(press_def, name_of=names.__getitem__)
+        self.assertEqual(
+            "§r§f制作： 铁棒\n§r§f使用：\n§r§7 - 润滑油 10mB\n§r§7 - 铁锭x1",
+            "\n".join(data["userData"]["display"]["Lore"]),
+        )
+        fluid_out_def = PatternDefinition(
+            MODE_FACTORY,
+            [PatternStack(lubricant, 500)],
+            [PatternStack(hydrogen, 1000)],
+        )
+        _key, data = encode_template_item(fluid_out_def, name_of=names.__getitem__)
+        self.assertEqual(
+            "§r§f制作： 氢气 1000mB\n§r§f使用：\n§r§7 - 润滑油 500mB",
+            "\n".join(data["userData"]["display"]["Lore"]),
+        )
+
+        class FakeFluidItem(object):
+            def __init__(self, name, aux):
+                self.name = name
+                self.aux = aux
+
+            def GetBasicInfo(self):
+                if self.name == "skybluetech:lubricant":
+                    return types.SimpleNamespace(itemName="润滑油")
+                raise RuntimeError("missing")
+
+        self.assertEqual("润滑油", resource_display_name(lubricant, item_factory=FakeFluidItem))
+        self.assertEqual("skybluetech:hydrogen", resource_display_name(hydrogen, item_factory=FakeFluidItem))

@@ -34,6 +34,7 @@ from .port_panel import (
     SETTINGS_MODE_TEXT,
     SUMMARY_BUTTON,
     ItemPortPanelBase,
+    PortConfigPanelBase,
 )
 from .proxy_panel import ProxyPanelBase
 from ..windows.select_item import WINDOW_ATTRIBUTE, show_select_item_window
@@ -185,12 +186,14 @@ class BusItemInputPanel(ItemPortPanelBase):
 
 
 @RegistToolDeltaScreen("endernet_bus_template_io.main", is_proxy=True)
-class BusTemplatePanel(ProxyPanelBase):
-    """总线样板接口（`endernet:bus_template_io`）。
+class BusTemplatePanel(PortConfigPanelBase):
+    """样板与产物使用原生容器，投料缓冲读服务端摘要。"""
 
-    界面画了 9×2 的格，而方块容器是 9——这条差异记在该界面的 UI 文档里，
-    **本轮不碰**（改格数属界面结构，不属脚本侧微调）。
-    """
+    @Binder.binding(Binder.BF_BindString, "#EnderNetTemplatePort.buffer_summary")
+    def buffer_summary(self):
+        model = self.port_config
+        summary = model.buffer_summary if model is not None else None
+        return summary.encode("utf-8") if summary and not isinstance(summary, str) else summary or ""
 
 
 @RegistToolDeltaScreen("endernet_assemble_chamber.main", is_proxy=True)
