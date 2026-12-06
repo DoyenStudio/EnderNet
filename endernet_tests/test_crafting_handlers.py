@@ -42,7 +42,7 @@ BIRCH = ResourceKey.item("minecraft:birch_planks")
 STICK = ResourceKey.item("minecraft:stick")
 LOG = ResourceKey.item("minecraft:oak_log")
 
-CRAFTING_TERMINAL = u"endernet:crafting_terminal_panel"
+CRAFTING_TERMINAL = u"endernet:crafting_terminal"
 
 
 # -- 替身 ------------------------------------------------------------------
@@ -230,7 +230,7 @@ class Fixture(unittest.TestCase):
 
 class TestFill(Fixture):
 
-    medium_model = "endernet:softdisk_4k"
+    medium_model = "endernet:softdisk_high"
 
     def setUp(self):
         Fixture.setUp(self)
@@ -307,10 +307,10 @@ class TestFill(Fixture):
         self.assertEqual(13, self.service.query(PLANKS)["stored"])
 
     def test_rate_limited_extraction_is_still_evenly_shared(self):
-        self.stand.seed(PLANKS, 32)
+        self.stand.seed(PLANKS, 36)
         self.service.advance_clock(self.stand.next_tick + 10)
         self.service.commit_extract("use_quota", BIRCH, 16)
-        self.service.commit_extract("use_more_quota", PLANKS, 13)
+        self.service.commit_extract("use_more_quota", PLANKS, 17)
         self.grid.set_slot(0, PLANKS, 1)
         self.grid.set_slot(3, PLANKS, 1)
         result = self.fill()

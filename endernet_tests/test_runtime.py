@@ -36,7 +36,7 @@ from endernet.server.persistence.repository import MemoryRepository
 from endernet.server.runtime.events import NormalizedEvent
 
 BB8 = "endernet:network_baseband_8"
-TINY = "endernet:tiny_network_endpoint"
+TINY = "endernet:tiny_network_controller"
 DRIVER = "endernet:storage_driver"
 
 

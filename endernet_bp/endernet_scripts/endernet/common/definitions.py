@@ -41,6 +41,10 @@ import math
 
 from .materials import (
     CHARGER_ID,
+    HOT_PRESS_ID,
+    HOT_PRESS_POWER,
+    MEDIUM_FABRICATOR_ID,
+    MEDIUM_FABRICATOR_POWER,
     GENERATOR_ID,
     INFUSER_ID,
     INSCRIBER_ID,
@@ -781,7 +785,7 @@ TUNNEL_CAPACITY_QUARTERS = Value(
 
 TUNNEL_PART_ID = "endernet:p2p_network_tunnel"
 #: 末影网络控制器（2026-11-18）：3 档，在小型控制器之上再控制无线设备。
-ENDER_CONTROLLER_ID = "endernet:ender_network_endpoint"
+ENDER_CONTROLLER_ID = "endernet:ender_network_controller"
 WIRELESS_CONNECTOR_ID = "endernet:wireless_connector"
 
 #: 无线连接器配对的最远距离（格，两台方块中心的直线距离）。只连同一维度。
@@ -869,8 +873,8 @@ ASSEMBLE_CHAMBER_SLOT_COUNT = Value(
 # -- 存货口／取货口／内存槽／流体口的容器格数（2026-09-29 User 定案）---------
 #: 主动物品口按视线六向放置；只连接朝向的一面，不扫描其他邻面。
 SIX_WAY_ITEM_PORTS = frozenset((
-    "endernet:bus_item_input_io",
-    "endernet:bus_item_output_io",
+    "endernet:bus_item_input",
+    "endernet:bus_item_output",
 ))
 
 #
@@ -891,7 +895,7 @@ SIX_WAY_ITEM_PORTS = frozenset((
 #: 物品存货口的缓冲槽数。
 #:
 #: **2026-09-29 由 9 改为 5。** 改前三处不一致：`blocks.md` 写 9、
-#: `plans/ui/bus_item_input_io.md` 写「9×1」「业务槽号 0–8」，
+#: `plans/ui/bus_item_input.md` 写「9×1」「业务槽号 0–8」，
 #: 而界面 JSON 的 `cached_slots/container_grid` 是 `grid_dimensions = [5, 1]`。
 #: User 定**以界面为准**，两份文档随之改成 5。
 #:
@@ -912,7 +916,7 @@ ITEM_INTAKE_PORT_SLOT_COUNT = Value(
 )
 
 #: 物品取货口的缓存槽数。**三处本来就一致**（`blocks.md`「5 个内部真实物品
-#: 缓存槽」、`plans/ui/bus_item_output_io.md`「业务槽号 0–4」、
+#: 缓存槽」、`plans/ui/bus_item_output.md`「业务槽号 0–4」、
 #: 界面 JSON `grid_dimensions = [5, 1]`），这条只是把它收进单一来源表。
 #:
 #: **两端现在都认这 5 格。** 领域层那半边于 2026-09-29 补上（11-07 的 C1）：
@@ -974,18 +978,35 @@ PICKUP_FILTER_LIMIT = Value(
 )
 
 
-# -- 介质表（items.md）-----------------------------------------------------
+# -- 介质表（items.md / .claude/20-storage-medium-redesign.md）---------------
+#
+# 代际交叠体系（G1–G6；G7 奇点多方块另见 .claude/21）：
+# 彻底摆脱 AE2 的 1k/4k/16 命名痕迹，全部采用语义化 ID。
 
 MEDIUMS = (
+    # G1 磁带（起步过渡 + 大宗冷归档支线）
     MediumSpec("endernet:singleside_tape", "小型单面磁带", 12, 1728, 4, 4),
-    MediumSpec("endernet:doubleside_tape", "小型双面磁带", 24, 3456, 4, 4),
-    MediumSpec("endernet:database_compressed_tape", "数据库高密磁带", 64, 2 ** 30, 64, 64),
-    MediumSpec("endernet:softdisk_1k", "1K软盘", 32, 1728, 16, 16),
-    MediumSpec("endernet:softdisk_4k", "4K软盘", 32, 5120, 32, 32),
-    MediumSpec("endernet:harddisk_1k", "1K硬盘", 64, 4096, 24, 16),
-    MediumSpec("endernet:harddisk_4k", "4K硬盘", 64, 2 ** 16, 32, 24),
-    # items.md 中标识即为 harddisk_16（不是 harddisk_16k），保持原样不改拼写。
-    MediumSpec("endernet:harddisk_16", "16K硬盘", 64, 2 ** 18, 48, 32),
+    MediumSpec("endernet:doubleside_tape", "小型双面磁带", 24, 3456, 6, 6),
+    MediumSpec("endernet:archive_tape", "高密归档磁带", 8, 1048576, 24, 12),
+    # G2 软盘（首次速度与类型质变，与双面磁带交叠）
+    MediumSpec("endernet:softdisk_standard", "标准软盘", 32, 3072, 24, 24),
+    MediumSpec("endernet:softdisk_high", "高密软盘", 40, 8192, 36, 36),
+    # G3 机械硬盘 HDD（中期大容量温存储，读快写慢 2:1；灯色分级 + MK3 加厚扩容）
+    MediumSpec("endernet:hdd_mk1", "标准机械硬盘", 64, 32768, 48, 24),
+    MediumSpec("endernet:hdd_mk2", "高密机械硬盘", 64, 131072, 64, 32),
+    MediumSpec("endernet:hdd_mk3", "扩容机械硬盘", 64, 524288, 96, 48),
+    # G4 固态硬盘 SSD（高频对称热存储 1:1，与 G3 交叠；灯色分级 + MK3 加厚扩容）
+    MediumSpec("endernet:ssd_mk1", "标准固态硬盘", 64, 131072, 128, 128),
+    MediumSpec("endernet:ssd_mk2", "高密固态硬盘", 64, 524288, 256, 256),
+    MediumSpec("endernet:ssd_mk3", "扩容固态硬盘", 64, 2097152, 512, 512),
+    # G5 光学全息盘（首次突破 64 种类型上限；黄/橙/加厚红灯三档）
+    MediumSpec("endernet:holodisk_mk1", "标准全息盘", 128, 1048576, 512, 384),
+    MediumSpec("endernet:holodisk_mk2", "高密全息盘", 192, 4194304, 768, 512),
+    MediumSpec("endernet:holodisk_mk3", "扩容全息盘", 256, 16777216, 1024, 768),
+    # G6 量子存储盘（单盘终极形态，对称高速 1:1；绿/冰蓝/加厚红灯三档）
+    MediumSpec("endernet:quantum_disk_mk1", "标准量子盘", 384, 16777216, 1536, 1536),
+    MediumSpec("endernet:quantum_disk_mk2", "高密量子盘", 512, 67108864, 2560, 2560),
+    MediumSpec("endernet:quantum_disk_mk3", "纠缠量子盘", 768, 268435456, 4096, 4096),
 )
 
 #: **已注册为游戏物品**的介质型号。
@@ -1042,14 +1063,17 @@ ITEM_MEMORIES = (
 
 # -- 样板表（items.md）-----------------------------------------------------
 
-#: 唯一工厂样板物品；两种模式均保存在编码中。
-#:
-#: **除堆叠上限外没有数值字段，这是有意的**：items.md 只给了标识、用途与堆叠
-#: 上限，凭空补别的（容量、耐久）就等于替 R09 定案。这里只有足以做出物品、
-#: 做出版本校验、以及判「这块样板该进哪台设备」的信息。
+#: 空样板与已写入配方的工厂样板；空样板未亮灯，写入后转为亮灯的工厂样板（具体模式记在 userData）。
 PATTERN_TEMPLATES = (
     TemplateSpec(
-        "endernet:factorical_template",
+        "endernet:blank_template",
+        "空样板",
+        PATTERN_MODE_FACTORY,
+        "在样板终端写入配方",
+        max_stack_size=64,
+    ),
+    TemplateSpec(
+        "endernet:encoded_template",
         "工厂样板",
         PATTERN_MODE_FACTORY,
         "记录合成或工厂配方",
@@ -1057,9 +1081,11 @@ PATTERN_TEMPLATES = (
     ),
 )
 
-#: 两种模式均使用工厂样板物品，具体模式读取 userData。
-TEMPLATE_PANEL_ITEM_ID = "endernet:factorical_template"
-ITEM_TEMPLATES = (TEMPLATE_PANEL_ITEM_ID,)
+#: 空白未编码样板（不亮灯，工作台合成、进创造栏）。
+BLANK_TEMPLATE_ITEM_ID = "endernet:blank_template"
+#: 已写入配方的样板（亮灯，由样板终端编码产出，不进创造栏；具体模式读取 userData）。
+TEMPLATE_PANEL_ITEM_ID = "endernet:encoded_template"
+ITEM_TEMPLATES = (BLANK_TEMPLATE_ITEM_ID, TEMPLATE_PANEL_ITEM_ID)
 
 #: 装配仓的实体槽位分区，UI 与执行层须遵守同一映射。
 ASSEMBLE_PATTERN_SLOTS = tuple(range(10, 19))
@@ -1073,7 +1099,7 @@ ASSEMBLE_PATTERN_SLOTS = tuple(range(10, 19))
 #: 装配仓与样板接口都在设备表里（`CATEGORY_ASSEMBLY` / `endernet:bus_template_io`）；
 #: 后者恰好也是**装配仓之外唯一**声明 `CAP_PATTERN_PROVIDER` 的方块。
 PATTERN_DEVICES = {
-    PATTERN_MODE_CRAFTING: frozenset(["endernet:assemble_chamber"]),
+    PATTERN_MODE_CRAFTING: frozenset(["endernet:assembly_chamber"]),
     PATTERN_MODE_FACTORY: frozenset(["endernet:bus_template_io"]),
 }
 
@@ -1098,19 +1124,19 @@ def devices_for_mode(mode):
 #:
 #: 值必须与 `@RegistToolDeltaScreen(...)` 注册的键**逐字相同**。
 TERMINAL_SCREENS = {
-    "endernet:common_terminal_panel": "endernet_common_terminal_panel.main",
-    "endernet:crafting_terminal_panel": "endernet_crafting_terminal_panel.main",
-    "endernet:template_terminal_panel": "endernet_template_terminal_panel.main",
-    "endernet:factoric_terminal_panel": "endernet_factoric_terminal_panel.main",
+    "endernet:common_terminal": "endernet_common_terminal_panel.main",
+    "endernet:crafting_terminal": "endernet_crafting_terminal_panel.main",
+    "endernet:template_terminal": "endernet_template_terminal_panel.main",
+    "endernet:factory_terminal": "endernet_factory_terminal_panel.main",
 }
 
 #: 没有容器的网络设备右键打开的信息屏（2026-11-18）：能量条与数据行。与终端同一条路——
 #: 服务端 `PushUIRequest` 推开，参数带 `device_ref`；与 `TERMINAL_SCREENS`、
 #: `CONTAINER_SCREENS` 都不相交。值与 `client/ui/devices/info_panels.py` 注册的键逐字相同。
 INFO_SCREENS = {
-    "endernet:dos_network_endpoint": "endernet_dos_network_endpoint.main",
-    "endernet:tiny_network_endpoint": "endernet_tiny_network_endpoint.main",
-    ENDER_CONTROLLER_ID: "endernet_ender_network_endpoint.main",
+    "endernet:dos_network_controller": "endernet_dos_network_controller.main",
+    "endernet:tiny_network_controller": "endernet_tiny_network_controller.main",
+    ENDER_CONTROLLER_ID: "endernet_ender_network_controller.main",
     "endernet:parallel_processor": "endernet_parallel_processor.main",
     "endernet:parallel_processor_connector": "endernet_parallel_processor_connector.main",
     "endernet:creative_energy_source": "endernet_creative_energy_source.main",
@@ -1140,12 +1166,12 @@ CONTAINER_SCREENS = {
     STORAGE_TRANSFER_ID: "endernet_storage_transfer.main",
     "endernet:bus_item_io": "endernet_bus_item_io.main",
     "endernet:memory_slot": "endernet_memory_slot.main",
-    "endernet:bus_fluid_input_io": "endernet_bus_fluid_input_io.main",
-    "endernet:bus_fluid_output_io": "endernet_bus_fluid_output_io.main",
-    "endernet:bus_item_output_io": "endernet_bus_item_output_io.main",
-    "endernet:bus_item_input_io": "endernet_bus_item_input_io.main",
+    "endernet:bus_fluid_input": "endernet_bus_fluid_input.main",
+    "endernet:bus_fluid_output": "endernet_bus_fluid_output.main",
+    "endernet:bus_item_output": "endernet_bus_item_output.main",
+    "endernet:bus_item_input": "endernet_bus_item_input.main",
     "endernet:bus_template_io": "endernet_bus_template_io.main",
-    "endernet:assemble_chamber": "endernet_assemble_chamber.main",
+    "endernet:assembly_chamber": "endernet_assembly_chamber.main",
     # 存储驱动器（11-07）。**屏幕是空的**——User 2026-10-03 裁定：介质的
     # 装卸与 Lore 刷新**暂不需要界面**，只保留服务端逻辑，因此本屏只有
     # 状态栏与详情弹窗（`ProxyPanelBase` 给的那两样），不接任何配置控件。
@@ -1156,6 +1182,8 @@ CONTAINER_SCREENS = {
     INFUSER_ID: "endernet_ender_infuser.main",
     CHARGER_ID: "endernet_resonance_charger.main",
     INSCRIBER_ID: "endernet_resonance_inscriber.main",
+    MEDIUM_FABRICATOR_ID: "endernet_resonance_medium_fabricator.main",
+    HOT_PRESS_ID: "endernet_resonance_hot_press.main",
     GENERATOR_ID: "endernet_resonance_generator.main",
 }
 
@@ -1181,7 +1209,7 @@ ORDER_MIN_CONTROLLER_TIER = 2
 DEVICES = (
     # --- 网络控制器分组：全组实例合计最多 1 个 ---
     DeviceDefinition(
-        "endernet:dos_network_endpoint",
+        "endernet:dos_network_controller",
         "DOS网络控制器",
         CATEGORY_CONTROLLER,
         bandwidth=BandwidthSpec(UNCONFIGURED),
@@ -1190,7 +1218,7 @@ DEVICES = (
         notes="1 档：只接网络基带，须贴着基带核心；只控制 1 档设备，不处理订单。",
     ),
     DeviceDefinition(
-        "endernet:tiny_network_endpoint",
+        "endernet:tiny_network_controller",
         "小型网络控制器",
         CATEGORY_CONTROLLER,
         bandwidth=BandwidthSpec(UNCONFIGURED),
@@ -1275,7 +1303,7 @@ DEVICES = (
         notes="blocks.md 未列耗能，归入 R10。",
     ),
     DeviceDefinition(
-        "endernet:bus_item_output_io",
+        "endernet:bus_item_output",
         "总线物品取货口",
         CATEGORY_BUS,
         min_controller_tier=2,
@@ -1284,7 +1312,7 @@ DEVICES = (
         capabilities=(CAP_ITEM_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_fluid_output_io",
+        "endernet:bus_fluid_output",
         "总线流体取货口",
         CATEGORY_BUS,
         min_controller_tier=2,
@@ -1293,7 +1321,7 @@ DEVICES = (
         capabilities=(CAP_FLUID_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_item_input_io",
+        "endernet:bus_item_input",
         "总线物品存货口",
         CATEGORY_BUS,
         min_controller_tier=2,
@@ -1302,7 +1330,7 @@ DEVICES = (
         capabilities=(CAP_ITEM_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_fluid_input_io",
+        "endernet:bus_fluid_input",
         "总线流体存货口",
         CATEGORY_BUS,
         min_controller_tier=2,
@@ -1347,24 +1375,24 @@ DEVICES = (
     ),
     # --- 终端 ---
     DeviceDefinition(
-        "endernet:common_terminal_panel",
-        "通用终端面板",
+        "endernet:common_terminal",
+        "通用终端",
         CATEGORY_TERMINAL,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:crafting_terminal_panel",
-        "合成终端面板",
+        "endernet:crafting_terminal",
+        "合成终端",
         CATEGORY_TERMINAL,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:template_terminal_panel",
-        "样板终端面板",
+        "endernet:template_terminal",
+        "样板终端",
         CATEGORY_TERMINAL,
         min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
@@ -1372,8 +1400,8 @@ DEVICES = (
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:factoric_terminal_panel",
-        "工厂终端面板",
+        "endernet:factory_terminal",
+        "工厂终端",
         CATEGORY_TERMINAL,
         min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
@@ -1414,7 +1442,7 @@ DEVICES = (
     ),
     # --- 工厂方块 ---
     DeviceDefinition(
-        "endernet:assemble_chamber",
+        "endernet:assembly_chamber",
         "装配仓",
         CATEGORY_ASSEMBLY,
         min_controller_tier=2,
@@ -1451,7 +1479,7 @@ DEVICES = (
     ),
     DeviceDefinition(
         GENERATOR_ID,
-        "谐振燃料发电机",
+        "谐振发电机",
         CATEGORY_ENERGY_INPUT,
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0)),
@@ -1482,6 +1510,24 @@ DEVICES = (
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0), Value(MACHINE_POWER)),
         notes="粉碎、压印、封装时从网络取 EN；不占带宽。",
+    ),
+    DeviceDefinition(
+        MEDIUM_FABRICATOR_ID,
+        "谐振介质封装机",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(MEDIUM_FABRICATOR_POWER)),
+        min_controller_tier=2,
+        notes="精密封装固态、全息与量子存储介质；需 2 级及以上控制器，加工时从网络取 64 EN/t，不占带宽。",
+    ),
+    DeviceDefinition(
+        HOT_PRESS_ID,
+        "谐振热压机",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(HOT_PRESS_POWER)),
+        min_controller_tier=2,
+        notes="高温烧结终界合金与光学基材，或压缩大宗物品为质量块；需 2 级及以上控制器，64 EN/t，不占带宽。",
     ),
     DeviceDefinition(
         "endernet:creative_energy_source",
@@ -1617,24 +1663,24 @@ def _terminal_part(part_id, label, panel_id):
 #: 网络，拓扑上只连宿主光缆；它的物品形态是同名的展示方块（2026-11-10 方案 B，放不下）。
 TERMINAL_PARTS = (
     _terminal_part(
-        "endernet:common_terminal_part",
-        "通用终端面板",
         "endernet:common_terminal_panel",
+        "通用终端面板",
+        "endernet:common_terminal",
     ),
     _terminal_part(
-        "endernet:crafting_terminal_part",
-        "合成终端面板",
         "endernet:crafting_terminal_panel",
+        "合成终端面板",
+        "endernet:crafting_terminal",
     ),
     _terminal_part(
-        "endernet:template_terminal_part",
-        "样板终端面板",
         "endernet:template_terminal_panel",
+        "样板终端面板",
+        "endernet:template_terminal",
     ),
     _terminal_part(
-        "endernet:factoric_terminal_part",
+        "endernet:factory_terminal_panel",
         "工厂终端面板",
-        "endernet:factoric_terminal_panel",
+        "endernet:factory_terminal",
     ),
 )
 
@@ -1716,7 +1762,7 @@ class DefinitionSet(object):
         "storage_driver.slot_count": STORAGE_DRIVER_SLOT_COUNT,
         "port.passive_slot_count": PASSIVE_PORT_SLOT_COUNT,
         "port.template_pattern_slot_count": TEMPLATE_PATTERN_SLOT_COUNT,
-        "assemble_chamber.slot_count": ASSEMBLE_CHAMBER_SLOT_COUNT,
+        "assembly_chamber.slot_count": ASSEMBLE_CHAMBER_SLOT_COUNT,
         "port.item_intake_slot_count": ITEM_INTAKE_PORT_SLOT_COUNT,
         "port.item_output_slot_count": ITEM_OUTPUT_PORT_SLOT_COUNT,
         "port.fluid_slot_count": FLUID_PORT_SLOT_COUNT,

@@ -12,7 +12,8 @@
         },
         "pattern": [
             "EXE",
-            "CBC"
+            "CBC",
+            "S S"
         ],
         "key": {
             "B": {
@@ -24,7 +25,11 @@
                 "data": 0
             },
             "E": {
-                "item": "endernet:ender_steel",
+                "item": "endernet:ender_steel_ingot",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
                 "data": 0
             },
             "X": {

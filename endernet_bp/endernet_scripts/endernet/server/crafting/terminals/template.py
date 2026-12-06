@@ -14,7 +14,7 @@
 
 ## 为什么真实槽不是引擎容器
 
-`endernet:template_terminal_panel` **没有方块容器组件**（不在
+`endernet:template_terminal` **没有方块容器组件**（不在
 `scripts/gen_blocks.py` 的 `CONTAINERS` 里），因此那两个「真实样板槽」在引擎
 侧根本不存在——`plans/ui/template_terminal_panel.md` 第 5 节写的「普通真实槽位
 存放」落不到引擎的容器交互上。它们由本模块按设备实例保存，一切进出都走命令

@@ -196,16 +196,37 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
         return on_info_message
 
-    def _render_info(self):
-        # type: () -> None
-        if self._info is None:
-            return
+    def _ensure_gauges(self):
+        # type: () -> DeviceInfoGauges
         if self._gauges is None:
             self._gauges = DeviceInfoGauges(
                 self, str(SCREEN_BASE_PATH) + "/window/root_panel/bg",
                 power=self.INFO_POWER, progress=self.INFO_PROGRESS,
                 summary=self.INFO_SUMMARY, rows=self.INFO_ROWS)
-        self._gauges.update(self._info)
+        return self._gauges
+
+    def _flush_screen(self):
+        # type: () -> None
+        screen_node = getattr(self, "_screen_node", None)
+        if screen_node is not None:
+            screen_node.UpdateScreen(True)
+
+    def _render_info(self):
+        # type: () -> None
+        if self._info is None:
+            return
+        if self._ensure_gauges().update(self._info):
+            self._flush_screen()
+
+    def _render_offline_info(self, reasons):
+        # type: (tuple) -> None
+        if not (self.INFO_POWER or self.INFO_PROGRESS or self.INFO_SUMMARY or self.INFO_ROWS):
+            return
+        self._info = None
+        if not hasattr(self, "GetElement"):
+            return
+        if self._ensure_gauges().update(None):
+            self._flush_screen()
 
     def _session_lost(self):
         # type: () -> bool
@@ -267,6 +288,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         if status is not None:
             status.mark_offline(reasons)
             self.status = status
+        self._render_offline_info(reasons)
 
     def _keepalive(self):
         # type: () -> None

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7磁带存储带基"
+                "value": "\n§7G1 磁带存储带基"
             }
         },
         "description": {

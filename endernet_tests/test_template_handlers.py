@@ -484,6 +484,25 @@ class TestEncode(Fixture):
                 self.assertEqual(
                     TEMPLATE_PANEL_ITEM_ID, self.slots.key_at(RESULT_SLOT).name)
 
+    def test_blank_template_encodes_into_lit_factory_template(self):
+        """输入槽放入空样板（不亮灯），写入配方后输出亮灯工厂样板。"""
+        from endernet.common.definitions import BLANK_TEMPLATE_ITEM_ID
+        blank = ResourceKey.item(BLANK_TEMPLATE_ITEM_ID)
+        self.inventory.slots[0] = (blank, 2)
+        put = self.send({
+            "action": "template_input_put",
+            "slot": 0,
+            "key": blank.to_dict(),
+        })
+        self.assertTrue(put.is_applied(), put.to_dict())
+        self.fill_source((0, PLANKS, 1), (3, PLANKS, 1))
+        encoded = self.send({"action": "template_encode"})
+        self.assertTrue(encoded.is_applied(), encoded.to_dict())
+        self.assertEqual(1, self.slots.count_at(INPUT_SLOT))
+        self.assertEqual(BLANK_TEMPLATE_ITEM_ID, self.slots.key_at(INPUT_SLOT).name)
+        self.assertEqual(1, self.slots.count_at(RESULT_SLOT))
+        self.assertEqual(TEMPLATE_PANEL_ITEM_ID, self.slots.key_at(RESULT_SLOT).name)
+
     def test_the_encoded_pattern_carries_the_configured_inputs(self):
         self.craftable()
         self.send({"action": "template_encode"})

@@ -48,11 +48,9 @@ class InfoPanelBase(ProxyPanelBase):
             return None
         return device_ref, params.get("dimension", 0)
 
-    def _go_offline(self):
+    def _render_offline_info(self, reasons):
         """会话开不了（没接网、没有控制器、网络不能运行）：状态栏标离线，信息屏写「离线」和原因，
         不让它空着。"""
-        reasons = self._refusal or ()
-        ProxyPanelBase._go_offline(self)
         self._info = OfflineInfo(reasons[0].get("detail") if reasons else "")
         self._render_info()
 
@@ -69,21 +67,22 @@ class InfoPanelBase(ProxyPanelBase):
             return
         if self.status is not None and self.status.popup_visible():
             self.status.close_popup()
+            self._notify_status_changed()
         else:
             self.RemoveUI()
 
 
-@RegistToolDeltaScreen("endernet_dos_network_endpoint.main")
+@RegistToolDeltaScreen("endernet_dos_network_controller.main")
 class DosNetworkEndpointPanel(InfoPanelBase):
     """DOS网络控制器。"""
 
 
-@RegistToolDeltaScreen("endernet_tiny_network_endpoint.main")
+@RegistToolDeltaScreen("endernet_tiny_network_controller.main")
 class TinyNetworkEndpointPanel(InfoPanelBase):
     """小型网络控制器。"""
 
 
-@RegistToolDeltaScreen("endernet_ender_network_endpoint.main")
+@RegistToolDeltaScreen("endernet_ender_network_controller.main")
 class EnderNetworkEndpointPanel(InfoPanelBase):
     """末影网络控制器。"""
 
@@ -110,9 +109,9 @@ class EnergyInputInterfacePanel(InfoPanelBase):
 
 #: `(方块 id, 屏类)`，与 `INFO_SCREENS` 对账。
 INFO_PANELS = (
-    ("endernet:dos_network_endpoint", DosNetworkEndpointPanel),
-    ("endernet:tiny_network_endpoint", TinyNetworkEndpointPanel),
-    ("endernet:ender_network_endpoint", EnderNetworkEndpointPanel),
+    ("endernet:dos_network_controller", DosNetworkEndpointPanel),
+    ("endernet:tiny_network_controller", TinyNetworkEndpointPanel),
+    ("endernet:ender_network_controller", EnderNetworkEndpointPanel),
     ("endernet:parallel_processor", ParallelProcessorPanel),
     ("endernet:parallel_processor_connector", ParallelProcessorConnectorPanel),
     ("endernet:creative_energy_source", CreativeEnergySourcePanel),

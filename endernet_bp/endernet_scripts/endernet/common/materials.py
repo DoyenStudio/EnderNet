@@ -1,10 +1,17 @@
 # coding=utf-8
-"""生存材料、生产机器与配方的单一数据源（materials.md）。
+"""生存材料、生产机器与配方的单一数据源（materials.md / .claude/20 / .claude/21）。
 
 配方分三张表：工作台 / 熔炉（`CRAFT_RECIPES`，生成进行为包）、生产机器（`MACHINE_RECIPES`，
 机器自己按表加工）、装配仓专用（`ASSEMBLY_RECIPES`，只给样板终端认，工作台做不出来）。
 
-存储介质照 AE2 的存储元件：每一类介质一种外壳（磁带、软盘、硬盘、高密磁带），介质 = 外壳 + 存储部件。
+2026-12-01 材料与存储介质改革：
+- 退役 AE2 式 4 合 1 递归存储组件（`storage_component_1k/4k/16k`），落成 G1–G6 代际交叠存储介质：
+  磁带 → 软盘（软磁圆片）→ 机械硬盘（末影钢碟片 + 精密磁头）→ 固态硬盘（谐振闪存阵）
+  → 光学全息盘（全息棱镜片，破 64 类上限）→ 量子存储盘（量子态晶格）。
+- 强化 T2–T3 工艺深度：新增 `终界合金锭`（哭泣黑曜石灌注，猪灵可量产）、`谐振稳态结晶`、
+  `算力核心`、`亚空间机壳`，将装配仓专用配方扩充至 4 条；并补充末影灌注器的紫水晶碎片催化量产配方。
+- 少量战略性引入终极稀有材料：`下界合金碎片`（3 级末影控制器）、`龙息`（末影控制器与 G6 纠缠阵列盘）、
+  `潜影壳`（G6 量子约束盒）、`下界之星`（G6 纠缠阵列盘），常规量产件全部保持除矿产外可自动化量产。
 """
 
 
@@ -19,38 +26,57 @@ class MaterialSpec(object):
 
 
 MATERIAL_ITEMS = (
+    # -- 基础晶体、粉尘与金属 --
     MaterialSpec("resonance_crystal", "谐振水晶", "末地谐振矿石产出，或由紫水晶灌注"),
     MaterialSpec("ender_dust", "末影粉", "末影灌注器燃料与合成材料"),
     MaterialSpec("charged_resonance_crystal", "充能谐振水晶", "充能后的谐振水晶"),
     MaterialSpec("resonance_glass", "谐振玻璃", "谐振光学玻璃"),
-    MaterialSpec("quartz_casing", "石英机壳", "基础设备外壳"),
-    MaterialSpec("ender_steel", "末影钢锭", "末影灌注钢锭"),
-    MaterialSpec("reinforced_casing", "强化机壳", "高阶设备外壳"),
+    MaterialSpec("quartz_casing", "石英机壳", "1级基础设备外壳"),
+    MaterialSpec("ender_steel_ingot", "末影钢锭", "末影灌注钢锭"),
+    MaterialSpec("reinforced_casing", "强化机壳", "2级高阶设备外壳"),
+    MaterialSpec("ender_alloy_ingot", "终界合金锭", "3级终界合金，由谐振热压机高温烧结"),
+    MaterialSpec("subspace_casing", "亚空间机壳", "仅限装配仓合成，3级顶级设备外壳"),
+    MaterialSpec("resonance_stabilizer_crystal", "谐振稳态结晶", "紫颂果与紫水晶烧结而成的稳态介质"),
+    MaterialSpec("quantum_glass_substrate", "量子玻璃基材", "谐振玻璃与黑曜石烧结的高强光学基材"),
+    MaterialSpec("dense_mass_cube", "致密质量块", "高密压缩的大宗物质载体，奇点与熵能燃料"),
+    MaterialSpec("hyper_mass_core", "超密质量核", "二次压缩的超高密度质量核"),
+    MaterialSpec("nanite_capsule", "纳米蜂群胶囊", "仅限装配仓合成，T4 多方块纳米精密组件"),
+    MaterialSpec("singularity_embryo", "奇点胚胎", "仅限装配仓合成，T4 终局多方块核心锁"),
     MaterialSpec("quartz_dust", "石英粉", "可烧制为硅"),
     MaterialSpec("silicon", "硅", "可压印为硅板"),
-    MaterialSpec("silicon_plate", "硅板", "芯片封装基板"),
-    MaterialSpec("magnetic_strip", "磁性带基", "磁带存储带基"),
+    MaterialSpec("silicon_plate", "硅板", "芯片封装与闪存基板"),
+    # -- 三类电路与芯片 --
     MaterialSpec("logic_circuit", "逻辑电路", "未封装的逻辑电路"),
     MaterialSpec("calculation_circuit", "运算电路", "未封装的运算电路"),
     MaterialSpec("engineering_circuit", "工程电路", "未封装的工程电路"),
     MaterialSpec("logic_chip", "逻辑芯片", "基础控制芯片"),
     MaterialSpec("calculation_chip", "运算芯片", "运算与存储芯片"),
     MaterialSpec("engineering_chip", "工程芯片", "高级工程芯片"),
-    MaterialSpec("network_core", "网络核心", "基础网络元件"),
+    # -- 功能核心与精密组件 --
+    MaterialSpec("network_core", "网络核心", "1级基础网络元件"),
     MaterialSpec("interface_core", "接口核心", "物流接口元件"),
     MaterialSpec("resonance_matrix", "谐振矩阵", "2级设备核心元件"),
+    MaterialSpec("processing_core", "算力核心", "高阶并行运算与大容量内存核心"),
     MaterialSpec("display_component", "显示组件", "终端显示组件"),
     MaterialSpec("fluid_seal", "流体密封组件", "流体接口密封件"),
     MaterialSpec("wireless_resonance_core", "无线谐振核心", "无线核心元件"),
     MaterialSpec("ender_wave_emitter", "终界波发射器", "仅限装配仓合成，3级与无线设备组件"),
-    MaterialSpec("tape_housing", "磁带外壳", "磁带空壳"),
-    MaterialSpec("softdisk_housing", "软盘外壳", "软盘空壳"),
-    MaterialSpec("harddisk_housing", "硬盘外壳", "硬盘空壳"),
-    MaterialSpec("database_tape_housing", "高密磁带外壳", "高密磁带空壳"),
-    MaterialSpec("storage_component_1k", "1K 存储组件", "1K 存储元件"),
-    MaterialSpec("storage_component_4k", "4K 存储组件", "4K 存储元件"),
-    MaterialSpec("storage_component_16k", "16K 存储组件", "16K 存储元件"),
-    MaterialSpec("archive_core", "高密归档核心", "高密磁带核心"),
+    # -- G1–G6 存储介质工艺件与外壳 --
+    MaterialSpec("magnetic_strip", "磁性带基", "G1 磁带存储带基"),
+    MaterialSpec("archive_core", "高密归档核心", "G1 支线大宗冷归档磁带核心"),
+    MaterialSpec("magnetic_disc", "软磁圆片", "G2 软盘磁性圆片"),
+    MaterialSpec("ender_steel_platter", "末影钢碟片", "G3 机械硬盘高密碟片"),
+    MaterialSpec("precision_read_head", "精密磁头", "G3 机械硬盘寻道读写组件"),
+    MaterialSpec("resonance_flash_array", "谐振闪存阵", "G4 固态硬盘高速闪存阵列"),
+    MaterialSpec("holographic_prism", "全息棱镜片", "仅限装配仓合成，G5 光学全息与3级光学组件"),
+    MaterialSpec("quantum_lattice", "量子态晶格", "仅限装配仓合成，G6 量子盘与终局算力基底"),
+    MaterialSpec("tape_housing", "磁带外壳", "G1 磁带空壳"),
+    MaterialSpec("archive_tape_housing", "高密磁带外壳", "G1 支线归档磁带空壳"),
+    MaterialSpec("softdisk_housing", "软盘外壳", "G2 软盘空壳"),
+    MaterialSpec("hdd_housing", "机械硬盘外壳", "G3 机械硬盘空壳"),
+    MaterialSpec("ssd_housing", "固态硬盘外壳", "G4 固态硬盘空壳"),
+    MaterialSpec("holodisk_housing", "全息盘盒", "G5 光学全息盘空壳"),
+    MaterialSpec("quantum_disk_housing", "量子约束盒", "G6 量子存储盘约束空壳"),
 )
 
 
@@ -65,14 +91,18 @@ class MachineSpec(object):
         self.tip = tip
 
 
-#: 充能器、压印机加工时从网络取的能量（EN/t）。设备表的耗能与 MEI 配方页都读这一个数。
+#: 充能器、压印机加工时从网络取的能量（EN/t）；硬盘装配机与压缩烧结机取更高一档功耗。设备表的耗能与 MEI 配方页都读这里。
 MACHINE_POWER = 32
+MEDIUM_FABRICATOR_POWER = 64
+HOT_PRESS_POWER = 64
 
 MACHINE_BLOCKS = (
-    MachineSpec("ender_infuser", "末影灌注器", 4, "消耗末影粉注入或催化材料，无需耗电"),
+    MachineSpec("ender_infuser", "末影灌注器", 4, "消耗末影粉注入材料，无需耗电"),
     MachineSpec("resonance_charger", "谐振充能器", 2, "耗能为材料充能（32 EN/t）"),
     MachineSpec("resonance_inscriber", "谐振压印机", 4, "粉碎、压印与封装材料（32 EN/t）"),
-    MachineSpec("resonance_generator", "谐振燃料发电机", 1, "烧煤或木炭向网络供电（64 EN/t，0u）"),
+    MachineSpec("resonance_medium_fabricator", "谐振介质封装机", 4, "精密封装固态、全息与量子存储介质（64 EN/t）"),
+    MachineSpec("resonance_hot_press", "谐振热压机", 4, "高温烧结终界合金与压缩大宗质量块（64 EN/t）"),
+    MachineSpec("resonance_generator", "谐振发电机", 1, "烧煤或木炭向网络供电（64 EN/t，0u）"),
 )
 ORE_BLOCKS = (("endernet:end_resonance_ore", "末地谐振矿石"),)
 ORE_ID = ORE_BLOCKS[0][0]
@@ -80,6 +110,8 @@ ORE_ID = ORE_BLOCKS[0][0]
 INFUSER_ID = "endernet:ender_infuser"
 CHARGER_ID = "endernet:resonance_charger"
 INSCRIBER_ID = "endernet:resonance_inscriber"
+MEDIUM_FABRICATOR_ID = "endernet:resonance_medium_fabricator"
+HOT_PRESS_ID = "endernet:resonance_hot_press"
 GENERATOR_ID = "endernet:resonance_generator"
 GENERATOR_RATE = 64  # EN/t
 FUEL_TICKS = 1600
@@ -89,8 +121,8 @@ GENERATOR_FUELS = (("minecraft:coal", 0), ("minecraft:coal", 1),
 INFUSER_FUEL = "endernet:ender_dust"
 #: 有模式的机器：模式按界面上按钮的顺序排，第一个是新放下的机器的模式。
 MACHINE_MODES = {
-    INFUSER_ID: ("infuse", "catalyze"),
     INSCRIBER_ID: ("grind", "press", "assemble"),
+    HOT_PRESS_ID: ("sinter", "compress"),
 }
 
 
@@ -107,37 +139,116 @@ class MachineRecipe(object):
         self.output = output if ":" in output else "endernet:" + output
         self.count = count
         self.duration_ticks = duration_ticks
-        # 灌注器烧末影粉（原料里写着），不从网络取能
-        self.power_en = 0 if self.machine == INFUSER_ID else MACHINE_POWER
+        # 灌注器烧末影粉（原料里写着），不从网络取能；硬盘装配机与压缩烧结机取 64 EN/t
+        if self.machine == INFUSER_ID:
+            self.power_en = 0
+        elif self.machine == MEDIUM_FABRICATOR_ID:
+            self.power_en = MEDIUM_FABRICATOR_POWER
+        elif self.machine == HOT_PRESS_ID:
+            self.power_en = HOT_PRESS_POWER
+        else:
+            self.power_en = MACHINE_POWER
 
 
 MACHINE_RECIPES = (
+    # -- 充能器 --
     MachineRecipe("charge_crystal", "resonance_charger", "charge", (("endernet:resonance_crystal", 1),), "charged_resonance_crystal"),
+    # -- 压印机：粉碎 --
     MachineRecipe("grind_quartz", "resonance_inscriber", "grind", (("minecraft:quartz", 1),), "quartz_dust", 2),
     MachineRecipe("grind_ender_pearl", "resonance_inscriber", "grind", (("minecraft:ender_pearl", 1),), "ender_dust", 2),
+    # -- 压印机：压印（三类电路、硅板、G2 软磁圆片、G3 末影钢碟片）--
     MachineRecipe("press_logic", "resonance_inscriber", "press", (("minecraft:gold_ingot", 1),), "logic_circuit"),
     MachineRecipe("press_calculation", "resonance_inscriber", "press", (("endernet:resonance_crystal", 1), ("minecraft:amethyst_shard", 1)), "calculation_circuit"),
     MachineRecipe("press_engineering", "resonance_inscriber", "press", (("minecraft:diamond", 1),), "engineering_circuit"),
     MachineRecipe("press_silicon", "resonance_inscriber", "press", (("endernet:silicon", 1),), "silicon_plate"),
+    MachineRecipe("press_magnetic_disc", "resonance_inscriber", "press", (("minecraft:iron_ingot", 1), ("endernet:ender_dust", 1)), "magnetic_disc", 2),
+    MachineRecipe("press_ender_steel_platter", "resonance_inscriber", "press", (("endernet:ender_steel_ingot", 1),), "ender_steel_platter"),
 ) + tuple(
+    # -- 压印机：封装（三类芯片）--
     MachineRecipe("assemble_" + kind, "resonance_inscriber", "assemble",
                   (("endernet:" + kind + "_circuit", 1), ("endernet:silicon_plate", 1), ("minecraft:redstone", 1)), kind + "_chip")
     for kind in ("logic", "calculation", "engineering")
 ) + (
-    # 灌注器：原料格 0 主料、格 1 末影粉、格 2 辅料
-    MachineRecipe("infuse_resonance_crystal", "ender_infuser", "infuse", (("minecraft:amethyst_shard", 2), (INFUSER_FUEL, 1)), "resonance_crystal"),
-    MachineRecipe("infuse_ender_steel", "ender_infuser", "infuse", (("minecraft:iron_ingot", 1), (INFUSER_FUEL, 1)), "ender_steel"),
-    MachineRecipe("infuse_network_core", "ender_infuser", "infuse", (("endernet:resonance_crystal", 1), (INFUSER_FUEL, 2), ("minecraft:redstone", 1)), "network_core"),
-    MachineRecipe("infuse_wireless_core", "ender_infuser", "infuse", (("endernet:network_core", 1), (INFUSER_FUEL, 4), ("minecraft:ender_eye", 1)), "wireless_resonance_core"),
-    # 催化：一片紫水晶碎片当晶种，再长出一片（紫水晶从此能量产）
-    MachineRecipe("catalyze_amethyst", "ender_infuser", "catalyze", (("minecraft:amethyst_shard", 1), (INFUSER_FUEL, 1)), "minecraft:amethyst_shard", 2, duration_ticks=200),
+    # -- 压印机：封装（G3 精密磁头、G4 谐振闪存阵）--
+    MachineRecipe("assemble_read_head", "resonance_inscriber", "assemble",
+                  (("minecraft:iron_ingot", 1), ("endernet:logic_chip", 1), ("endernet:charged_resonance_crystal", 1)),
+                  "precision_read_head"),
+    MachineRecipe("assemble_resonance_flash_array", "resonance_inscriber", "assemble",
+                  (("endernet:calculation_chip", 1), ("endernet:silicon_plate", 2), ("endernet:charged_resonance_crystal", 1)),
+                  "resonance_flash_array", duration_ticks=100),
+    # -- 灌注器：原料格 0 主料、格 1 末影粉、格 2 辅料（格 2 有无自然区分注入与紫水晶催化，免冲突）--
+    MachineRecipe("infuse_resonance_crystal", "ender_infuser", "infuse",
+                  (("minecraft:amethyst_shard", 2), (INFUSER_FUEL, 1)), "resonance_crystal"),
+    MachineRecipe("catalyze_amethyst", "ender_infuser", "infuse",
+                  (("minecraft:amethyst_shard", 1), (INFUSER_FUEL, 1), ("minecraft:quartz", 1)),
+                  "minecraft:amethyst_shard", 3, duration_ticks=160),
+    MachineRecipe("infuse_ender_steel_ingot", "ender_infuser", "infuse",
+                  (("minecraft:iron_ingot", 1), (INFUSER_FUEL, 1)), "ender_steel_ingot"),
+    MachineRecipe("infuse_network_core", "ender_infuser", "infuse",
+                  (("endernet:resonance_crystal", 1), (INFUSER_FUEL, 2), ("minecraft:redstone", 1)), "network_core"),
+    MachineRecipe("infuse_wireless_core", "ender_infuser", "infuse",
+                  (("endernet:network_core", 1), (INFUSER_FUEL, 4), ("minecraft:ender_eye", 1)),
+                  "wireless_resonance_core", duration_ticks=100),
+    # -- 谐振压缩烧结机：烧结（T3 终界合金、稳态结晶、量子玻璃基材）--
+    MachineRecipe("sinter_ender_alloy_ingot", "resonance_hot_press", "sinter",
+                  (("endernet:ender_steel_ingot", 2), ("minecraft:crying_obsidian", 1), ("minecraft:popped_chorus_fruit", 1)),
+                  "ender_alloy_ingot", 2, duration_ticks=120),
+    MachineRecipe("sinter_stabilizer_crystal", "resonance_hot_press", "sinter",
+                  (("minecraft:amethyst_shard", 2), (INFUSER_FUEL, 2), ("minecraft:popped_chorus_fruit", 1)),
+                  "resonance_stabilizer_crystal", duration_ticks=120),
+    MachineRecipe("sinter_quantum_glass_substrate", "resonance_hot_press", "sinter",
+                  (("endernet:resonance_glass", 2), ("endernet:charged_resonance_crystal", 1), ("minecraft:obsidian", 1)),
+                  "quantum_glass_substrate", 2, duration_ticks=120),
+    # -- 谐振压缩烧结机：压缩（废品大宗方块 → 致密质量块 → 超密质量核）--
+    MachineRecipe("compress_cobblestone", "resonance_hot_press", "compress",
+                  (("minecraft:cobblestone", 64),), "dense_mass_cube", duration_ticks=80),
+    MachineRecipe("compress_deepslate", "resonance_hot_press", "compress",
+                  (("minecraft:cobbled_deepslate", 64),), "dense_mass_cube", duration_ticks=80),
+    MachineRecipe("compress_netherrack", "resonance_hot_press", "compress",
+                  (("minecraft:netherrack", 64),), "dense_mass_cube", duration_ticks=80),
+    MachineRecipe("compress_obsidian", "resonance_hot_press", "compress",
+                  (("minecraft:obsidian", 16),), "dense_mass_cube", duration_ticks=80),
+    MachineRecipe("compress_hyper_mass", "resonance_hot_press", "compress",
+                  (("endernet:dense_mass_cube", 8), (INFUSER_FUEL, 4)), "hyper_mass_core", duration_ticks=120),
+    # -- 谐振介质封装机：格 0 外壳、格 1 介质核心件、格 2 主控/催化件（同代三档槽 2 互异，自动化 0 冲突）--
+    # G4 固态硬盘（MK1 白灯 / MK2 紫灯 / MK3 加厚品红灯）
+    MachineRecipe("fabricate_ssd_mk1", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:ssd_housing", 1), ("endernet:resonance_flash_array", 1), ("endernet:engineering_chip", 1)),
+                  "ssd_mk1", duration_ticks=120),
+    MachineRecipe("fabricate_ssd_mk2", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:ssd_housing", 1), ("endernet:resonance_flash_array", 2), ("endernet:processing_core", 1)),
+                  "ssd_mk2", duration_ticks=140),
+    MachineRecipe("fabricate_ssd_mk3", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:ssd_housing", 2), ("endernet:resonance_flash_array", 4), ("endernet:ender_alloy_ingot", 2)),
+                  "ssd_mk3", duration_ticks=160),
+    # G5 光学全息盘（MK1 黄灯 / MK2 橙金灯 / MK3 加厚赤红灯）
+    MachineRecipe("fabricate_holodisk_mk1", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:holodisk_housing", 1), ("endernet:holographic_prism", 1), ("endernet:charged_resonance_crystal", 2)),
+                  "holodisk_mk1", duration_ticks=160),
+    MachineRecipe("fabricate_holodisk_mk2", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:holodisk_housing", 1), ("endernet:holographic_prism", 2), ("endernet:resonance_stabilizer_crystal", 2)),
+                  "holodisk_mk2", duration_ticks=180),
+    MachineRecipe("fabricate_holodisk_mk3", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:holodisk_housing", 2), ("endernet:holographic_prism", 4), ("endernet:ender_wave_emitter", 1)),
+                  "holodisk_mk3", duration_ticks=200),
+    # G6 量子存储盘（MK1 翠绿灯 / MK2 冰蓝灯 / MK3 加厚赤红灯）
+    MachineRecipe("fabricate_quantum_disk_mk1", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:quantum_disk_housing", 1), ("endernet:quantum_lattice", 1), ("endernet:resonance_stabilizer_crystal", 2)),
+                  "quantum_disk_mk1", duration_ticks=200),
+    MachineRecipe("fabricate_quantum_disk_mk2", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:quantum_disk_housing", 1), ("endernet:quantum_lattice", 2), ("endernet:hyper_mass_core", 1)),
+                  "quantum_disk_mk2", duration_ticks=220),
+    MachineRecipe("fabricate_quantum_disk_mk3", "resonance_medium_fabricator", "fabricate",
+                  (("endernet:quantum_disk_housing", 1), ("endernet:quantum_lattice", 4), ("minecraft:nether_star", 1)),
+                  "quantum_disk_mk3", duration_ticks=240),
 )
 
 
 #: 加工模式的名字：机器界面与 MEI 配方页共用
 MODE_LABELS = {"charge": u"充能", "grind": u"粉碎", "press": u"压印",
-               "assemble": u"封装", "generate": u"燃料发电",
-               "infuse": u"注入", "catalyze": u"催化"}
+               "assemble": u"封装", "fabricate": u"介质封装",
+               "sinter": u"烧结", "compress": u"压缩",
+               "generate": u"燃料发电", "infuse": u"灌注"}
 
 
 def inputs_of_mode(machine, mode):
@@ -209,8 +320,9 @@ CRAFT_RECIPES = (
              "C": "endernet:resonance_crystal", "A": "minecraft:amethyst_shard"}),
     _shaped('quartz_casing_craft', 'endernet:quartz_casing', 1, ("IQI", "QRQ", "IQI"),
             {"I": "minecraft:iron_ingot", "Q": "minecraft:quartz", "R": "minecraft:redstone"}),
-    _shaped('reinforced_casing_craft', 'endernet:reinforced_casing', 1, ("E E", "CMC", "E E"),
-            {"E": "endernet:ender_steel", "C": "endernet:charged_resonance_crystal", "M": "endernet:quartz_casing"}),
+    _shaped('reinforced_casing_craft', 'endernet:reinforced_casing', 1, ("ECE", "SMS", "ECE"),
+            {"E": "endernet:ender_steel_ingot", "C": "endernet:charged_resonance_crystal",
+             "S": "endernet:silicon_plate", "M": "endernet:quartz_casing"}),
     CraftRecipe('silicon_craft', 'endernet:silicon', 1, (('endernet:quartz_dust', 1, 0),), 'furnace'),
     CraftRecipe('magnetic_strip_craft', 'endernet:magnetic_strip', 4, (('minecraft:paper', 2, 0), ('minecraft:iron_ingot', 1, 0), ('endernet:ender_dust', 1, 0)), 'crafting'),
     CraftRecipe('interface_core_craft', 'endernet:interface_core', 2, (('endernet:logic_chip', 1, 0), ('endernet:ender_dust', 1, 0), ('endernet:resonance_crystal', 1, 0)), 'crafting'),
@@ -234,24 +346,25 @@ CRAFT_RECIPES = (
              "M": "endernet:quartz_casing", "F": "minecraft:furnace"}),
     _shaped('network_wrench_craft', 'endernet:network_wrench', 1, ("I I", " C ", " I "),
             {"I": "minecraft:iron_ingot", "C": "endernet:resonance_crystal"}),
-    # -- 1 级：DOS网络控制器（网络核心代替芯片，入网前做得出）--
-    _shaped('dos_network_endpoint_craft', 'endernet:dos_network_endpoint', 1, (" Y ", "CNC", "GMG"),
-            {"Y": "minecraft:ender_eye", "C": "endernet:charged_resonance_crystal", "N": "endernet:network_core",
+    # -- 1 级：DOS网络控制器（网络核心代替芯片，用末影珍珠不锁下界要塞，入网前做得出）--
+    _shaped('dos_network_controller_craft', 'endernet:dos_network_controller', 1, (" P ", "CNC", "GMG"),
+            {"P": "minecraft:ender_pearl", "C": "endernet:charged_resonance_crystal", "N": "endernet:network_core",
              "G": "endernet:resonance_glass", "M": "endernet:quartz_casing"}),
     _shaped('network_baseband_8_craft', 'endernet:network_baseband_8', 1, ("EGE", "CMC", "R R"),
-            {"E": "endernet:ender_steel", "G": "endernet:resonance_glass", "C": "endernet:charged_resonance_crystal",
+            {"E": "endernet:ender_steel_ingot", "G": "endernet:resonance_glass", "C": "endernet:charged_resonance_crystal",
              "M": "endernet:quartz_casing", "R": "minecraft:redstone"}),
     _shaped('ender_glass_cable_craft', 'endernet:ender_glass_cable', 8, ("GCG", "   ", "   "),
             {"G": "endernet:resonance_glass", "C": "endernet:charged_resonance_crystal"}),
-    CraftRecipe('ender_cable_craft', 'endernet:ender_cable', 4, (('endernet:ender_glass_cable', 4, 0), ('minecraft:iron_ingot', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+    _shaped('ender_cable_craft', 'endernet:ender_cable', 4, ("GIG", "RGR", " G "),
+            {"G": "endernet:ender_glass_cable", "I": "minecraft:iron_ingot", "R": "minecraft:redstone"}),
     _shaped('storage_driver_craft', 'endernet:storage_driver', 1, ("GNG", "HMH", "   "),
             {"G": "endernet:resonance_glass", "N": "endernet:network_core", "H": _CHEST, "M": "endernet:quartz_casing"}),
-    CraftRecipe('common_terminal_part_craft', 'endernet:common_terminal_part', 1, (('endernet:display_component', 1, 0), ('endernet:ender_glass_cable', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
-    CraftRecipe('common_terminal_panel_craft', 'endernet:common_terminal_panel', 1, (('endernet:display_component', 1, 0), ('endernet:quartz_casing', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
-    _shaped('crafting_terminal_part_craft', 'endernet:crafting_terminal_part', 1, (" D ", "LTA", " C "),
+    CraftRecipe('common_terminal_panel_craft', 'endernet:common_terminal_panel', 1, (('endernet:display_component', 1, 0), ('endernet:ender_glass_cable', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+    CraftRecipe('common_terminal_craft', 'endernet:common_terminal', 1, (('endernet:display_component', 1, 0), ('endernet:quartz_casing', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+    _shaped('crafting_terminal_panel_craft', 'endernet:crafting_terminal_panel', 1, (" D ", "LTA", " C "),
             {"D": "endernet:display_component", "L": "endernet:logic_chip", "T": "minecraft:crafting_table",
              "A": "endernet:calculation_chip", "C": "endernet:ender_glass_cable"}),
-    _shaped('crafting_terminal_panel_craft', 'endernet:crafting_terminal_panel', 1, (" D ", "LTA", " M "),
+    _shaped('crafting_terminal_craft', 'endernet:crafting_terminal', 1, (" D ", "LTA", " M "),
             {"D": "endernet:display_component", "L": "endernet:logic_chip", "T": "minecraft:crafting_table",
              "A": "endernet:calculation_chip", "M": "endernet:quartz_casing"}),
     _shaped('transcriber_craft', 'endernet:transcriber', 1, ("HIH", "LML", " I "),
@@ -259,123 +372,171 @@ CRAFT_RECIPES = (
     _shaped('energy_input_interface_craft', 'endernet:energy_input_interface', 1, ("CAC", "RMR", "I I"),
             {"C": "endernet:charged_resonance_crystal", "A": "minecraft:amethyst_shard", "R": "minecraft:redstone",
              "M": "endernet:quartz_casing", "I": "minecraft:iron_ingot"}),
-    # 存储部件：四个低一档的合一个（照 AE2）
-    _shaped('storage_component_1k_craft', 'endernet:storage_component_1k', 1, ("RCR", "CLC", "RCR"),
-            {"R": "minecraft:redstone", "C": "endernet:resonance_crystal", "L": "endernet:logic_chip"}),
-    _shaped('storage_component_4k_craft', 'endernet:storage_component_4k', 1, ("KRK", "CAC", "KRK"),
-            {"K": "endernet:storage_component_1k", "R": "minecraft:redstone", "C": "endernet:charged_resonance_crystal",
-             "A": "endernet:calculation_chip"}),
-    _shaped('storage_component_16k_craft', 'endernet:storage_component_16k', 1, ("KRK", "CAC", "KRK"),
-            {"K": "endernet:storage_component_4k", "R": "minecraft:redstone", "C": "endernet:charged_resonance_crystal",
-             "A": "endernet:calculation_chip"}),
-    _shaped('archive_core_craft', 'endernet:archive_core', 1, ("KEK", "ESE", "KEK"),
-            {"K": "endernet:storage_component_16k", "E": "endernet:engineering_chip", "S": "minecraft:nether_star"}),
-    # 介质外壳：每一类介质一种，中间空着的那格是装存储部件的位置（照 AE2 的存储元件外壳）
+    # -- G1–G6 存储介质外壳（中间留空装介质核心，各代换工艺基底）--
     _shaped('tape_housing_craft', 'endernet:tape_housing', 1, (" P ", "I I", " P "),
             {"P": _PLANKS, "I": "minecraft:iron_ingot"}),
-    _shaped('softdisk_housing_craft', 'endernet:softdisk_housing', 1, (" P ", "I I", " P "),
-            {"P": "minecraft:paper", "I": "minecraft:iron_ingot"}),
-    _shaped('harddisk_housing_craft', 'endernet:harddisk_housing', 1, ("GEG", "R R", "III"),
+    _shaped('archive_tape_housing_craft', 'endernet:archive_tape_housing', 1, ("BIB", "E E", "BIB"),
+            {"B": "endernet:magnetic_strip", "I": "minecraft:iron_ingot", "E": "endernet:ender_steel_ingot"}),
+    _shaped('archive_core_craft', 'endernet:archive_core', 1, ("EME", "BXB", "EME"),
+            {"E": "endernet:ender_steel_ingot", "M": "endernet:engineering_chip", "B": "endernet:magnetic_strip",
+             "X": "endernet:resonance_matrix"}),
+    _shaped('softdisk_housing_craft', 'endernet:softdisk_housing', 1, (" P ", "I I", "RPR"),
+            {"P": "minecraft:paper", "I": "minecraft:iron_ingot", "R": "minecraft:redstone"}),
+    _shaped('hdd_housing_craft', 'endernet:hdd_housing', 1, ("GEG", "R R", "MMM"),
             {"G": "endernet:resonance_glass", "E": "endernet:engineering_chip", "R": "minecraft:redstone",
-             "I": "minecraft:iron_ingot"}),
-    _shaped('database_tape_housing_craft', 'endernet:database_tape_housing', 1, ("BYB", "E E", "BIB"),
-            {"B": "endernet:magnetic_strip", "Y": "minecraft:ender_eye", "E": "endernet:engineering_chip",
-             "I": "minecraft:iron_ingot"}),
-    # 介质 = 外壳 + 存储部件（两样东西，无序）
-    CraftRecipe('singleside_tape_craft', 'endernet:singleside_tape', 1, (('endernet:tape_housing', 1, 0), ('endernet:magnetic_strip', 1, 0)), 'crafting'),
-    CraftRecipe('doubleside_tape_craft', 'endernet:doubleside_tape', 1, (('endernet:tape_housing', 1, 0), ('endernet:magnetic_strip', 2, 0)), 'crafting'),
-    CraftRecipe('softdisk_1k_craft', 'endernet:softdisk_1k', 1, (('endernet:softdisk_housing', 1, 0), ('endernet:storage_component_1k', 1, 0)), 'crafting'),
-    CraftRecipe('softdisk_4k_craft', 'endernet:softdisk_4k', 1, (('endernet:softdisk_housing', 1, 0), ('endernet:storage_component_4k', 1, 0)), 'crafting'),
-    CraftRecipe('harddisk_1k_craft', 'endernet:harddisk_1k', 1, (('endernet:harddisk_housing', 1, 0), ('endernet:storage_component_1k', 1, 0)), 'crafting'),
-    CraftRecipe('harddisk_4k_craft', 'endernet:harddisk_4k', 1, (('endernet:harddisk_housing', 1, 0), ('endernet:storage_component_4k', 1, 0)), 'crafting'),
-    CraftRecipe('harddisk_16_craft', 'endernet:harddisk_16', 1, (('endernet:harddisk_housing', 1, 0), ('endernet:storage_component_16k', 1, 0)), 'crafting'),
-    CraftRecipe('database_compressed_tape_craft', 'endernet:database_compressed_tape', 1, (('endernet:database_tape_housing', 1, 0), ('endernet:archive_core', 1, 0)), 'crafting'),
+             "M": "endernet:ender_steel_ingot"}),
+    _shaped('ssd_housing_craft', 'endernet:ssd_housing', 1, ("GEG", "C C", "MSM"),
+            {"G": "endernet:resonance_glass", "E": "endernet:engineering_chip",
+             "C": "endernet:charged_resonance_crystal", "M": "endernet:ender_steel_ingot", "S": "endernet:silicon_plate"}),
+    _shaped('holodisk_housing_craft', 'endernet:holodisk_housing', 1, ("GSG", "A A", "GCG"),
+            {"G": "endernet:resonance_glass", "S": "endernet:resonance_stabilizer_crystal",
+             "A": "endernet:ender_alloy_ingot", "C": "endernet:charged_resonance_crystal"}),
+    _shaped('quantum_disk_housing_craft', 'endernet:quantum_disk_housing', 1, ("KDK", "G G", "AEA"),
+            {"K": "minecraft:shulker_shell", "D": "minecraft:dragon_breath", "A": "endernet:ender_alloy_ingot",
+             "G": "endernet:resonance_glass", "E": "endernet:engineering_chip"}),
+    # -- G1–G3 存储介质（工作台无序装配；G4 固态起改由「硬盘装配机」精密装配，见 MACHINE_RECIPES）--
+    # G1 磁带 + 冷归档支线
+    CraftRecipe('singleside_tape_craft', 'endernet:singleside_tape', 1,
+                (('endernet:tape_housing', 1, 0), ('endernet:magnetic_strip', 1, 0)), 'crafting'),
+    CraftRecipe('doubleside_tape_craft', 'endernet:doubleside_tape', 1,
+                (('endernet:tape_housing', 1, 0), ('endernet:magnetic_strip', 2, 0)), 'crafting'),
+    CraftRecipe('archive_tape_craft', 'endernet:archive_tape', 1,
+                (('endernet:archive_tape_housing', 1, 0), ('endernet:archive_core', 1, 0)), 'crafting'),
+    # G2 软盘
+    CraftRecipe('softdisk_standard_craft', 'endernet:softdisk_standard', 1,
+                (('endernet:softdisk_housing', 1, 0), ('endernet:magnetic_disc', 1, 0), ('endernet:logic_chip', 1, 0)), 'crafting'),
+    CraftRecipe('softdisk_high_craft', 'endernet:softdisk_high', 1,
+                (('endernet:softdisk_housing', 1, 0), ('endernet:magnetic_disc', 2, 0),
+                 ('endernet:calculation_chip', 1, 0), ('endernet:charged_resonance_crystal', 1, 0)), 'crafting'),
+    # G3 机械硬盘（MK1 标准 → MK2 高密 → MK3 加厚扩容）
+    CraftRecipe('hdd_mk1_craft', 'endernet:hdd_mk1', 1,
+                (('endernet:hdd_housing', 1, 0), ('endernet:ender_steel_platter', 1, 0), ('endernet:precision_read_head', 1, 0)), 'crafting'),
+    CraftRecipe('hdd_mk2_craft', 'endernet:hdd_mk2', 1,
+                (('endernet:hdd_housing', 1, 0), ('endernet:ender_steel_platter', 2, 0),
+                 ('endernet:precision_read_head', 1, 0), ('endernet:charged_resonance_crystal', 1, 0)), 'crafting'),
+    CraftRecipe('hdd_mk3_craft', 'endernet:hdd_mk3', 1,
+                (('endernet:hdd_housing', 2, 0), ('endernet:ender_steel_platter', 4, 0),
+                 ('endernet:precision_read_head', 2, 0), ('endernet:resonance_matrix', 1, 0)), 'crafting'),
     # -- 2 级：小型网络控制器（谐振矩阵是这一级的锁：芯片要接网的压印机，烈焰粉要下界要塞）--
+    _shaped('resonance_medium_fabricator_craft', 'endernet:resonance_medium_fabricator', 1, ("GEG", "PMP", "IXI"),
+            {"G": "endernet:resonance_glass", "E": "endernet:engineering_chip", "P": "minecraft:piston",
+             "M": "endernet:reinforced_casing", "I": "endernet:interface_core", "X": "endernet:resonance_matrix"}),
+    _shaped('resonance_hot_press_craft', 'endernet:resonance_hot_press', 1, ("PFP", "XMX", "EIE"),
+            {"P": "minecraft:piston", "F": "minecraft:furnace", "X": "endernet:resonance_matrix",
+             "M": "endernet:reinforced_casing", "E": "endernet:engineering_chip", "I": "endernet:interface_core"}),
     _shaped('resonance_matrix_craft', 'endernet:resonance_matrix', 1, ("LBL", "ANA", "CBC"),
             {"L": "endernet:logic_chip", "B": "minecraft:blaze_powder", "A": "endernet:calculation_chip",
              "N": "endernet:network_core", "C": "endernet:charged_resonance_crystal"}),
-    _shaped('tiny_network_endpoint_craft', 'endernet:tiny_network_endpoint', 1, (" G ", "XMX", "CNC"),
-            {"G": "endernet:resonance_glass", "X": "endernet:resonance_matrix", "M": "endernet:reinforced_casing",
-             "C": "endernet:charged_resonance_crystal", "N": "endernet:network_core"}),
-    _shaped('network_baseband_16_craft', 'endernet:network_baseband_16', 1, ("EXE", "CBC", "   "),
-            {"E": "endernet:ender_steel", "X": "endernet:resonance_matrix", "C": "endernet:charged_resonance_crystal",
-             "B": "endernet:network_baseband_8"}),
+    _shaped('processing_core_craft', 'endernet:processing_core', 1, ("LAL", "SXS", "CAC"),
+            {"L": "endernet:logic_chip", "A": "endernet:calculation_chip", "S": "endernet:silicon_plate",
+             "X": "endernet:resonance_matrix", "C": "endernet:charged_resonance_crystal"}),
+    _shaped('tiny_network_controller_craft', 'endernet:tiny_network_controller', 1, ("GNG", "XMX", "EBE"),
+            {"G": "endernet:resonance_glass", "N": "endernet:network_core", "X": "endernet:resonance_matrix",
+             "M": "endernet:reinforced_casing", "E": "endernet:engineering_chip", "B": "minecraft:blaze_powder"}),
+    _shaped('network_baseband_16_craft', 'endernet:network_baseband_16', 1, ("EXE", "CBC", "S S"),
+            {"E": "endernet:ender_steel_ingot", "X": "endernet:resonance_matrix", "C": "endernet:charged_resonance_crystal",
+             "B": "endernet:network_baseband_8", "S": "endernet:silicon_plate"}),
     # 总线同一个摆法：上放介质（箱子 / 流体密封组件），下放方向（漏斗收、活塞送、光缆双向）
 ) + tuple(
     _shaped(bus + '_craft', 'endernet:' + bus, 1, (" T ", "IMI", " W "),
             {"T": top, "I": "endernet:interface_core", "M": "endernet:quartz_casing", "W": way})
     for bus, top, way in (
-        ("bus_item_input_io", _CHEST, "minecraft:hopper"),
-        ("bus_item_output_io", _CHEST, "minecraft:piston"),
+        ("bus_item_input", _CHEST, "minecraft:hopper"),
+        ("bus_item_output", _CHEST, "minecraft:piston"),
         ("bus_item_io", _CHEST, "endernet:ender_glass_cable"),
-        ("bus_fluid_input_io", "endernet:fluid_seal", "minecraft:hopper"),
-        ("bus_fluid_output_io", "endernet:fluid_seal", "minecraft:piston"),
+        ("bus_fluid_input", "endernet:fluid_seal", "minecraft:hopper"),
+        ("bus_fluid_output", "endernet:fluid_seal", "minecraft:piston"),
         ("bus_fluid_io", "endernet:fluid_seal", "endernet:ender_glass_cable"),
     )
 ) + (
     _shaped('bus_template_io_craft', 'endernet:bus_template_io', 1, (" T ", "IMI", "SXS"),
-            {"T": _CHEST, "I": "endernet:interface_core", "M": "endernet:quartz_casing", "S": "endernet:silicon_plate",
+            {"T": _CHEST, "I": "endernet:interface_core", "M": "endernet:reinforced_casing", "S": "endernet:silicon_plate",
              "X": "endernet:resonance_matrix"}),
     _shaped('storage_transfer_craft', 'endernet:storage_transfer', 1, ("HPH", "IMI", "LXL"),
-            {"H": _CHEST, "P": "minecraft:hopper", "I": "endernet:interface_core", "M": "endernet:quartz_casing",
+            {"H": _CHEST, "P": "minecraft:hopper", "I": "endernet:interface_core", "M": "endernet:reinforced_casing",
              "L": "endernet:logic_chip", "X": "endernet:resonance_matrix"}),
-    _shaped('template_terminal_part_craft', 'endernet:template_terminal_part', 1, (" D ", "STX", " C "),
+    _shaped('template_terminal_panel_craft', 'endernet:template_terminal_panel', 1, (" D ", "STX", " C "),
             {"D": "endernet:display_component", "S": "endernet:silicon_plate", "T": "minecraft:crafting_table",
              "X": "endernet:resonance_matrix", "C": "endernet:ender_glass_cable"}),
-    _shaped('template_terminal_panel_craft', 'endernet:template_terminal_panel', 1, (" D ", "STX", " M "),
+    _shaped('template_terminal_craft', 'endernet:template_terminal', 1, (" D ", "STX", " M "),
             {"D": "endernet:display_component", "S": "endernet:silicon_plate", "T": "minecraft:crafting_table",
              "X": "endernet:resonance_matrix", "M": "endernet:quartz_casing"}),
-    _shaped('factoric_terminal_part_craft', 'endernet:factoric_terminal_part', 1, (" D ", "AXA", " C "),
-            {"D": "endernet:display_component", "A": "endernet:calculation_chip", "X": "endernet:resonance_matrix",
+    _shaped('factory_terminal_panel_craft', 'endernet:factory_terminal_panel', 1, (" D ", "PXP", " C "),
+            {"D": "endernet:display_component", "P": "endernet:processing_core", "X": "endernet:resonance_matrix",
              "C": "endernet:ender_glass_cable"}),
-    _shaped('factoric_terminal_panel_craft', 'endernet:factoric_terminal_panel', 1, (" D ", "AXA", " M "),
-            {"D": "endernet:display_component", "A": "endernet:calculation_chip", "X": "endernet:resonance_matrix",
+    _shaped('factory_terminal_craft', 'endernet:factory_terminal', 1, (" D ", "PXP", " M "),
+            {"D": "endernet:display_component", "P": "endernet:processing_core", "X": "endernet:resonance_matrix",
              "M": "endernet:quartz_casing"}),
-    _shaped('parallel_processor_connector_craft', 'endernet:parallel_processor_connector', 1, ("RAR", "LML", "   "),
+    _shaped('parallel_processor_connector_craft', 'endernet:parallel_processor_connector', 1, ("RAR", "LML", " S "),
             {"R": "minecraft:redstone", "A": "endernet:calculation_chip", "L": "endernet:ender_cable",
-             "M": "endernet:quartz_casing"}),
-    _shaped('parallel_processor_craft', 'endernet:parallel_processor', 1, ("CXC", "AMA", "   "),
-            {"C": "endernet:charged_resonance_crystal", "X": "endernet:resonance_matrix", "A": "endernet:calculation_chip",
-             "M": "endernet:reinforced_casing"}),
-    _shaped('memory_slot_craft', 'endernet:memory_slot', 1, ("GAG", "RMR", " H "),
+             "M": "endernet:reinforced_casing", "S": "endernet:silicon_plate"}),
+    _shaped('parallel_processor_craft', 'endernet:parallel_processor', 1, ("CPC", "AMA", "CXC"),
+            {"C": "endernet:charged_resonance_crystal", "P": "endernet:processing_core",
+             "A": "endernet:calculation_chip", "M": "endernet:reinforced_casing", "X": "endernet:resonance_matrix"}),
+    _shaped('memory_slot_craft', 'endernet:memory_slot', 1, ("GAG", "RMR", "SHS"),
             {"G": "minecraft:gold_ingot", "A": "endernet:calculation_chip", "R": "minecraft:redstone",
-             "M": "endernet:quartz_casing", "H": _CHEST}),
-    _shaped('assemble_chamber_craft', 'endernet:assemble_chamber', 1, ("GTG", "IMI", " X "),
+             "M": "endernet:reinforced_casing", "S": "endernet:silicon_plate", "H": _CHEST}),
+    _shaped('assembly_chamber_craft', 'endernet:assembly_chamber', 1, ("GTG", "IMI", "EXE"),
             {"G": "endernet:resonance_glass", "T": "minecraft:crafting_table", "I": "endernet:interface_core",
-             "M": "endernet:quartz_casing", "X": "endernet:resonance_matrix"}),
-    CraftRecipe('factorical_template_craft', 'endernet:factorical_template', 4, (('endernet:resonance_glass', 2, 0), ('minecraft:iron_ingot', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+             "M": "endernet:reinforced_casing", "E": "endernet:engineering_chip", "X": "endernet:resonance_matrix"}),
+    CraftRecipe('blank_template_craft', 'endernet:blank_template', 4, (('endernet:resonance_glass', 2, 0), ('endernet:silicon_plate', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+    # 内存条：前期保留顺滑递进，高阶纳入硅板、算力核心与终界合金
     CraftRecipe('memory_128b_craft', 'endernet:memory_128b', 1, (('endernet:calculation_chip', 1, 0), ('minecraft:redstone', 2, 0), ('minecraft:iron_ingot', 1, 0)), 'crafting'),
     CraftRecipe('memory_256b_craft', 'endernet:memory_256b', 1, (('endernet:memory_128b', 2, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
     CraftRecipe('memory_512b_craft', 'endernet:memory_512b', 1, (('endernet:memory_256b', 2, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
     CraftRecipe('memory_1k_craft', 'endernet:memory_1k', 1, (('endernet:memory_512b', 2, 0), ('minecraft:gold_ingot', 1, 0), ('endernet:calculation_chip', 1, 0)), 'crafting'),
-    CraftRecipe('memory_4k_craft', 'endernet:memory_4k', 1, (('endernet:memory_1k', 3, 0), ('endernet:calculation_chip', 1, 0), ('endernet:charged_resonance_crystal', 2, 0), ('minecraft:gold_ingot', 1, 0)), 'crafting'),
-    CraftRecipe('memory_16k_craft', 'endernet:memory_16k', 1, (('endernet:memory_4k', 3, 0), ('endernet:calculation_chip', 1, 0), ('endernet:charged_resonance_crystal', 2, 0), ('minecraft:gold_ingot', 1, 0)), 'crafting'),
-    CraftRecipe('memory_64k_craft', 'endernet:memory_64k', 1, (('endernet:memory_16k', 3, 0), ('endernet:calculation_chip', 2, 0), ('endernet:charged_resonance_crystal', 2, 0), ('minecraft:gold_ingot', 1, 0)), 'crafting'),
-    CraftRecipe('memory_256k_craft', 'endernet:memory_256k', 1, (('endernet:memory_64k', 3, 0), ('endernet:engineering_chip', 1, 0), ('endernet:charged_resonance_crystal', 2, 0), ('minecraft:gold_ingot', 2, 0)), 'crafting'),
-    # -- 3 级：末影网络控制器（终界波发射器是这一级的锁，见 ASSEMBLY_RECIPES）--
-    _shaped('ender_network_endpoint_craft', 'endernet:ender_network_endpoint', 1, ("GWG", "EME", "NXN"),
-            {"G": "endernet:resonance_glass", "W": "endernet:ender_wave_emitter", "E": "endernet:engineering_chip",
-             "M": "endernet:reinforced_casing", "N": "endernet:network_core", "X": "endernet:resonance_matrix"}),
-    _shaped('network_baseband_32_craft', 'endernet:network_baseband_32', 1, ("EWE", " B ", " A "),
-            {"E": "endernet:ender_steel", "W": "endernet:ender_wave_emitter", "B": "endernet:network_baseband_16",
-             "A": "endernet:engineering_chip"}),
-    _shaped('ender_dense_cable_craft', 'endernet:ender_dense_cable', 2, ("LCL", "LEL", "   "),
-            {"L": "endernet:ender_cable", "C": "endernet:charged_resonance_crystal", "E": "endernet:ender_steel"}),
-    _shaped('wireless_connector_craft', 'endernet:wireless_connector', 1, (" W ", "DMD", " E "),
-            {"W": "endernet:ender_wave_emitter", "D": "endernet:ender_dense_cable", "M": "endernet:reinforced_casing",
+    CraftRecipe('memory_4k_craft', 'endernet:memory_4k', 1, (('endernet:memory_1k', 3, 0), ('endernet:calculation_chip', 1, 0), ('endernet:charged_resonance_crystal', 2, 0), ('endernet:silicon_plate', 1, 0)), 'crafting'),
+    CraftRecipe('memory_16k_craft', 'endernet:memory_16k', 1, (('endernet:memory_4k', 3, 0), ('endernet:calculation_chip', 2, 0), ('endernet:charged_resonance_crystal', 2, 0), ('endernet:silicon_plate', 1, 0)), 'crafting'),
+    CraftRecipe('memory_64k_craft', 'endernet:memory_64k', 1, (('endernet:memory_16k', 3, 0), ('endernet:processing_core', 1, 0), ('endernet:charged_resonance_crystal', 2, 0), ('minecraft:gold_ingot', 1, 0)), 'crafting'),
+    CraftRecipe('memory_256k_craft', 'endernet:memory_256k', 1, (('endernet:memory_64k', 3, 0), ('endernet:processing_core', 1, 0), ('endernet:engineering_chip', 1, 0), ('endernet:ender_alloy_ingot', 2, 0)), 'crafting'),
+    # -- 3 级：末影网络控制器（终界波发射器与亚空间机壳是这一级的装配仓锁；主控少量融入下界合金碎片与龙息）--
+    _shaped('ender_network_controller_craft', 'endernet:ender_network_controller', 1, ("NWN", "DMB", "PXP"),
+            {"N": "minecraft:netherite_scrap", "W": "endernet:ender_wave_emitter",
+             "D": "minecraft:dragon_breath", "M": "endernet:subspace_casing",
+             "B": "endernet:holographic_prism", "P": "endernet:processing_core",
+             "X": "endernet:resonance_matrix"}),
+    _shaped('network_baseband_32_craft', 'endernet:network_baseband_32', 1, ("AWA", "SBS", "AEA"),
+            {"A": "endernet:ender_alloy_ingot", "W": "endernet:ender_wave_emitter",
+             "S": "endernet:resonance_stabilizer_crystal", "B": "endernet:network_baseband_16",
              "E": "endernet:engineering_chip"}),
-    _shaped('p2p_network_tunnel_craft', 'endernet:p2p_network_tunnel', 2, (" P ", "LWL", " P "),
-            {"P": "minecraft:ender_pearl", "L": "endernet:ender_cable", "W": "endernet:ender_wave_emitter"}),
-    CraftRecipe('config_card_craft', 'endernet:config_card', 1, (('minecraft:iron_ingot', 2, 0), ('endernet:logic_chip', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
-    _shaped('wireless_link_tool_craft', 'endernet:wireless_link_tool', 1, (" Y ", "ILI", "   "),
-            {"Y": "minecraft:ender_eye", "I": "minecraft:iron_ingot", "L": "endernet:logic_chip"}),
+    _shaped('ender_dense_cable_craft', 'endernet:ender_dense_cable', 2, ("LSL", "LAL", "   "),
+            {"L": "endernet:ender_cable", "S": "endernet:resonance_stabilizer_crystal", "A": "endernet:ender_alloy_ingot"}),
+    _shaped('wireless_connector_craft', 'endernet:wireless_connector', 1, ("SWS", "DMD", "AEA"),
+            {"S": "endernet:resonance_stabilizer_crystal", "W": "endernet:ender_wave_emitter",
+             "D": "endernet:ender_dense_cable", "M": "endernet:subspace_casing",
+             "A": "endernet:ender_alloy_ingot", "E": "endernet:engineering_chip"}),
+    _shaped('p2p_network_tunnel_craft', 'endernet:p2p_network_tunnel', 2, ("AYA", "LWL", "ASA"),
+            {"A": "endernet:ender_alloy_ingot", "Y": "minecraft:ender_eye", "L": "endernet:ender_cable",
+             "W": "endernet:ender_wave_emitter", "S": "endernet:resonance_stabilizer_crystal"}),
+    CraftRecipe('config_card_craft', 'endernet:config_card', 1, (('endernet:silicon_plate', 2, 0), ('endernet:logic_chip', 1, 0), ('minecraft:redstone', 1, 0)), 'crafting'),
+    _shaped('wireless_link_tool_craft', 'endernet:wireless_link_tool', 1, (" Y ", "ALA", "   "),
+            {"Y": "minecraft:ender_eye", "A": "endernet:ender_steel_ingot", "L": "endernet:logic_chip"}),
     CraftRecipe('smelt_resonance_ore', 'endernet:resonance_crystal', 1, (('endernet:end_resonance_ore', 1, 0),), 'furnace'),
 )
 
 #: 装配仓专用配方：不生成进行为包（工作台做不出来），只有样板终端的合成模式认它，编进样板后
-#: 由装配仓照常装配。
+#: 由装配仓照常装配。3 级核心件、G5/G6 核心与 T4 多方块前置核心均走此线，强驱动 2 级自动合成落地。
 ASSEMBLY_RECIPES = (
     _shaped('ender_wave_emitter_assemble', 'endernet:ender_wave_emitter', 1, ("FGF", "EWE", "FAF"),
-            {"F": "minecraft:chorus_fruit_popped", "G": "endernet:resonance_glass", "E": "endernet:ender_steel",
+            {"F": "minecraft:popped_chorus_fruit", "G": "endernet:resonance_glass", "E": "endernet:ender_alloy_ingot",
              "W": "endernet:wireless_resonance_core", "A": "endernet:engineering_chip"}, kind="assembly"),
+    _shaped('subspace_casing_assemble', 'endernet:subspace_casing', 1, ("AQA", "CMC", "ASA"),
+            {"A": "endernet:ender_alloy_ingot", "Q": "endernet:quantum_glass_substrate",
+             "C": "endernet:charged_resonance_crystal", "M": "endernet:reinforced_casing",
+             "S": "endernet:resonance_stabilizer_crystal"}, kind="assembly"),
+    _shaped('holographic_prism_assemble', 'endernet:holographic_prism', 1, ("GSG", "CAC", "GEG"),
+            {"G": "endernet:resonance_glass", "S": "endernet:resonance_stabilizer_crystal",
+             "C": "endernet:charged_resonance_crystal", "A": "endernet:calculation_chip",
+             "E": "endernet:engineering_chip"}, kind="assembly"),
+    _shaped('quantum_lattice_assemble', 'endernet:quantum_lattice', 1, ("AWA", "XSX", "APA"),
+            {"A": "endernet:ender_alloy_ingot", "W": "endernet:ender_wave_emitter",
+             "X": "endernet:resonance_matrix", "S": "endernet:resonance_stabilizer_crystal",
+             "P": "endernet:processing_core"}, kind="assembly"),
+    _shaped('nanite_capsule_assemble', 'endernet:nanite_capsule', 1, ("ECE", "ASA", "ECE"),
+            {"E": "endernet:ender_steel_ingot", "C": "endernet:charged_resonance_crystal",
+             "A": "endernet:calculation_chip", "S": "endernet:resonance_stabilizer_crystal"}, kind="assembly"),
+    _shaped('singularity_embryo_assemble', 'endernet:singularity_embryo', 1, ("QWQ", "HSH", "NDN"),
+            {"Q": "endernet:quantum_lattice", "W": "endernet:ender_wave_emitter",
+             "H": "endernet:hyper_mass_core", "S": "minecraft:nether_star",
+             "N": "minecraft:netherite_scrap", "D": "minecraft:dragon_breath"}, kind="assembly"),
 )

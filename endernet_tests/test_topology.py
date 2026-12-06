@@ -42,10 +42,10 @@ from endernet.server.runtime.lifecycle import ChangeKind, LifecycleChange
 BB8 = "endernet:network_baseband_8"
 BB16 = "endernet:network_baseband_16"
 BB32 = "endernet:network_baseband_32"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 DRIVER = "endernet:storage_driver"
-TERM = "endernet:common_terminal_panel"
+TERM = "endernet:common_terminal"
 BUS = "endernet:bus_item_io"
 CONNECTOR = "endernet:parallel_processor_connector"
 PROCESSOR = "endernet:parallel_processor"
@@ -53,7 +53,7 @@ MEMORY = "endernet:memory_slot"
 GLASS = "endernet:ender_glass_cable"
 CABLE16 = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
-TERM_PART = "endernet:common_terminal_part"
+TERM_PART = "endernet:common_terminal_panel"
 
 
 def key(x, y=64, z=0, dimension=0):

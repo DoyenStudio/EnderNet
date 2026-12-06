@@ -36,16 +36,17 @@ from .port_panel import (
     ItemPortPanelBase,
 )
 from .production_panel import (
-    EnderInfuserPanel, ResonanceChargerPanel, ResonanceGeneratorPanel, ResonanceInscriberPanel,
+    ResonanceMediumFabricatorPanel, EnderInfuserPanel, ResonanceChargerPanel, ResonanceHotPressPanel,
+    ResonanceGeneratorPanel, ResonanceInscriberPanel,
 )
 from .proxy_panel import ProxyPanelBase
 from ..windows.select_item import WINDOW_ATTRIBUTE, show_select_item_window
 from ..shared import id_aux
 
 
-@RegistToolDeltaScreen("endernet_bus_item_output_io.main", is_proxy=True)
+@RegistToolDeltaScreen("endernet_bus_item_output.main", is_proxy=True)
 class BusItemOutputPanel(ItemPortPanelBase):
-    """总线物品取货口（`endernet:bus_item_output_io`）。
+    """总线物品取货口（`endernet:bus_item_output`）。
 
     5 格缓存由**引擎**按方块的 `netease_block_container` 填，脚本不碰那些
     格子。本屏做两件配置：**缓存开关**（`settings_window` 里那一个）与
@@ -58,8 +59,8 @@ class BusItemOutputPanel(ItemPortPanelBase):
     读出来、把玩家的意图提交上去。
     """
 
-    DEVICE_ID = "endernet:bus_item_output_io"
-    SETTINGS_DEFINITION = "endernet_bus_item_output_io.settings_window"
+    DEVICE_ID = "endernet:bus_item_output"
+    SETTINGS_DEFINITION = "endernet_bus_item_output.settings_window"
     #: 缓存开关（设置窗里那一个）。取货口独有——存货口没有它。
     CACHE_SWITCH = SETTINGS_CACHE_SWITCH
     #: 取货口**只接受白名单**（`ROLE_FILTER_MODES`），因此没有模式切换控件，
@@ -82,9 +83,9 @@ class BusItemOutputPanel(ItemPortPanelBase):
         return model.status_hint() if model is not None else "等待设备配置"
 
 
-@RegistToolDeltaScreen("endernet_bus_item_input_io.main", is_proxy=True)
+@RegistToolDeltaScreen("endernet_bus_item_input.main", is_proxy=True)
 class BusItemInputPanel(ItemPortPanelBase):
-    """总线物品存货口（`endernet:bus_item_input_io`）。
+    """总线物品存货口（`endernet:bus_item_input`）。
 
     它的过滤面全在 `settings_window` 里：**模式按钮**（黑白名单）与
     **「修改」按钮**（打开名单窗口）。`content` 里没有 `item_set_panel`，
@@ -95,8 +96,8 @@ class BusItemInputPanel(ItemPortPanelBase):
     （`PortPolicy.intake_filter_limit`），因此界面照它显示与限制，不自己定。
     """
 
-    DEVICE_ID = "endernet:bus_item_input_io"
-    SETTINGS_DEFINITION = "endernet_bus_item_input_io.settings_window"
+    DEVICE_ID = "endernet:bus_item_input"
+    SETTINGS_DEFINITION = "endernet_bus_item_input.settings_window"
     MODE_BUTTON = SETTINGS_MODE_BUTTON
     MODE_ICON = SETTINGS_MODE_ICON
     MODE_TEXT = SETTINGS_MODE_TEXT
@@ -113,6 +114,22 @@ class BusItemInputPanel(ItemPortPanelBase):
         model = getattr(self, "port_config", None)
         return model.status_hint() if model is not None else "等待设备配置"
 
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.is_whitelist")
+    def port_is_whitelist(self):
+        model = getattr(self, "port_config", None)
+        return bool(model is not None and model.ready() and model.filter_mode() == "whitelist")
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetPort.is_blacklist")
+    def port_is_blacklist(self):
+        return not self.port_is_whitelist()
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.mode_short")
+    def port_mode_short(self):
+        model = getattr(self, "port_config", None)
+        if model is None or not model.ready():
+            return "名单"
+        return model.mode_visual()[2]
+
 
 @RegistToolDeltaScreen("endernet_bus_template_io.main", is_proxy=True)
 class BusTemplatePanel(ProxyPanelBase):
@@ -125,9 +142,9 @@ class BusTemplatePanel(ProxyPanelBase):
     INFO_POWER = False
 
 
-@RegistToolDeltaScreen("endernet_assemble_chamber.main", is_proxy=True)
+@RegistToolDeltaScreen("endernet_assembly_chamber.main", is_proxy=True)
 class AssembleChamberPanel(ProxyPanelBase):
-    """装配仓（`endernet:assemble_chamber`）。
+    """装配仓（`endernet:assembly_chamber`）。
 
     原料 3×3 → 进度箭头 → 成品，下方一行样板。箭头在装配进行时亮（装配耗时 R10 未定，
     没有百分比可画）。
@@ -226,14 +243,14 @@ class MemorySlotPanel(ProxyPanelBase):
     """内存槽：能量条与 10 个槽位，排法同驱动器（左右两组，从上往下是方块上从前往后）。"""
 
 
-@RegistToolDeltaScreen("endernet_bus_fluid_input_io.main", is_proxy=True)
+@RegistToolDeltaScreen("endernet_bus_fluid_input.main", is_proxy=True)
 class BusFluidInputPanel(ProxyPanelBase):
     """总线流体存货口：只接入公共状态与详情。"""
 
     INFO_POWER = False
 
 
-@RegistToolDeltaScreen("endernet_bus_fluid_output_io.main", is_proxy=True)
+@RegistToolDeltaScreen("endernet_bus_fluid_output.main", is_proxy=True)
 class BusFluidOutputPanel(ProxyPanelBase):
     """总线流体取货口：只接入公共状态与详情。"""
 
@@ -243,19 +260,21 @@ class BusFluidOutputPanel(ProxyPanelBase):
 #: `(方块 id, 屏类)`，顺序即注册顺序。**单一来源**：注册、反向断言、
 #: 与 `CONTAINER_SCREENS` 的对账都从这里取。
 PROXY_PANELS = (
-    ("endernet:bus_item_output_io", BusItemOutputPanel),
-    ("endernet:bus_item_input_io", BusItemInputPanel),
+    ("endernet:bus_item_output", BusItemOutputPanel),
+    ("endernet:bus_item_input", BusItemInputPanel),
     ("endernet:bus_template_io", BusTemplatePanel),
-    ("endernet:assemble_chamber", AssembleChamberPanel),
+    ("endernet:assembly_chamber", AssembleChamberPanel),
     ("endernet:storage_driver", StorageDriverPanel),
     ("endernet:transcriber", TranscriberPanel),
     ("endernet:storage_transfer", StorageTransferPanel),
     ("endernet:bus_item_io", BusItemPanel),
     ("endernet:memory_slot", MemorySlotPanel),
-    ("endernet:bus_fluid_input_io", BusFluidInputPanel),
-    ("endernet:bus_fluid_output_io", BusFluidOutputPanel),
+    ("endernet:bus_fluid_input", BusFluidInputPanel),
+    ("endernet:bus_fluid_output", BusFluidOutputPanel),
     ("endernet:ender_infuser", EnderInfuserPanel),
     ("endernet:resonance_charger", ResonanceChargerPanel),
     ("endernet:resonance_inscriber", ResonanceInscriberPanel),
+    ("endernet:resonance_medium_fabricator", ResonanceMediumFabricatorPanel),
+    ("endernet:resonance_hot_press", ResonanceHotPressPanel),
     ("endernet:resonance_generator", ResonanceGeneratorPanel),
 )

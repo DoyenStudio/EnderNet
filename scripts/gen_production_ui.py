@@ -1,15 +1,13 @@
 # coding=utf-8
 """生成生产机器的原生容器界面（`endernet_rp/ui/endernet/production/`）。
 
-四台同一套骨架：176 × 166 主面板、左上角标题页签、标题后一盏状态灯，内容区 (7, 17) 起 162 × 54；
-能量条、进度箭头 / 闪电 / 火焰、状态灯的悬停说明都由 `client/ui/shared/production_gauges.py` 按服务端
-快照写。停机原因用「提示圈」套在对应部件上（缺电套能量条，等原料套主料格，成品满套成品格），平时隐藏。
+四台同一套骨架：176 × 166 主面板、左上角标题页签、标题后网络状态栏，内容区 (7, 17) 起 162 × 54；
+能量条、进度箭头 / 闪电 / 火焰的悬停说明由 `client/ui/shared/production_gauges.py` 按服务端快照写。
 
-压印机（作者 2026-11-18 选定方案 A）：三个 18 × 18 图标按钮竖排切模式，原料三格竖排、主料（格 0）在中间
-正对箭头，当前模式用不到的原料格压暗；箭头与成品格同充能器一条中轴，箭头下写当前模式名。
+压印机：三个 18 × 18 图标按钮竖排切模式，原料三格竖排、主料（格 0）在中间正对箭头，当前模式用不到的
+原料格压暗；箭头与成品格同充能器一条中轴，箭头下写当前模式名。
 
-末影灌注器（2026-11-19）照压印机：注入 / 催化两个模式按钮，原料三格竖排（主料在中间、末影粉在上、
-辅料在下）；它烧末影粉、不从网络取能，没有能量条。
+末影灌注器：固定末影粉燃料槽（带末影粉描边提示）+ 主料槽 + 辅料槽横排，无模式切换按钮、无能量条。
 
     py -3.11 scripts/gen_production_ui.py           生成
     py -3.11 scripts/gen_production_ui.py --check   只核对
@@ -25,12 +23,8 @@ SCRIPTS_ROOT = ROOT / "endernet_bp" / "endernet_scripts"
 if str(SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from endernet.common.materials import (  # noqa: E402
-    MACHINE_RECIPES, MATERIAL_ITEMS, MODE_LABELS, inputs_of_mode,
-)
+from endernet.common.materials import MODE_LABELS  # noqa: E402
 
-INSCRIBER = "endernet:resonance_inscriber"
-INFUSER = "endernet:ender_infuser"
 GAUGE = "textures/endernet/ui/production/skybluetech/"
 TEXT_GREY = [0.298, 0.298, 0.298]
 
@@ -50,8 +44,11 @@ MACHINE_TITLE = {'type': 'image',
                               'font_type': 'default',
                               'text': 'tile.endernet:resonance_charger.name',
                               'text_alignment': 'center'}}]}
-#: 标题页签宽度（发电机名字长）
-TITLE_WIDTH = {"ender_infuser": 64, "resonance_charger": 64, "resonance_inscriber": 64, "resonance_generator": 88}
+#: 标题页签宽度（介质封装机名字长）
+TITLE_WIDTH = {
+    "ender_infuser": 64, "resonance_charger": 64, "resonance_inscriber": 64,
+    "resonance_medium_fabricator": 88, "resonance_hot_press": 64, "resonance_generator": 64,
+}
 
 
 # Adapted from SkyblueTech SkybluePanelLib/ThermalGeneratorUI/ChargerUI.
@@ -112,15 +109,6 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
  'hover_area': {'type': 'panel',
                 'layer': 6,
                 'controls': [{'info@endernet_production_common.hover_info': {}}]},
- # 停机提示圈：平时隐藏，脚本按状态显示并上色
- 'status_ring': {'type': 'image',
-                 'texture': GAUGE + 'status_ring',
-                 'nineslice_size': 1,
-                 'visible': False,
-                 'color': [1, 1, 1],
-                 'layer': 10,
-                 'keep_ratio': False,
-                 'fill': True},
  'burn_flame': {'type': 'panel',
                 'size': [13, 13],
                 'layer': 1,
@@ -141,7 +129,7 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
                   'size': [12, 54],
                   'layer': 1,
                   'controls': [{'bar': {'type': 'panel',
-                                        'size': ['100% - 2px', '100% - 2px'],
+                                        'size': ['100%+-2px', '100%+-2px'],
                                         'layer': 1,
                                         'controls': [{'bg': {'type': 'image',
                                                              'texture': GAUGE + 'energy/classic_track',
@@ -151,7 +139,6 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
                                                      {'mask': {'type': 'image',
                                                                'texture': GAUGE + 'energy/orig_fill_rose',
                                                                'color': [0.52, 0.68, 1.0],
-                                                               'tiled': 'y',
                                                                'anchor_from': 'bottom_middle',
                                                                'anchor_to': 'bottom_middle',
                                                                'size': ['100%', '0%'],
@@ -208,49 +195,26 @@ SKYBLUE_COMMON = {'namespace': 'endernet_production_common',
                'keep_ratio': False,
                'fill': True}}
 
-#: 有模式的机器：(模式, 图标)，按钮自上而下的顺序。图标取这个模式的产物
-MODE_ICONS = {
-    INSCRIBER: (
-        ("grind", "textures/endernet/items/quartz_dust"),
-        ("press", "textures/endernet/items/logic_circuit"),
-        ("assemble", "textures/endernet/items/logic_chip"),
-    ),
-    INFUSER: (
-        ("infuse", "textures/endernet/items/network_core"),
-        ("catalyze", "textures/items/amethyst_shard"),
-    ),
-}
-#: 模式按钮悬停说明里的原版物品名（EnderNet 自己的取 MATERIAL_ITEMS 的名字）
-VANILLA_NAMES = {
-    "minecraft:quartz": "下界石英", "minecraft:gold_ingot": "金锭", "minecraft:diamond": "钻石",
-    "minecraft:amethyst_shard": "紫水晶碎片", "minecraft:redstone": "红石", "minecraft:ender_pearl": "末影珍珠",
-    "minecraft:iron_ingot": "铁锭", "minecraft:ender_eye": "末影之眼",
-}
-#: 压印机、灌注器原料格 → 坐标：主料（格 0）在中间、正对箭头，格 1、格 2 上、下
+#: 压印机模式按钮：(模式, 图标)，按钮自上而下的顺序。图标取这个模式的产物
+INSCRIBER_MODES = (
+    ("grind", "textures/endernet/items/quartz_dust"),
+    ("press", "textures/endernet/items/logic_circuit"),
+    ("assemble", "textures/endernet/items/logic_chip"),
+)
+#: 压缩烧结机模式按钮：(模式, 图标)，竖排在左侧
+COMPRESSOR_MODES = (
+    ("sinter", "textures/endernet/items/ender_alloy_ingot"),
+    ("compress", "textures/endernet/items/dense_mass_cube"),
+)
+#: 压印机原料格 → 坐标：主料（格 0）在中间、正对箭头，格 1、格 2 上、下
 STACKED_INPUTS = ((0, 50, 35), (1, 50, 17), (2, 50, 53))
+#: 槽位描边提示贴图
+ENDER_DUST_HINT = "textures/endernet/ui/slot_hint_ender_dust"
 
 
-def item_name(identifier):
-    for spec in MATERIAL_ITEMS:
-        if spec.id == identifier:
-            return spec.label
-    return VANILLA_NAMES.get(identifier, identifier)
-
-
-def counted(name, count):
-    return item_name(name) + (" ×%d" % count if count > 1 else "")
-
-
-def mode_tip(machine, mode):
-    """模式按钮的悬停说明：模式名、这个模式能做的配方。"""
-    lines = [MODE_LABELS[mode]]
-    for recipe in MACHINE_RECIPES:
-        if recipe.machine != machine or recipe.mode != mode:
-            continue
-        lines.append("§7%s → %s" % (" + ".join(counted(name, count) for name, count in recipe.inputs),
-                                    counted(recipe.output, recipe.count)))
-    lines.append("§8加工中不可切换")
-    return "\n".join(lines)
+def mode_tip(mode):
+    """模式按钮的悬停说明：只显示模式名。"""
+    return MODE_LABELS[mode]
 
 
 def placed(x, y, **extra):
@@ -276,9 +240,12 @@ def stat_bar(kind):
     return {"stat_bar@endernet_ui_common.device_stat_bar": {"offset": [TITLE_WIDTH[kind], 1]}}
 
 
-def slot(index, x, y):
-    return {"slot_%d@endernet_container_common.indexed_container_slot" % index: placed(
-        x, y, **{"$container_slot_index": index})}
+def slot(index, x, y, hint_texture=None):
+    extra = {"$container_slot_index": index}
+    if hint_texture:
+        extra["$cell_overlay_ref"] = "endernet_container_common.slot_hint_overlay"
+        extra["$slot_hint_texture"] = hint_texture
+    return {"slot_%d@endernet_container_common.indexed_container_slot" % index: placed(x, y, **extra)}
 
 
 def output_slot(index, x, y):
@@ -295,9 +262,8 @@ def binding(name, override):
             "binding_name": name, "binding_name_override": override}
 
 
-def mode_button(machine, mode, icon, y):
-    """18 × 18 图标按钮，三态照共用按钮（每态只有 normal / selected 两张底板）：选中的用按下态；
-    悬停态的底板多一个悬停说明（模式名与配方，写死在 $mode_tip）。"""
+def mode_button(mode, icon, y):
+    """18 × 18 图标按钮，三态照共用按钮：选中的用按下态，悬停仅提示模式名。"""
     selected = "#EnderNetProduction.%s_selected" % mode
 
     def state(face, normal, chosen):
@@ -328,7 +294,7 @@ def mode_button(machine, mode, icon, y):
            "$button_content_control": "endernet_ui_common.button_image_content",
            "$image_texture": icon,
            "$image_size": [16, 16],
-           "$mode_tip": mode_tip(machine, mode)})}
+           "$mode_tip": mode_tip(mode)})}
 
 
 def mode_highlight(mode, y):
@@ -355,13 +321,10 @@ def mode_name():
 def charger_controls():
     return [
         common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-        common_control("ring_energy", "status_ring", 7, 17, [12, 54]),
         slot(0, 50, 35),
-        common_control("ring_input", "status_ring", 50, 35, [18, 18]),
         common_control("progress", "progress_icon_bolt", 84, 38),
         common_control("progress_hover", "hover_area", 84, 38, [9, 14]),
         output_slot(1, 108, 31),
-        common_control("ring_output", "status_ring", 108, 31, [26, 26]),
     ]
 
 
@@ -370,39 +333,78 @@ def generator_controls():
         common_control("flame", "burn_flame", 52, 20),
         common_control("progress_hover", "hover_area", 52, 20, [13, 13]),
         slot(0, 50, 37),
-        common_control("ring_input", "status_ring", 50, 37, [18, 18]),
         common_control("power_bar", "energy_meter", 108, 17, [18, 54]),
-        common_control("ring_energy", "status_ring", 108, 17, [18, 54]),
     ]
 
 
-def modal_controls(machine, powered):
-    """压印机、灌注器：模式按钮竖排，原料三格竖排，箭头、模式名与成品格同充能器一条中轴。"""
+def infuser_controls():
+    """末影灌注器：固定末影粉燃料槽（带描边）+ 主料 + 辅料横排，无模式按钮、无能量条。"""
+    return [
+        slot(1, 27, 35, hint_texture=ENDER_DUST_HINT),
+        slot(0, 49, 35),
+        slot(2, 67, 35),
+        common_control("progress", "progress_arrow", 93, 37),
+        common_control("progress_hover", "hover_area", 93, 37, [22, 15]),
+        output_slot(3, 123, 31),
+    ]
+
+
+def inscriber_controls():
+    """谐振压印机：模式按钮竖排，原料三格竖排，箭头、模式名与成品格同充能器一条中轴。"""
     controls = [
         common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-        common_control("ring_energy", "status_ring", 7, 17, [12, 54]),
-    ] if powered else []
-    modes = MODE_ICONS[machine]
-    controls += [mode_button(machine, mode, icon, 17 + 18 * index) for index, (mode, icon) in enumerate(modes)]
-    controls += [mode_highlight(mode, 17 + 18 * index) for index, (mode, _icon) in enumerate(modes)]
+    ]
+    controls += [mode_button(mode, icon, 17 + 18 * index) for index, (mode, icon) in enumerate(INSCRIBER_MODES)]
+    controls += [mode_highlight(mode, 17 + 18 * index) for index, (mode, _icon) in enumerate(INSCRIBER_MODES)]
     controls += [slot(index, x, y) for index, x, y in STACKED_INPUTS]
     # 格 0 每个模式都用，只有格 1、格 2 可能压暗
     controls += [slot_lock(index, x, y) for index, x, y in STACKED_INPUTS if index]
     controls += [
-        common_control("ring_input", "status_ring", 50, 35, [18, 18]),
         common_control("progress", "progress_arrow", 77, 37),
         common_control("progress_hover", "hover_area", 77, 37, [22, 15]),
         mode_name(),
         output_slot(3, 108, 31),
-        common_control("ring_output", "status_ring", 108, 31, [26, 26]),
+    ]
+    return controls
+
+
+def disk_assembler_controls():
+    """硬盘装配机：左侧能量条 + 原料三格横排（外壳、核心、主控/催化）+ 进度箭头 + 成品盘格。"""
+    return [
+        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
+        slot(0, 27, 35),
+        slot(1, 45, 35),
+        slot(2, 63, 35),
+        common_control("progress", "progress_arrow", 87, 37),
+        common_control("progress_hover", "hover_area", 87, 37, [22, 15]),
+        output_slot(3, 117, 31),
+    ]
+
+
+def compressor_controls():
+    """谐振压缩烧结机：双模式按钮竖排，原料三格竖排（压缩模式自动压暗第 3 格）。"""
+    controls = [
+        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
+    ]
+    controls += [mode_button(mode, icon, 26 + 18 * index) for index, (mode, icon) in enumerate(COMPRESSOR_MODES)]
+    controls += [mode_highlight(mode, 26 + 18 * index) for index, (mode, _icon) in enumerate(COMPRESSOR_MODES)]
+    controls += [slot(index, x, y) for index, x, y in STACKED_INPUTS]
+    controls += [slot_lock(index, x, y) for index, x, y in STACKED_INPUTS if index]
+    controls += [
+        common_control("progress", "progress_arrow", 77, 37),
+        common_control("progress_hover", "hover_area", 77, 37, [22, 15]),
+        mode_name(),
+        output_slot(3, 108, 31),
     ]
     return controls
 
 
 CONTENT = {
-    "ender_infuser": lambda: modal_controls(INFUSER, False),
+    "ender_infuser": infuser_controls,
     "resonance_charger": charger_controls,
-    "resonance_inscriber": lambda: modal_controls(INSCRIBER, True),
+    "resonance_inscriber": inscriber_controls,
+    "resonance_medium_fabricator": disk_assembler_controls,
+    "resonance_hot_press": compressor_controls,
     "resonance_generator": generator_controls,
 }
 

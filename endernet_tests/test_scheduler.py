@@ -60,7 +60,7 @@ from endernet.server.runtime.scheduler import (
     default_timer,
 )
 
-TINY = "endernet:tiny_network_endpoint"
+TINY = "endernet:tiny_network_controller"
 DRIVER = "endernet:storage_driver"
 
 

@@ -110,20 +110,6 @@
             }
         ]
     },
-    "status_ring": {
-        "type": "image",
-        "texture": "textures/endernet/ui/production/skybluetech/status_ring",
-        "nineslice_size": 1,
-        "visible": false,
-        "color": [
-            1,
-            1,
-            1
-        ],
-        "layer": 10,
-        "keep_ratio": false,
-        "fill": true
-    },
     "burn_flame": {
         "type": "panel",
         "size": [
@@ -167,8 +153,8 @@
                 "bar": {
                     "type": "panel",
                     "size": [
-                        "100% - 2px",
-                        "100% - 2px"
+                        "100%+-2px",
+                        "100%+-2px"
                     ],
                     "layer": 1,
                     "controls": [
@@ -190,7 +176,6 @@
                                     0.68,
                                     1.0
                                 ],
-                                "tiled": "y",
                                 "anchor_from": "bottom_middle",
                                 "anchor_to": "bottom_middle",
                                 "size": [

@@ -308,6 +308,18 @@
         "layer": 1,
         "texture": "textures/endernet/ui/container_item_slot_frame_highlight"
     },
+    "slot_hint_overlay": {
+        "type": "image",
+        "$slot_hint_texture|default": "",
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "size": [
+            16,
+            16
+        ],
+        "layer": 3,
+        "texture": "$slot_hint_texture"
+    },
     "custom_slot": {
         "type": "panel",
         "$cell_overlay_image": "",

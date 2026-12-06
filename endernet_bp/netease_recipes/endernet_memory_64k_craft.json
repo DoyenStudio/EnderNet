@@ -24,11 +24,7 @@
                 "data": 0
             },
             {
-                "item": "endernet:calculation_chip",
-                "data": 0
-            },
-            {
-                "item": "endernet:calculation_chip",
+                "item": "endernet:processing_core",
                 "data": 0
             },
             {

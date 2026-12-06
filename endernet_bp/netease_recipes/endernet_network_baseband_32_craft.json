@@ -11,13 +11,13 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            "EWE",
-            " B ",
-            " A "
+            "AWA",
+            "SBS",
+            "AEA"
         ],
         "key": {
             "A": {
-                "item": "endernet:engineering_chip",
+                "item": "endernet:ender_alloy_ingot",
                 "data": 0
             },
             "B": {
@@ -25,7 +25,11 @@
                 "data": 0
             },
             "E": {
-                "item": "endernet:ender_steel",
+                "item": "endernet:engineering_chip",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
                 "data": 0
             },
             "W": {

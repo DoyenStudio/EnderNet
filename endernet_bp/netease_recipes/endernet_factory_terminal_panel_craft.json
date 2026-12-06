@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:factory_terminal_panel_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " D ",
+            "PXP",
+            " C "
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:ender_glass_cable",
+                "data": 0
+            },
+            "D": {
+                "item": "endernet:display_component",
+                "data": 0
+            },
+            "P": {
+                "item": "endernet:processing_core",
+                "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:factory_terminal_panel",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

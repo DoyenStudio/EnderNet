@@ -12,6 +12,7 @@
 
 from ....common.crafting_recipe import RecipeError, match
 from ....common.definitions import (
+    BLANK_TEMPLATE_ITEM_ID,
     ITEM_TEMPLATES,
     PATTERN_MODE_CRAFTING,
     PATTERN_MODE_FACTORY,
@@ -1206,16 +1207,16 @@ class TerminalActions(object):
         cost = self.template_policy.encode_input_cost
         if entry is None:
             return self._reject(
-                command, Reason.OUT_OF_RANGE, "输入槽缺少工厂样板",
+                command, Reason.OUT_OF_RANGE, "输入槽缺少样板",
             )
-        if entry[0].name != TEMPLATE_PANEL_ITEM_ID:
+        if entry[0].name not in (BLANK_TEMPLATE_ITEM_ID, TEMPLATE_PANEL_ITEM_ID):
             return self._reject(
                 command, Reason.PATTERN_KIND_MISMATCH,
-                "仅支持放入工厂样板",
+                "仅支持放入样板",
             )
         if entry[1] < cost:
             return self._reject(
-                command, Reason.OUT_OF_RANGE, "工厂样板不足",
+                command, Reason.OUT_OF_RANGE, "样板不足",
             )
 
         key, _item = encode_template_item(definition, name_of=self.templates.name_of)
@@ -1251,10 +1252,10 @@ class TerminalActions(object):
     def _template_input_error(self, item_key):
         # type: (object) -> tuple
         """放入输入槽的物品是不是本模组的样板。返回 `(reason, detail)`。"""
-        if item_key.name == TEMPLATE_PANEL_ITEM_ID:
+        if item_key.name in (BLANK_TEMPLATE_ITEM_ID, TEMPLATE_PANEL_ITEM_ID):
             return None, ""
         if item_key.name in ITEM_TEMPLATES:
-            return (Reason.PATTERN_KIND_MISMATCH, "仅支持放入工厂样板")
+            return (Reason.PATTERN_KIND_MISMATCH, "仅支持放入样板")
         return (Reason.PATTERN_NOT_A_TEMPLATE, "无效样板")
 
     def _cmd_template_input_put(self, command, payload):

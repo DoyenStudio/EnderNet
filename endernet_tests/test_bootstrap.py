@@ -490,7 +490,7 @@ class TestFullScenario(unittest.TestCase):
         self.drive(
             NormalizedEvent.place(key(0), BB8),
             NormalizedEvent.place(key(1), BB8),
-            NormalizedEvent.place(key(2), "endernet:tiny_network_endpoint"),
+            NormalizedEvent.place(key(2), "endernet:tiny_network_controller"),
             NormalizedEvent.place(key(3), DRIVER),
         )
         self.assertEqual(self.server.registry.count(), 4)
@@ -513,7 +513,7 @@ class TestFullScenario(unittest.TestCase):
         self.drive(NormalizedEvent.place(key(0), BB8))
         report = self.server.diagnostics()
         self.assertTrue(report["started"])
-        self.assertEqual(report["definitions"]["devices"], 31)
+        self.assertEqual(report["definitions"]["devices"], 33)
         self.assertEqual(report["registry"]["devices"], 1)
         self.assertIn("scope_note", report)
 
@@ -527,7 +527,7 @@ class TestNetworkWiring(unittest.TestCase):
     """
 
     BB8 = BB8
-    TINY = "endernet:tiny_network_endpoint"
+    TINY = "endernet:tiny_network_controller"
 
     def setUp(self):
         self.world = FakeWorld()
@@ -555,7 +555,7 @@ class TestNetworkWiring(unittest.TestCase):
         self.drive(
             NormalizedEvent.place(key(0), self.BB8),
             NormalizedEvent.place(key(1, 65), self.TINY),
-            NormalizedEvent.place(key(0, 65), "endernet:common_terminal_panel"),
+            NormalizedEvent.place(key(0, 65), "endernet:common_terminal"),
         )
         record = self.server.registry.get(key(0, 65))
         result = self.server.admission.status_of(record.ref)
@@ -625,7 +625,7 @@ class TestRuntimeWiring(unittest.TestCase):
     """
 
     BB8 = BB8
-    TINY = "endernet:tiny_network_endpoint"
+    TINY = "endernet:tiny_network_controller"
 
     def setUp(self):
         self.world = FakeWorld()
@@ -1010,8 +1010,8 @@ class TestEventDispatchThroughBinding(unittest.TestCase):
     def test_only_entity_placement_corrects_active_item_port_facing(self):
         calls = []
         self.world.face_placed_item_port = lambda key, entity: calls.append((key, entity))
-        for name in ("endernet:bus_item_input_io", "endernet:bus_item_output_io",
-                     "endernet:bus_fluid_input_io", BB8):
+        for name in ("endernet:bus_item_input", "endernet:bus_item_output",
+                     "endernet:bus_fluid_input", BB8):
             self.api.dispatch(self.api.event("EntityPlaceBlockAfterServerEvent"),
                               SimplePayload(dimensionId=0, x=3, y=64, z=4,
                                             fullName=name, entityId="steve"))
@@ -1546,7 +1546,7 @@ class TestPatternContainerEvents(unittest.TestCase):
             PatternDefinition, PatternStack, MODE_CRAFTING, MODE_FACTORY,
         )
         from endernet.common.resources.key import ResourceKey
-        self.place("endernet:assemble_chamber", 7)
+        self.place("endernet:assembly_chamber", 7)
         iron = ResourceKey.item("minecraft:iron_ingot")
         block = ResourceKey.item("minecraft:iron_block")
         crafting = self.server.patterns.template_item(PatternDefinition(
@@ -1557,7 +1557,7 @@ class TestPatternContainerEvents(unittest.TestCase):
                            "ItemPushInCustomContainerServerEvent"):
             for slot in (10, 18):
                 for item, rejected in ((crafting, False), (factory, True),
-                                       ({"newItemName": "endernet:factorical_template"}, True)):
+                                       ({"newItemName": "endernet:encoded_template"}, True)):
                     event = _PutEvent(item["newItemName"], 7, 64, 0)
                     event.collectionIndex = slot
                     event.dimension = 0
@@ -1568,7 +1568,7 @@ class TestPatternContainerEvents(unittest.TestCase):
 
     def test_a_factory_template_is_accepted(self):
         ref = self.place(TEMPLATE_IO, 7)
-        event = _PutEvent("endernet:factorical_template", 7, 64, 0)
+        event = _PutEvent("endernet:encoded_template", 7, 64, 0)
         self.api.dispatch(self.api.event("PlayerTryPutCustomContainerItemServerEvent"), event)
         self.assertFalse(event.cancelled)
         self.assertGreater(self.server.patterns.get_by_ref(ref).dirty_tick, -1)
@@ -1626,7 +1626,7 @@ class TestPatternContainerEvents(unittest.TestCase):
     def test_a_hopper_may_feed_a_pattern_template_in(self):
         """反过来：工厂样板**可以**用漏斗送进来（那是合法内容）。"""
         ref = self.place(TEMPLATE_IO, 7)
-        event = _PutEvent("endernet:factorical_template", 7, 64, 0)
+        event = _PutEvent("endernet:encoded_template", 7, 64, 0)
         event.dimension = 0
         self.api.dispatch(
             self.api.event("ItemPushInCustomContainerServerEvent"), event
@@ -1759,13 +1759,13 @@ class TestPatternContainerEvents(unittest.TestCase):
     def test_driver_container_changes_update_network_mounts(self):
         self.place(BB8, 0)
         self.place(BB8, 1)
-        self.place("endernet:tiny_network_endpoint", 1, 65)
+        self.place("endernet:tiny_network_controller", 1, 65)
         ref = self.place(DRIVER, 0, 65)
         runtime = self.server.runtimes.runtime_for(ref)
         storage = runtime.services.get("storage")
         box = self.container_for(0, 65)
         grass = ResourceKey.item("minecraft:grass_block", 0)
-        blank = testsupport.item_dict_without_carrier("endernet:softdisk_1k")
+        blank = testsupport.item_dict_without_carrier("endernet:softdisk_standard")
 
         def change_disk(item):
             box.write_slot(0, item)
@@ -1977,7 +1977,7 @@ class TestSyncWiring(unittest.TestCase):
     """
 
     BB8 = BB8
-    TINY = "endernet:tiny_network_endpoint"
+    TINY = "endernet:tiny_network_controller"
     #: 建网时那台驱动器所在的位置，也是假引擎默认把玩家放在的地方。
     DEVICE = key(0, 65)
 
@@ -2558,8 +2558,8 @@ class TestSyncWiring(unittest.TestCase):
 class TestTemplateTerminalWiring(unittest.TestCase):
     """11-05 的装配接线：型号闸、状态投影、堆叠上限与拆方块掉落。"""
 
-    DEVICE = "endernet:template_terminal_panel"
-    CRAFTING = "endernet:crafting_terminal_panel"
+    DEVICE = "endernet:template_terminal"
+    CRAFTING = "endernet:crafting_terminal"
 
     def setUp(self):
         self.world = FakeWorld()
@@ -2587,7 +2587,7 @@ class TestTemplateTerminalWiring(unittest.TestCase):
     def test_the_stack_limit_comes_from_the_definition_table(self):
         self.assertEqual(
             64, self.server._template_stack_limit(
-                ResourceKey.item("endernet:factorical_template")))
+                ResourceKey.item("endernet:encoded_template")))
         self.assertEqual(
             1, self.server._template_stack_limit(
                 ResourceKey.item("minecraft:stone")))
@@ -2656,9 +2656,9 @@ class TestTemplateTerminalWiring(unittest.TestCase):
         ref = self.place()
         state = self.server.templates.state_for(ref)
         state.slots.set_slot(0, ResourceKey.item(
-            "endernet:factorical_template"), 3)
+            "endernet:encoded_template"), 3)
         state.slots.set_slot(1, ResourceKey.item(
-            "endernet:factorical_template"), 2)
+            "endernet:encoded_template"), 2)
 
         self.server.push(NormalizedEvent.remove(key(0), self.DEVICE))
         self.server.tick()

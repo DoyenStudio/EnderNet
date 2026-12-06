@@ -47,7 +47,7 @@ from endernet.server.crafting.terminals.template import (
     pattern_from_config,
 )
 
-FACTORY = ResourceKey.item("endernet:factorical_template")
+FACTORY = ResourceKey.item("endernet:encoded_template")
 CRAFTING = ResourceKey.item("endernet:crafting_template")
 LOG = ResourceKey.item("minecraft:oak_log")
 PLANKS = ResourceKey.item("minecraft:oak_planks")

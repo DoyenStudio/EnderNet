@@ -75,7 +75,7 @@
                 "value": true
             },
             "netease:block_container": {
-                "custom_description": "谐振燃料发电机",
+                "custom_description": "谐振发电机",
                 "screen_name": "endernet_resonance_generator.main",
                 "container_size": 1
             },

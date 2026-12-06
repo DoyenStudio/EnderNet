@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 64,
+            "netease:customtips": {
+                "value": "\n§7二次压缩的超高密度质量核"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:hyper_mass_core"
+        }
+    }
+}

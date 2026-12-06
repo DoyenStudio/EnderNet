@@ -232,9 +232,16 @@ class MeiUiDependencyTests(unittest.TestCase):
                          sorted(outputs))
 
     def test_recipe_rows_are_compact_and_inside_their_panel(self):
-        """横排照 MEI 自己的燃料页：内容高 44、整行 188 × 48，按钮竖排在右边；竖排（压印机）内容高
-        68，按钮横排在下面。格子、进度、能量条都在内容区里，原料格数够这台机器最多的配方用。"""
+        """矮行（高 44）按钮横排在下方（照 SkyBlueTech MetalHammer / MEI 切石机页）；
+        高行（高 68，压印机/热压机）按钮竖排在右边（照 SkyBlueTech Compressor）。
+        格子、进度、能量条都在内容区里，原料格数够这台机器最多的配方用。"""
         documents = registered_ui_documents()
+        common = documents['endernet_recipe_common']
+        bar = common['energy_meter']['controls'][0]['bar']
+        self.assertEqual(bar['size'], ['100%+-2px', '100%+-2px'])
+        mask = bar['controls'][1]['mask']
+        self.assertNotIn('tiled', mask)
+        self.assertEqual(mask['size'], ['100%', '100%'])
         for layout in mei.ROW_LAYOUTS:
             with self.subTest(machine=layout.machine):
                 width, height = layout.size
@@ -242,13 +249,17 @@ class MeiUiDependencyTests(unittest.TestCase):
                 self.assertEqual((h - 2 - 1) % 3, 0, '刻度区按整格 3 像素')
                 self.assertEqual(height, 68 if layout.stacked else 44)
                 page = documents[layout.namespace]
+                self.assertEqual(
+                    page['PREVIEW@mei_recipe_common.preview']['$recipe_content_template'],
+                    layout.namespace + '.content_panel',
+                )
                 panel = page['recipe@mei_recipe_common.recipe_panel']
                 self.assertEqual(panel['size'], list(layout.panel_size))
                 wrapper = panel['controls'][0]['wrapper']
                 self.assertEqual(wrapper['size'], [width, height])
                 buttons = [key for entry in wrapper['controls'] for key in entry if key.startswith('buttons@')]
                 self.assertEqual(buttons, ['buttons@mei_recipe_common.buttons_panel_'
-                                           + ('horizontal' if layout.stacked else 'vertical')])
+                                           + ('horizontal' if layout.horizontal_buttons else 'vertical')])
                 body = local_ui_path(documents, layout.namespace + '.content_panel', 'body')
                 for entry in body['controls']:
                     name, control = next(iter(entry.items()))
@@ -293,10 +304,13 @@ class MeiRecipesTests(unittest.TestCase):
 
     def test_all_machine_recipes_keep_identity_counts_and_modes(self):
         ctx = context()
+        # 1.20+/3.10 引擎里爆裂紫颂果的运行时 ID 是 minecraft:popped_chorus_fruit，不是旧别名 chorus_fruit_popped
+        ctx.Registry.ItemFactory.missing.add(('minecraft:chorus_fruit_popped', 0))
         actual = {}
         for machine in MACHINE_BLOCKS:
             actual.update((r.Id, r) for r in mei.build_recipes(ctx, machine.id))
         self.assertEqual(len(actual), len(MACHINE_RECIPES) + 1)
+        self.assertEqual(ctx.Log.warn.call_count, 0)
         for spec in MACHINE_RECIPES:
             recipe = actual[spec.id]
             self.assertEqual(recipe.Type, spec.machine)
@@ -320,10 +334,10 @@ class MeiRecipesTests(unittest.TestCase):
         ctx = context()
         ctx.Registry.ItemFactory.missing.add(('endernet:silicon_plate', 0))
         recipes = mei.build_recipes(ctx, 'endernet:resonance_inscriber')
-        # 封装三条要硅板；压印硅板那条的产物也是它，一并跳过
-        self.assertEqual(len(recipes), 5)
-        self.assertNotIn('assemble', [r.Data['mode'] for r in recipes])
-        self.assertEqual(ctx.Log.warn.call_count, 4)
+        # 封装三条芯片 + 谐振闪存阵要硅板；压印硅板那条的产物也是它，共跳过 5 条（13 - 5 = 8）
+        self.assertEqual(len(recipes), 8)
+        self.assertEqual([r.Data['mode'] for r in recipes].count('assemble'), 1)
+        self.assertEqual(ctx.Log.warn.call_count, 5)
 
     def test_unavailable_charcoal_alias_preserves_coal_aux_one(self):
         ctx = context()
@@ -339,8 +353,8 @@ class MeiRecipesTests(unittest.TestCase):
         for _ in range(2):
             extension = cls()
             extension.OnRegister(ctx)
-            self.assertEqual(len(registry.categories), 4)
-            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 5, 9])
+            self.assertEqual(len(registry.categories), 6)
+            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 5, 8, 9, 13])
             for name, category in registry.categories.items():
                 self.assertEqual(category.stations, [(name, 0, 1)])
                 self.assertIn(name, registry.scripts)
@@ -351,6 +365,7 @@ class MeiRecipesTests(unittest.TestCase):
     def test_assembly_recipes_use_the_crafting_grid_page(self):
         """装配仓专用配方借 MEI 工作台的九宫格页：有序配方、空位是空原料，工作台台面是装配仓。"""
         ctx = context()
+        ctx.Registry.ItemFactory.missing.add(('minecraft:chorus_fruit_popped', 0))
 
         class ShapedRecipe(Recipe):
             def __init__(self, recipe_type, inputs, outputs, width, height, pattern, catalysts=None,

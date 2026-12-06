@@ -246,11 +246,11 @@ def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories
 #: 合成终端的方块型号。与 `definitions.py` 的 `DEVICES` 是同一个字符串，
 #: 这里再写一份是因为启动层要在不 import 定义表条目的前提下判型号；
 #: `test_crafting_workbench` 有一条用例把它与定义表钉在一起。
-CRAFTING_TERMINAL_DEVICE_ID = "endernet:crafting_terminal_panel"
+CRAFTING_TERMINAL_DEVICE_ID = "endernet:crafting_terminal"
 
 #: 样板终端的方块型号（11-05）。与 `definitions.py` 的 `DEVICES` 是同一个
 #: 字符串，理由与上一行相同。
-TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal_panel"
+TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal"
 
 
 def _template_slot_row(index, entry, locked=False):
@@ -2093,9 +2093,13 @@ class ServerBootstrap(object):
 
     def _production_power(self, key):
         # type: (object) -> object
-        """加工机所在网络有没有电：运行时开着且能源判定为真才算有。"""
+        """加工机所在网络有没有电：运行时开着、控制器档位够得上本机且能源判定为真才算有。"""
         runtime = self.runtimes.runtime_of(key)
         if runtime is None or not runtime.is_open():
+            return False
+        record = self.registry.get(key)
+        if (record is not None and runtime.master is not None
+                and not self.catalog.controller_serves(runtime.master.device_id, record.device_id).allowed):
             return False
         energy = runtime.services.get(ServiceId.ENERGY)
         return energy.power_ok(key) if isinstance(energy, EnergyService) else None

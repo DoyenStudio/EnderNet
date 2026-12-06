@@ -48,11 +48,11 @@ class WindowLayeringTests(unittest.TestCase):
                                 "%s/%s must stay below the picker" % (list_name, name))
                     self.assertGreater(scroll[0]["layer"], ui.child(listing, "bg")[0]["layer"])
         self.assertEqual(covered, {
-            ("endernet_bus_item_input_io.content", "item"),
-            ("endernet_bus_item_output_io.content", "item"),
+            ("endernet_bus_item_input.content", "item"),
+            ("endernet_bus_item_output.content", "item"),
             ("endernet_template_terminal_panel.content", "item"),
-            ("endernet_bus_fluid_input_io.content", "fluid"),
-            ("endernet_bus_fluid_output_io.content", "fluid"),
+            ("endernet_bus_fluid_input.content", "fluid"),
+            ("endernet_bus_fluid_output.content", "fluid"),
         })
 
 

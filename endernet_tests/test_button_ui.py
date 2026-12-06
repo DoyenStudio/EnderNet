@@ -120,8 +120,8 @@ class ButtonUiContractTests(unittest.TestCase):
             ("endernet_crafting_terminal_panel.content", "sort_order_btn", "icon"),
             ("endernet_template_terminal_panel.content", "sort_method_btn", "icon"),
             ("endernet_template_terminal_panel.content", "sort_order_btn", "icon"),
-            ("endernet_bus_item_input_io.settings_window", "filter_mode_btn", "icon"),
-            ("endernet_bus_fluid_input_io.settings_window", "filter_mode_btn", "icon"),
+            ("endernet_bus_item_input.settings_window", "filter_mode_btn", "icon"),
+            ("endernet_bus_fluid_input.settings_window", "filter_mode_btn", "icon"),
             ("endernet_universal_importer.overlay_panel", "control_board/sample_btn", "button_label"),
             ("endernet_universal_importer.overlay_panel", "control_board/mode_btn", "button_label"),
         )
@@ -214,7 +214,7 @@ class ButtonUiContractTests(unittest.TestCase):
                 self.assertEqual(button[0]["$" + texture_state + "_texture"], texture)
                 self.assertNotIn("wrapper", self.ui.children(
                     self.ui.child(button, texture_state)))
-        switch = self.ui.child(self.ui.template("endernet_bus_item_output_io.settings_window"),
+        switch = self.ui.child(self.ui.template("endernet_bus_item_output.settings_window"),
                                "cache_slots_enable_mode_switch")[0]
         self.assertEqual(switch["external_template"], "common_toggles.switch_toggle_collection")
         self.assertEqual(switch["$default_texture"], "textures/endernet/ui/switch_off_default")
@@ -226,7 +226,7 @@ class ButtonUiContractTests(unittest.TestCase):
                 continue
             texture = value.get("$default_texture")
             is_click_layer = texture == "" or key.split("@")[0] == "container_slots_background_but"
-            is_order_row = (filename.endswith("factoric_terminal_panel.json")
+            is_order_row = (filename.endswith("factory_terminal_panel.json")
                             and key.split("@")[0] == "interact_btn")
             if is_click_layer or is_order_row:
                 with self.subTest(file=filename, path="/".join(path)):

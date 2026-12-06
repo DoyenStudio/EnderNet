@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:precision_read_head"
+        },
+        "description": {
+            "identifier": "endernet:precision_read_head"
+        }
+    }
+}

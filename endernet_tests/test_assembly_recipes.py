@@ -42,7 +42,7 @@ class AssemblyRecipeSourceTests(unittest.TestCase):
         template = AssemblyRecipeSource(empty_engine())
         self.assertEqual(len(template.recipes_for(ResourceKey.item(EMITTER))), 1)
         self.assertEqual(template.recipes_for(ResourceKey.item("endernet:network_core")), [])
-        uses = template.recipes_for_input(ResourceKey.item("minecraft:chorus_fruit_popped"))
+        uses = template.recipes_for_input(ResourceKey.item("minecraft:popped_chorus_fruit"))
         self.assertEqual([recipe.output_preview().name for recipe in uses], [EMITTER])
 
     def test_engine_recipes_come_first(self):

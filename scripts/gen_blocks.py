@@ -150,6 +150,8 @@ BLOCK_LAYOUTS = {
     "endernet:ender_infuser": LAYOUT_FRONT,
     "endernet:resonance_charger": LAYOUT_FRONT,
     "endernet:resonance_inscriber": LAYOUT_FRONT,
+    "endernet:resonance_medium_fabricator": LAYOUT_FRONT,
+    "endernet:resonance_hot_press": LAYOUT_FRONT,
     "endernet:resonance_generator": LAYOUT_FRONT,
     "endernet:storage_transfer": LAYOUT_FRONT,
     "endernet:transcriber": LAYOUT_FRONT,
@@ -159,26 +161,26 @@ BLOCK_LAYOUTS = {
     "endernet:network_baseband_32": LAYOUT_UNIFORM,
     "endernet:parallel_processor": LAYOUT_UNIFORM,
     "endernet:creative_energy_source": LAYOUT_UNIFORM,
-    "endernet:dos_network_endpoint": LAYOUT_UNIFORM,
-    "endernet:tiny_network_endpoint": LAYOUT_UNIFORM,
-    "endernet:ender_network_endpoint": LAYOUT_UNIFORM,
+    "endernet:dos_network_controller": LAYOUT_UNIFORM,
+    "endernet:tiny_network_controller": LAYOUT_UNIFORM,
+    "endernet:ender_network_controller": LAYOUT_UNIFORM,
     "endernet:bus_item_io": LAYOUT_UNIFORM,
     "endernet:bus_fluid_io": LAYOUT_UNIFORM,
-    "endernet:bus_fluid_input_io": LAYOUT_UNIFORM,
-    "endernet:bus_fluid_output_io": LAYOUT_UNIFORM,
+    "endernet:bus_fluid_input": LAYOUT_UNIFORM,
+    "endernet:bus_fluid_output": LAYOUT_UNIFORM,
     "endernet:bus_template_io": LAYOUT_UNIFORM,
     "endernet:parallel_processor_connector": LAYOUT_UNIFORM,
     "endernet:energy_input_interface": LAYOUT_UNIFORM,
     "endernet:wireless_connector": LAYOUT_UNIFORM,
     # 六向物品存取口：作者提供 top / bottom / side 三张贴图
-    "endernet:bus_item_input_io": LAYOUT_PORT,
-    "endernet:bus_item_output_io": LAYOUT_PORT,
+    "endernet:bus_item_input": LAYOUT_PORT,
+    "endernet:bus_item_output": LAYOUT_PORT,
     # 正面 + 通用机壳
-    "endernet:assemble_chamber": LAYOUT_FRONT,
-    "endernet:common_terminal_panel": LAYOUT_FRONT,
-    "endernet:crafting_terminal_panel": LAYOUT_FRONT,
-    "endernet:template_terminal_panel": LAYOUT_FRONT,
-    "endernet:factoric_terminal_panel": LAYOUT_FRONT,
+    "endernet:assembly_chamber": LAYOUT_FRONT,
+    "endernet:common_terminal": LAYOUT_FRONT,
+    "endernet:crafting_terminal": LAYOUT_FRONT,
+    "endernet:template_terminal": LAYOUT_FRONT,
+    "endernet:factory_terminal": LAYOUT_FRONT,
     # 自定义模型
     "endernet:storage_driver": LAYOUT_MODEL,
     "endernet:memory_slot": LAYOUT_MODEL,
@@ -245,17 +247,17 @@ PORT_FACING_ROTATIONS = (
 #: 变化时读取，没有任何需要每帧推进的状态。给它开 tick 只会让引擎每帧白派发一次
 #: 方块实体 tick（并吃掉唤醒预算）。
 TICKING = {
-    "endernet:dos_network_endpoint": True,
-    "endernet:tiny_network_endpoint": True,
-    "endernet:ender_network_endpoint": True,
+    "endernet:dos_network_controller": True,
+    "endernet:tiny_network_controller": True,
+    "endernet:ender_network_controller": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
-    "endernet:bus_item_output_io": True,
-    "endernet:bus_fluid_output_io": True,
-    "endernet:bus_item_input_io": True,
-    "endernet:bus_fluid_input_io": True,
+    "endernet:bus_item_output": True,
+    "endernet:bus_fluid_output": True,
+    "endernet:bus_item_input": True,
+    "endernet:bus_fluid_input": True,
     "endernet:bus_template_io": True,
-    "endernet:assemble_chamber": True,
+    "endernet:assembly_chamber": True,
     "endernet:parallel_processor": True,
     "endernet:energy_input_interface": True,
 }
@@ -281,11 +283,11 @@ TICKING = {
 #:   别的模组/漏斗没有地方放东西，那条通路只能停留在契约上。
 #: - `bus_template_io`：它的 9 格**专用于工厂样板**（06-07 之后的规格），
 #:   容器由任务 07 使用；**任务 06 的原料缓冲不再挂在这个容器上**。
-#: - `bus_item_input_io` / `bus_item_output_io` / `memory_slot`：界面**本来就
+#: - `bus_item_input` / `bus_item_output` / `memory_slot`：界面**本来就
 #:   画了**引擎集合（继承 `container_grid_items`）而方块没有容器，那些格子
 #:   因而没有数据源。2026-09-29 User 定案：「不是终端类方块且能存储物品且有
 #:   UI 有物品槽的都要有网易容器」。终端那四台仍然不在此列。
-#: - `bus_fluid_input_io` / `bus_fluid_output_io`：同上，但格数是 **1 格占位**、
+#: - `bus_fluid_input` / `bus_fluid_output`：同上，但格数是 **1 格占位**、
 #:   且界面上**刻意不画**那个集合（免得玩家看见一个与流体无关的物品格）。
 #:   这是 User 明说的「**先设置**为」，值本身带 `unresolved="R07"`，
 #:   真实流体适配属 13-03。
@@ -303,25 +305,25 @@ CONTAINERS = {
     "endernet:storage_driver": ("endernet_storage_driver.main", STORAGE_DRIVER_SLOT_COUNT),
     "endernet:bus_item_io": ("endernet_bus_item_io.main", PASSIVE_PORT_SLOT_COUNT),
     "endernet:bus_template_io": ("endernet_bus_template_io.main", TEMPLATE_CONTAINER_SLOT_COUNT),
-    "endernet:assemble_chamber": (
-        "endernet_assemble_chamber.main",
+    "endernet:assembly_chamber": (
+        "endernet_assembly_chamber.main",
         ASSEMBLE_CHAMBER_SLOT_COUNT,
     ),
-    "endernet:bus_item_input_io": (
-        "endernet_bus_item_input_io.main",
+    "endernet:bus_item_input": (
+        "endernet_bus_item_input.main",
         ITEM_INTAKE_PORT_SLOT_COUNT,
     ),
-    "endernet:bus_item_output_io": (
-        "endernet_bus_item_output_io.main",
+    "endernet:bus_item_output": (
+        "endernet_bus_item_output.main",
         ITEM_OUTPUT_PORT_SLOT_COUNT,
     ),
     "endernet:memory_slot": ("endernet_memory_slot.main", MEMORY_SLOT_COUNT),
-    "endernet:bus_fluid_input_io": (
-        "endernet_bus_fluid_input_io.main",
+    "endernet:bus_fluid_input": (
+        "endernet_bus_fluid_input.main",
         FLUID_PORT_SLOT_COUNT,
     ),
-    "endernet:bus_fluid_output_io": (
-        "endernet_bus_fluid_output_io.main",
+    "endernet:bus_fluid_output": (
+        "endernet_bus_fluid_output.main",
         FLUID_PORT_SLOT_COUNT,
     ),
 }
@@ -330,24 +332,24 @@ CONTAINERS = {
 DIRECTIONAL = {
     "endernet:transcriber": True,
     "endernet:storage_transfer": True,
-    "endernet:dos_network_endpoint": True,
-    "endernet:tiny_network_endpoint": True,
-    "endernet:ender_network_endpoint": True,
+    "endernet:dos_network_controller": True,
+    "endernet:tiny_network_controller": True,
+    "endernet:ender_network_controller": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
-    "endernet:bus_item_output_io": True,
-    "endernet:bus_fluid_output_io": True,
-    "endernet:bus_item_input_io": True,
-    "endernet:bus_fluid_input_io": True,
+    "endernet:bus_item_output": True,
+    "endernet:bus_fluid_output": True,
+    "endernet:bus_item_input": True,
+    "endernet:bus_fluid_input": True,
     "endernet:bus_template_io": True,
     "endernet:storage_driver": True,
-    "endernet:common_terminal_panel": True,
-    "endernet:crafting_terminal_panel": True,
-    "endernet:template_terminal_panel": True,
-    "endernet:factoric_terminal_panel": True,
+    "endernet:common_terminal": True,
+    "endernet:crafting_terminal": True,
+    "endernet:template_terminal": True,
+    "endernet:factory_terminal": True,
     "endernet:parallel_processor_connector": True,
     "endernet:memory_slot": True,
-    "endernet:assemble_chamber": True,
+    "endernet:assembly_chamber": True,
     "endernet:energy_input_interface": True,
 }
 
@@ -371,30 +373,30 @@ DEFAULT_TIER_LEVEL = 2
 
 #: 方块的简短说明，写进游戏内提示
 TIPS = {
-    "endernet:dos_network_endpoint": "1级控制器，仅支持基础仓储",
-    "endernet:tiny_network_endpoint": "2级控制器，支持总线与自动合成",
-    "endernet:ender_network_endpoint": "3级控制器，支持无线与P2P隧道",
+    "endernet:dos_network_controller": "1级控制器，仅支持基础仓储",
+    "endernet:tiny_network_controller": "2级控制器，支持总线与自动合成",
+    "endernet:ender_network_controller": "3级控制器，支持无线与P2P隧道",
     "endernet:network_baseband_8": "网络基带，承载 8u 带宽",
     "endernet:network_baseband_16": "网络基带，承载 16u 带宽",
     "endernet:network_baseband_32": "网络基带，承载 32u 带宽",
     "endernet:bus_item_io": "与外部物流交换物品",
     "endernet:bus_fluid_io": "与外部物流交换流体",
-    "endernet:bus_item_output_io": "从网络输出指定物品到目标容器",
-    "endernet:bus_fluid_output_io": "从网络输出指定流体到目标容器",
-    "endernet:bus_item_input_io": "从目标容器吸入物品到网络",
-    "endernet:bus_fluid_input_io": "从目标容器吸入流体到网络",
+    "endernet:bus_item_output": "从网络输出指定物品到目标容器",
+    "endernet:bus_fluid_output": "从网络输出指定流体到目标容器",
+    "endernet:bus_item_input": "从目标容器吸入物品到网络",
+    "endernet:bus_fluid_input": "从目标容器吸入流体到网络",
     "endernet:bus_template_io": "按样板向相邻容器发料",
     "endernet:storage_driver": "放入存储介质以扩展网络容量",
     "endernet:transcriber": "将左侧介质数据转写至右侧（0u）",
     "endernet:storage_transfer": "将介质内物品转存至网络（1u）",
-    "endernet:common_terminal_panel": "存取网络内的物品",
-    "endernet:crafting_terminal_panel": "带合成台的网络终端",
-    "endernet:template_terminal_panel": "用于编写工厂样板",
-    "endernet:factoric_terminal_panel": "查看与管理自动合成订单",
+    "endernet:common_terminal": "存取网络内的物品",
+    "endernet:crafting_terminal": "带合成台的网络终端",
+    "endernet:template_terminal": "用于编写工厂样板",
+    "endernet:factory_terminal": "查看与管理自动合成订单",
     "endernet:parallel_processor_connector": "用于连接并行处理器",
     "endernet:parallel_processor": "提供 1 个并行槽位（需经连接器接入）",
     "endernet:memory_slot": "插入内存条以扩展合成内存",
-    "endernet:assemble_chamber": "执行网络内的自动合成",
+    "endernet:assembly_chamber": "执行网络内的自动合成",
     "endernet:energy_input_interface": "将外部能量转为网络 EN",
     "endernet:creative_energy_source": "提供无限网络能源（0u）",
     "endernet:wireless_connector": "成对使用以无线连网（同维度 256 格内）",

@@ -42,7 +42,7 @@ def message(
 ):
     # type: (...) -> DeviceStatusMessage
     return DeviceStatusMessage(
-        "endernet:common_terminal_panel",
+        "endernet:common_terminal",
         generation,
         online,
         state_text if state_text is not None else ("在线" if online else "离线"),

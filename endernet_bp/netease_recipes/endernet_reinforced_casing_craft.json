@@ -11,9 +11,9 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            "E E",
-            "CMC",
-            "E E"
+            "ECE",
+            "SMS",
+            "ECE"
         ],
         "key": {
             "C": {
@@ -21,11 +21,15 @@
                 "data": 0
             },
             "E": {
-                "item": "endernet:ender_steel",
+                "item": "endernet:ender_steel_ingot",
                 "data": 0
             },
             "M": {
                 "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
                 "data": 0
             }
         },

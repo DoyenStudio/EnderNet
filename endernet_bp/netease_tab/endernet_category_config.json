@@ -1,7 +1,7 @@
 {
     "category": [
         {
-            "icon": "textures/endernet/devices/ender_network_endpoint_all",
+            "icon": "textures/endernet/devices/ender_network_controller_all",
             "labelText": "终界网络",
             "name": "endernet"
         }

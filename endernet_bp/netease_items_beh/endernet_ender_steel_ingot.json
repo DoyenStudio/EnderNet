@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 64,
+            "netease:customtips": {
+                "value": "\n§7末影灌注钢锭"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:ender_steel_ingot"
+        }
+    }
+}

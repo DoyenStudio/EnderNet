@@ -29,7 +29,7 @@
                         {
                             "title_text@endernet_ui_common.terminal_title_text": {
                                 "shadow": true,
-                                "text": "tile.endernet:common_terminal_panel.name"
+                                "text": "tile.endernet:common_terminal.name"
                             }
                         }
                     ],

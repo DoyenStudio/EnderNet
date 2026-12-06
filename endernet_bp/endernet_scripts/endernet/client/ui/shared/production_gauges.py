@@ -1,8 +1,8 @@
 # coding=utf-8
-"""生产机器界面的仪表：进度、停机提示圈与发电机的缓存条，都按服务端快照写。
+"""生产机器界面的仪表：进度与发电机的缓存条，都按服务端快照写。
 
 控件名与 `scripts/gen_production_ui.py` 生成的界面一致（`main/power_bar`、`main/progress` 或
-`main/flame`、`main/progress_hover`、`main/ring_<部件>`）。
+`main/flame`、`main/progress_hover`）。
 
 Adapted from SkyBlueTech client/ui/machinery/utils.py and define.py.
 Copyright (C) 2025 SuperScript@Doyen-Studio, MIT; see
@@ -17,32 +17,23 @@ ENERGY_TEXTURES = tuple("textures/endernet/ui/production/skybluetech/" + path fo
 #: 终界网络的能量单位
 ENERGY_UNIT = "EN"
 
-#: 提示圈的颜色（SkyblueTech UI 规范 v2：运行 / 待机 / 停机 / 未知）
-GREEN = (0.333, 0.761, 0.290)
-AMBER = (0.949, 0.698, 0.200)
-RED = (0.878, 0.282, 0.243)
-GREY = (0.545, 0.545, 0.545)
-
-#: 服务端状态 -> (提示圈颜色, 提示圈套在哪个部件, 进度悬停里的说明)。只显示中文说明，
-#: 服务端只发状态码，说明在这里查；异常原文只进服务端诊断
+#: 服务端状态 -> 进度悬停里的中文说明。服务端只发状态码，说明在这里查；异常原文只进服务端诊断
 STATUS_LOOKS = {
-    "working": (GREEN, None, "§a加工中"),
-    "complete": (GREEN, None, "§a加工中"),
-    "generating": (GREEN, None, "§a发电中\n§7输出 %d %s/t" % (GENERATOR_RATE, ENERGY_UNIT)),
-    "waiting_input": (AMBER, "input", "§e等待原料"),
-    "waiting_fuel": (AMBER, "input", "§e缺少燃料\n§7需煤炭或木炭"),
-    "output_full": (AMBER, "output", "§e输出槽已满"),
-    "buffer_full": (AMBER, "energy", "§e能量已满"),
-    "no_power": (RED, "energy", "§c电力不足"),
-    "recovery_abandoned": (AMBER, None, "§e加工中断"),
-    "mode_locked": (AMBER, None, "§e加工中无法切换"),
-    "write_failed": (RED, None, "§c容器写入失败"),
-    "error": (RED, None, "§c机器异常"),
+    "working": "§a加工中",
+    "complete": "§a加工中",
+    "generating": "§a发电中\n§7输出 %d %s/t" % (GENERATOR_RATE, ENERGY_UNIT),
+    "waiting_input": "§e等待原料",
+    "waiting_fuel": "§e缺少燃料\n§7需煤炭或木炭",
+    "output_full": "§e输出槽已满",
+    "buffer_full": "§e能量已满",
+    "no_power": "§c电力不足",
+    "recovery_abandoned": "§e加工中断",
+    "mode_locked": "§e加工中无法切换",
+    "write_failed": "§c容器写入失败",
+    "error": "§c机器异常",
 }
 #: 还没收到快照、或服务端发来没列的状态
-IDLE_LOOK = (GREY, None, "§7同步中")
-#: 提示圈能套的部件。发电机没有成品格、灌注器没有能量条，各台界面有哪几个由面板给（`rings`）
-RINGS = ("energy", "input", "output")
+IDLE_LOOK = "§7同步中"
 
 
 def fraction(value, capacity):
@@ -105,14 +96,14 @@ def progress_text(data, generator):
 
 
 class ProductionGauges(object):
-    """按机器快照写进度、停机提示圈与发电机的缓存条。
+    """按机器快照写进度与发电机的缓存条。
 
     充能器、压印机的能量条画的是网络供能（`client/ui/devices/info_gauges.py`），这里不碰；
     状态说明写在进度的悬停里，网络在线 / 离线看标题后的状态栏。
     """
 
-    def __init__(self, screen, path, generator=False, progress_direction="fromTopToBottom", rings=None):
-        # type: (object, object, bool, str, tuple) -> None
+    def __init__(self, screen, path, generator=False, progress_direction="fromTopToBottom"):
+        # type: (object, object, bool, str) -> None
         self.generator = generator
         self.progress_direction = progress_direction
         main = str(path) + "/main/"
@@ -122,12 +113,8 @@ class ProductionGauges(object):
         self.indicator = screen.GetElement(main + ("flame" if generator else "progress"))
         self.indicator_fill = self.indicator["mask"].asImage()
         self.progress_hover = screen.GetElement(main + "progress_hover")
-        if rings is None:
-            rings = tuple(name for name in RINGS if not (generator and name == "output"))
-        self.rings = dict((name, screen.GetElement(main + "ring_" + name)) for name in rings)
         self.previous_energy = None
         self.previous_progress = None
-        self.previous_status = None
 
     def update(self, data):
         # type: (dict) -> None
@@ -139,9 +126,8 @@ class ProductionGauges(object):
             self.indicator_fill.SetSpriteClipRatio(self.progress_direction, 1.0 - progress)
             self.previous_progress = progress
         status = data.get("status") if data else None
-        text = STATUS_LOOKS.get(status, IDLE_LOOK)[2]
+        text = STATUS_LOOKS.get(status, IDLE_LOOK)
         set_hover_text(self.progress_hover, progress_text(data, self.generator) + "\n" + text if data else text)
-        self.update_status(status)
 
     def _update_buffer(self, data):
         # type: (dict) -> None
@@ -157,15 +143,3 @@ class ProductionGauges(object):
             self.previous_energy = (shown, level)
         hover = "§b储能： §f%s\n§7容量： §f%s" % (format_energy(amount), format_energy(capacity))
         set_hover_text(self.power, hover if data else "等待能源数据")
-
-    def update_status(self, status):
-        # type: (object) -> None
-        """提示圈只在停机原因对应的部件上亮。"""
-        if status == self.previous_status:
-            return
-        self.previous_status = status
-        color, target, _text = STATUS_LOOKS.get(status, IDLE_LOOK)
-        for name, ring in self.rings.items():
-            ring.SetVisible(name == target)
-            if name == target:
-                ring.asImage().SetSpriteColor(color)

@@ -219,7 +219,7 @@ PROBE = {
     "east": "common",
     "west": "crafting",
     "north": "template",
-    "south": "factoric",
+    "south": "factory",
     "up": DEFAULT_PANEL,
     "down": DEFAULT_PANEL,
 }
@@ -285,7 +285,7 @@ SCREENS = {
     "common": (NET, ("", " ########", "", " ######", "", " #######")),
     "crafting": (ITEM, ("", "  # # #", "", "  # # # #", "", "  # # #")),
     "template": (CRAFT, (" ######", " #    #", " # ## #", " #    #", " ######")),
-    "factoric": (CRAFT, ("", " ##   ##", " ######", " ##   ##", "", "    ##")),
+    "factory": (CRAFT, ("", " ##   ##", " ######", " ##   ##", "", "    ##")),
 }
 #: 屏幕左上角的小白块：看得出屏幕在 Blockbench / 真机里有没有被转反、镜像
 SCREEN_CORNER = (0xFF, 0xFF, 0xFF)

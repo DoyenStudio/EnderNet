@@ -67,8 +67,8 @@ from endernet.server.network.services import (
 from endernet.server.runtime.events import NormalizedEvent
 
 BB8 = "endernet:network_baseband_8"
-TINY = "endernet:tiny_network_endpoint"
-TERMINAL = "endernet:common_terminal_panel"
+TINY = "endernet:tiny_network_controller"
+TERMINAL = "endernet:common_terminal"
 DRIVER = "endernet:storage_driver"
 MEMORY_SLOT = "endernet:memory_slot"
 FE_INTERFACE = "endernet:energy_input_interface"
@@ -635,7 +635,7 @@ class TestBootstrappedEnergy(unittest.TestCase):
         state = server.drivers.get(key(0, 65))
         energy = server.runtimes.runtime_of(state.node_key).services.get(ServiceId.ENERGY)
         before = energy.diagnostics()["totals"]["demand_total"]
-        medium, reason, detail = server.drivers.create_medium("endernet:harddisk_1k")
+        medium, reason, detail = server.drivers.create_medium("endernet:hdd_mk1")
         self.assertIsNotNone(medium, (reason, detail))
         self.assertTrue(server.drivers.place_medium(state, 0, medium.medium_id)[0])
         self.assertEqual(energy.diagnostics()["totals"]["demand_total"], before + 1)
@@ -645,7 +645,7 @@ class TestBootstrappedEnergy(unittest.TestCase):
     def test_energy_rebuild_reads_slots_not_the_config_projection(self):
         server = self.build_with_containers(EnergyPolicy.dev_stand_in())
         state = server.drivers.get(key(0, 65))
-        medium, _, _ = server.drivers.create_medium("endernet:harddisk_1k")
+        medium, _, _ = server.drivers.create_medium("endernet:hdd_mk1")
         self.assertTrue(server.drivers.place_medium(state, 0, medium.medium_id)[0])
         runtime = server.runtimes.runtime_of(state.node_key)
         energy = runtime.services.get(ServiceId.ENERGY)
@@ -672,7 +672,7 @@ class TestBootstrappedEnergy(unittest.TestCase):
         source.supply = Value(0)
         energy.add_node(NetworkNode.from_record(server.definitions, server.registry.get(key(2))))
         self.assertIs(energy.power_ok(state.node_key), True)
-        medium, _, _ = server.drivers.create_medium("endernet:harddisk_1k")
+        medium, _, _ = server.drivers.create_medium("endernet:hdd_mk1")
         self.assertTrue(server.drivers.place_medium(state, 0, medium.medium_id)[0])
         self.assertIs(energy.power_ok(state.node_key), False)
         self.assertEqual(power_blocker(runtime.services, state.node_key).code, Reason.BROWNOUT)
@@ -682,7 +682,7 @@ class TestBootstrappedEnergy(unittest.TestCase):
     def test_replaced_driver_does_not_inherit_the_old_count(self):
         server = self.build_with_containers(EnergyPolicy.dev_stand_in())
         state = server.drivers.get(key(0, 65))
-        medium, _, _ = server.drivers.create_medium("endernet:harddisk_1k")
+        medium, _, _ = server.drivers.create_medium("endernet:hdd_mk1")
         self.assertTrue(server.drivers.place_medium(state, 0, medium.medium_id)[0])
         old_ref = state.ref
         server.push(NormalizedEvent.remove(state.node_key, DRIVER))

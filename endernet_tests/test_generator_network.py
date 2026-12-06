@@ -56,7 +56,7 @@ class GeneratorNetworkTests(unittest.TestCase):
         self.assertEqual(generator.energy.value_for_state("idle"), 0)
         self.assertEqual(generator.energy.value_for_state("work"), 0)
         self.assertIsNotNone(generator.supply)
-        self.assertTrue(definitions.get("endernet:dos_network_endpoint").serves(generator))
+        self.assertTrue(definitions.get("endernet:dos_network_controller").serves(generator))
 
     def test_generators_fund_the_network_without_transferlib(self):
         """发电机是本模组自己的缓存：没有 radium 也照样给网络供能（问题 3）。"""
@@ -115,10 +115,10 @@ class GeneratorNetworkTests(unittest.TestCase):
         server.start(bind_engine=False)
         for node_key, device_id in (
                 (key(0), "endernet:network_baseband_8"),
-                (key(0, 65), "endernet:dos_network_endpoint"),
+                (key(0, 65), "endernet:dos_network_controller"),
                 (key(1), "endernet:ender_cable"),
                 (key(2), GENERATOR_ID),
-                (key(3), "endernet:common_terminal_panel")):
+                (key(3), "endernet:common_terminal")):
             server.push(NormalizedEvent.place(node_key, device_id))
         server.tick()
         if fuel:
@@ -139,6 +139,26 @@ class GeneratorNetworkTests(unittest.TestCase):
         server._note_production_state(key(1, 65), False)
         self.assertEqual(energy.totals()["demand_total"], before)
         self.assertIn(server._production_power(key(1, 65)), (True, False, None))
+
+    def test_tier2_production_machines_require_tier2_controller_for_power(self):
+        """硬盘装配机与压缩烧结机为 2 级设备：接在 1 级 DOS 控制器上不获供电，换 2 级小型控制器后恢复。"""
+        from endernet.common.materials import HOT_PRESS_ID, MEDIUM_FABRICATOR_ID
+        server, machine = self.build(amount=32000)
+        server.push(NormalizedEvent.place(key(1, 65), MEDIUM_FABRICATOR_ID))
+        server.push(NormalizedEvent.place(key(1, 63), HOT_PRESS_ID))
+        server.tick()
+        machine.tick()
+        self.pulse(server)
+        self.assertFalse(server._production_power(key(1, 65)))
+        self.assertFalse(server._production_power(key(1, 63)))
+        # 升级主控为 2 级小型网络控制器
+        server.push(NormalizedEvent.remove(key(0, 65), "endernet:dos_network_controller"))
+        server.push(NormalizedEvent.place(key(0, 65), "endernet:tiny_network_controller"))
+        server.tick()
+        machine.tick()
+        self.pulse(server)
+        self.assertTrue(server._production_power(key(1, 65)))
+        self.assertTrue(server._production_power(key(1, 63)))
 
     def pulse(self, server):
         server.event_binder.counts[EventKind.SIM_TICK] = server.event_binder.counts.get(EventKind.SIM_TICK, 0) + 1

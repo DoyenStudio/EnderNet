@@ -1242,7 +1242,7 @@ class ShiftingContainer(object):
 
 def carrier():
     """一件带 `userData` 载荷的物品（变形只对它有意义）。"""
-    return ResourceKey.item("endernet:factorical_template", 0,
+    return ResourceKey.item("endernet:encoded_template", 0,
                             user_data={"endernet:pattern": {"format": 1}})
 
 

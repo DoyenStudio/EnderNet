@@ -294,7 +294,7 @@
                     ]
                 },
                 {
-                    "name": "panel_up_factoric",
+                    "name": "panel_up_factory",
                     "parent": "frame_up",
                     "pivot": [
                         -8,
@@ -504,7 +504,7 @@
                     ]
                 },
                 {
-                    "name": "panel_up_factoric_offline",
+                    "name": "panel_up_factory_offline",
                     "parent": "frame_up",
                     "pivot": [
                         -8,
@@ -852,7 +852,7 @@
                     ]
                 },
                 {
-                    "name": "panel_down_factoric",
+                    "name": "panel_down_factory",
                     "parent": "frame_down",
                     "pivot": [
                         -8,
@@ -1062,7 +1062,7 @@
                     ]
                 },
                 {
-                    "name": "panel_down_factoric_offline",
+                    "name": "panel_down_factory_offline",
                     "parent": "frame_down",
                     "pivot": [
                         -8,
@@ -1410,7 +1410,7 @@
                     ]
                 },
                 {
-                    "name": "panel_north_factoric",
+                    "name": "panel_north_factory",
                     "parent": "frame_north",
                     "pivot": [
                         -8,
@@ -1620,7 +1620,7 @@
                     ]
                 },
                 {
-                    "name": "panel_north_factoric_offline",
+                    "name": "panel_north_factory_offline",
                     "parent": "frame_north",
                     "pivot": [
                         -8,
@@ -1968,7 +1968,7 @@
                     ]
                 },
                 {
-                    "name": "panel_south_factoric",
+                    "name": "panel_south_factory",
                     "parent": "frame_south",
                     "pivot": [
                         -8,
@@ -2178,7 +2178,7 @@
                     ]
                 },
                 {
-                    "name": "panel_south_factoric_offline",
+                    "name": "panel_south_factory_offline",
                     "parent": "frame_south",
                     "pivot": [
                         -8,
@@ -2526,7 +2526,7 @@
                     ]
                 },
                 {
-                    "name": "panel_west_factoric",
+                    "name": "panel_west_factory",
                     "parent": "frame_west",
                     "pivot": [
                         0,
@@ -2736,7 +2736,7 @@
                     ]
                 },
                 {
-                    "name": "panel_west_factoric_offline",
+                    "name": "panel_west_factory_offline",
                     "parent": "frame_west",
                     "pivot": [
                         0,
@@ -3084,7 +3084,7 @@
                     ]
                 },
                 {
-                    "name": "panel_east_factoric",
+                    "name": "panel_east_factory",
                     "parent": "frame_east",
                     "pivot": [
                         -16,
@@ -3294,7 +3294,7 @@
                     ]
                 },
                 {
-                    "name": "panel_east_factoric_offline",
+                    "name": "panel_east_factory_offline",
                     "parent": "frame_east",
                     "pivot": [
                         -16,

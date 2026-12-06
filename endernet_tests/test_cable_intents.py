@@ -59,8 +59,8 @@ GLASS = "endernet:ender_glass_cable"
 CABLE = "endernet:ender_cable"
 HOLDER = "endernet:part_holder"
 BB8 = "endernet:network_baseband_8"
-TERM_PART = "endernet:common_terminal_part"
-CRAFT_PART = "endernet:crafting_terminal_part"
+TERM_PART = "endernet:common_terminal_panel"
+CRAFT_PART = "endernet:crafting_terminal_panel"
 PLAYER = "-4294967295"
 
 CENTER = (0.5, 0.5, 0.5)
@@ -519,7 +519,7 @@ class TestDismantleWholeDevices(unittest.TestCase):
         driver = "endernet:storage_driver"
         rig.place(key(0), driver)
         rig.step(2)
-        disk = ResourceKey.item("endernet:harddisk_1k")
+        disk = ResourceKey.item("endernet:hdd_mk1")
         rig.world.read_container_items = lambda nk: [(disk, 1)] if nk == key(0) else []
         dropped = []
         rig.world.drop_items_at = lambda at, items: dropped.append((at, list(items)))
@@ -542,7 +542,7 @@ class TestDismantleWholeDevices(unittest.TestCase):
         rig.place(key(0), driver)
         rig.step(2)
         rig.world.remove_ok = False
-        rig.world.read_container_items = lambda nk: [(ResourceKey.item("endernet:harddisk_1k"), 1)]
+        rig.world.read_container_items = lambda nk: [(ResourceKey.item("endernet:hdd_mk1"), 1)]
         dropped = []
         rig.world.drop_items_at = lambda at, items: dropped.append((at, list(items)))
 
@@ -925,7 +925,7 @@ class TestPressByPress(unittest.TestCase):
         self.view.sneak = True
         self.at(2, FakeUse(at=(1, 64, 0)))
         self.view.sneak = False
-        self.view.item = "endernet:common_terminal_part"
+        self.view.item = "endernet:common_terminal_panel"
         self.at(3, FakeUse(at=(1, 64, 0)))
         self.assertEqual(len(self.events.sent), 1, "一直按着，只算第一下")
         self.at(10, FakeUse(at=(1, 64, 0)))
@@ -1045,10 +1045,10 @@ class TestTakeover(unittest.TestCase):
 
     def test_a_block_event_left_to_vanilla_can_still_be_taken_by_the_item_event(self):
         """方块使用事件不带面：普通方块要等同一刻随后的物品事件才接得下来。"""
-        self.view.item = "endernet:common_terminal_part"
+        self.view.item = "endernet:common_terminal_panel"
         block_event = FakeUse(block="othermod:machine")
         self.assertFalse(self.at(0, block_event, via_item=False))
-        item_event = FakeUse(block="othermod:machine", item=FakeItem("endernet:common_terminal_part"),
+        item_event = FakeUse(block="othermod:machine", item=FakeItem("endernet:common_terminal_panel"),
                              face=5)
         self.assertTrue(self.at(0, item_event))
         self.assertEqual([parse_intent(p).action for p in self.events.sent], ["place_panel"])

@@ -1,0 +1,33 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shapeless": {
+        "description": {
+            "identifier": "endernet:softdisk_standard_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "ingredients": [
+            {
+                "item": "endernet:softdisk_housing",
+                "data": 0
+            },
+            {
+                "item": "endernet:magnetic_disc",
+                "data": 0
+            },
+            {
+                "item": "endernet:logic_chip",
+                "data": 0
+            }
+        ],
+        "result": {
+            "item": "endernet:softdisk_standard",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

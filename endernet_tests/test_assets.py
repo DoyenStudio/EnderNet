@@ -142,7 +142,7 @@ class AssetFixture(unittest.TestCase):
 
 class TestBlockJsonCoverage(AssetFixture):
     def test_active_item_ports_support_six_way_placement(self):
-        for device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
+        for device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
             description = self.read_block_json(device_id)["minecraft:block"]["description"]
             placement = description["traits"]["minecraft:placement_direction"]
             self.assertEqual(placement["enabled_states"], ["minecraft:facing_direction"])
@@ -194,9 +194,9 @@ class TestBlockJsonCoverage(AssetFixture):
     def test_ticking_matches_definition_expectations(self):
         """需要被动推进的设备必须开 tick，否则它永远不会被推进。"""
         expected_ticking = (
-            "endernet:tiny_network_endpoint",
-            "endernet:dos_network_endpoint",
-            "endernet:assemble_chamber",
+            "endernet:tiny_network_controller",
+            "endernet:dos_network_controller",
+            "endernet:assembly_chamber",
             "endernet:parallel_processor",
             "endernet:energy_input_interface",
         )
@@ -312,7 +312,7 @@ class TestBlockJsonCoverage(AssetFixture):
         expected = {"north": [-90, 0, 0], "south": [90, 0, 0],
                     "east": [0, 0, -90], "west": [0, 0, 90],
                     "up": [0, 0, 0], "down": [180, 0, 0]}
-        for device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
+        for device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
             block = self.read_block_json(device_id)["minecraft:block"]
             self.assertEqual(declared_layouts()[device_id], "port")
             rotations = {}
@@ -357,8 +357,8 @@ class TestBlockJsonCoverage(AssetFixture):
                     x, y = x * c - y * s, x * s + y * c
             return tuple(int(round(value)) for value in (x, y, z))
 
-        for device_id, sign in (("endernet:bus_item_input_io", -1),
-                                ("endernet:bus_item_output_io", 1)):
+        for device_id, sign in (("endernet:bus_item_input", -1),
+                                ("endernet:bus_item_output", 1)):
             block = self.read_block_json(device_id)["minecraft:block"]
             materials = [block["components"]["minecraft:material_instances"]]
             materials.extend(p["components"]["minecraft:material_instances"]
@@ -484,8 +484,11 @@ class TestResourcePackMapping(AssetFixture):
             self.assertTrue(entry["textures"], key)
 
     def test_every_referenced_texture_file_exists(self):
-        """贴图路径必须真的落到文件上，否则游戏里是紫黑块。"""
+        """贴图路径必须真的落到文件上，且设备贴图不能含全透明/空白像素，否则游戏里是紫黑块或黑洞。"""
+        sys.path.insert(0, os.path.join(REPO, "scripts"))
+        from _png import read_png
         missing = []
+        transparent_devices = []
         for key, entry in self.terrain_data.items():
             value = entry["textures"]
             paths = value if isinstance(value, list) else [value]
@@ -493,7 +496,12 @@ class TestResourcePackMapping(AssetFixture):
                 full = os.path.join(RP_ROOT, path.replace("/", os.sep) + ".png")
                 if not os.path.isfile(full):
                     missing.append((key, path))
+                elif path.startswith("textures/endernet/devices/"):
+                    rows = read_png(full)
+                    if any(px[3] < 255 for row in rows for px in row):
+                        transparent_devices.append((key, path))
         self.assertEqual(missing, [], "地形贴图缺少文件：%r" % (missing,))
+        self.assertEqual(transparent_devices, [], "不透明设备贴图含透明像素：%r" % (transparent_devices,))
 
     def test_no_unreferenced_device_textures(self):
         """设备贴图目录里不应有没人引用的散图。"""
@@ -626,7 +634,10 @@ class TestCreativeTab(AssetFixture):
                 key, _, value = line.partition("=")
                 lang[key.strip()] = value.strip()
 
-        creative_ids = (set(self.all_block_ids) - set(self.holder_ids)) | set(self.item_ids)
+        creative_ids = (
+            (set(self.all_block_ids) - set(self.holder_ids))
+            | (set(self.item_ids) - {"endernet:encoded_template"})
+        )
         seen_groups = set()
         seen_items = {}
         for group in groups:
@@ -749,7 +760,7 @@ def screens_rendering_the_engine_container():
 #: 关系的物品格，比不画更糟。由
 #: `test_fluid_port_containers_stay_hidden_from_the_screen` 单独钉住。
 UI_HIDDEN_CONTAINERS = frozenset(
-    ["endernet:bus_fluid_input_io", "endernet:bus_fluid_output_io"]
+    ["endernet:bus_fluid_input", "endernet:bus_fluid_output"]
 )
 
 
@@ -1055,7 +1066,7 @@ class TestItemResources(AssetFixture):
     def test_only_factory_template_is_registered_with_stack_limit_64(self):
         """仅注册工厂样板，保留堆叠上限 64。"""
         self.assertFalse(self.definitions.has_template("endernet:crafting_template"))
-        factory = self.definitions.get_template("endernet:factorical_template")
+        factory = self.definitions.get_template("endernet:encoded_template")
         self.assertEqual(factory.max_stack_size, 64)
 
     def test_items_carry_a_tip(self):
@@ -1100,11 +1111,19 @@ class TestItemResources(AssetFixture):
 
     def test_every_atlas_texture_file_exists(self):
         missing = []
+        blank = []
+        sys.path.insert(0, os.path.join(REPO, "scripts"))
+        from _png import read_png
         for key, entry in self.item_texture_data.items():
             path = os.path.join(RP_ROOT, entry["textures"].replace("/", os.sep) + ".png")
             if not os.path.isfile(path):
                 missing.append((key, entry["textures"]))
+            else:
+                rows = read_png(path)
+                if not any(px[3] > 0 for row in rows for px in row):
+                    blank.append((key, entry["textures"]))
         self.assertEqual(missing, [], "物品图集缺少贴图文件：%r" % (missing,))
+        self.assertEqual(blank, [], "物品贴图全透明无可见像素：%r" % (blank,))
 
     def test_no_unreferenced_item_textures(self):
         used = set(
@@ -1119,10 +1138,14 @@ class TestItemResources(AssetFixture):
             REPO, "endernet_bp", "netease_tab", "endernet_category_config.json"
         )
         names = set(category["name"] for category in read_json(tab_path)["category"])
+        hidden = {"endernet:encoded_template"}
         for item_id in self.item_ids:
             payload = read_json(os.path.join(BP_ITEMS, item_file_name(item_id)))
             category = payload["minecraft:item"]["description"]["category"]
-            self.assertIn(category, names, "%s 的分类 %s 不在创造栏配置里" % (item_id, category))
+            if item_id in hidden:
+                self.assertEqual(category, "none", "%s 应隐藏于创造栏外" % item_id)
+            else:
+                self.assertIn(category, names, "%s 的分类 %s 不在创造栏配置里" % (item_id, category))
 
 
 class TestItemLocalisation(AssetFixture):

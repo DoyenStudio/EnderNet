@@ -11,8 +11,9 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            "CXC",
-            "AMA"
+            "CPC",
+            "AMA",
+            "CXC"
         ],
         "key": {
             "A": {
@@ -25,6 +26,10 @@
             },
             "M": {
                 "item": "endernet:reinforced_casing",
+                "data": 0
+            },
+            "P": {
+                "item": "endernet:processing_core",
                 "data": 0
             },
             "X": {

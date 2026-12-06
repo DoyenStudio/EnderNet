@@ -27,8 +27,8 @@
                 "bar": {
                     "type": "panel",
                     "size": [
-                        "100% - 2px",
-                        "100% - 2px"
+                        "100%+-2px",
+                        "100%+-2px"
                     ],
                     "layer": 1,
                     "controls": [
@@ -50,12 +50,11 @@
                                     0.68,
                                     1.0
                                 ],
-                                "tiled": "y",
                                 "anchor_from": "bottom_middle",
                                 "anchor_to": "bottom_middle",
                                 "size": [
                                     "100%",
-                                    "0%"
+                                    "100%"
                                 ],
                                 "layer": 2,
                                 "keep_ratio": false

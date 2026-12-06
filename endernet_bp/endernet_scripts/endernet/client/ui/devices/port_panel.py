@@ -301,6 +301,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         except Exception:
             self.failures["errors"] += 1
         self._refresh_controls()
+        self._flush_port_screen()
 
     def _close_settings(self, params=None):
         if self.settings is not None:
@@ -308,6 +309,13 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 self.settings.SetVisible(False)
             except Exception:
                 self.failures["errors"] += 1
+            self._flush_port_screen()
+
+    def _flush_port_screen(self):
+        # type: () -> None
+        flush = getattr(self, "_flush_screen", None)
+        if callable(flush):
+            flush()
 
     def _wire_settings(self):
         """把设置窗里的控件接上（幂等：接过的标记在 `controls` 里）。"""
@@ -464,6 +472,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         self._refresh_summary(model)
         self._refresh_mode(model)
         self._refresh_switch(model)
+        self._flush_port_screen()
 
     def _refresh_summary(self, model):
         icon = self.controls.get("summary_icon")
@@ -491,6 +500,9 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         if icons is None and label is None:
             return
         uv, size, text = model.mode_visual()
+        uv_tuple = (float(uv[0]), float(uv[1]))
+        size_tuple = (float(size[0]), float(size[1]))
+        changed = False
         if icons is not None:
             written = self.controls["mode_icon_uv"]
             for suffix in button_content_paths("icon"):
@@ -501,29 +513,34 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                     if icon is None:
                         continue
                     icons[path] = icon
-                if written.get(path) == (uv, size):
+                if written.get(path) == (uv_tuple, size_tuple):
                     continue
                 try:
-                    icon.asImage().SetUV(uv, size)
-                    written[path] = (uv, size)
+                    icon.asImage().SetUV(uv_tuple, size_tuple)
+                    written[path] = (uv_tuple, size_tuple)
+                    changed = True
                 except Exception:
                     self.failures["errors"] += 1
         if label is not None and self.controls.get("mode_text_value") != text:
             try:
                 label.asLabel().SetText(text)
                 self.controls["mode_text_value"] = text
+                changed = True
             except Exception:
                 self.failures["errors"] += 1
+        if changed:
+            self._flush_port_screen()
 
     def _refresh_switch(self, model):
         switch = self.controls.get("cache_switch")
-        if switch is None:
+        if switch is None or not model.ready():
             return
         state = _switch_state(switch)
         if state is not None and bool(state) == model.cache_enabled():
             return
         try:
             switch.asSwitch().SetState(model.cache_enabled())
+            self._flush_port_screen()
         except Exception:
             self.failures["errors"] += 1
 

@@ -22,6 +22,12 @@ from .repository import Record
 TERMINAL_RECORD_KIND = "endernet.terminal_inventories"
 TERMINAL_RECORD_ID = "world"
 
+#: 历史存档曾使用旧方块 ID 作为顶层键；读回时兼容映射到现行 ID，下次落盘自然写新键。
+LEGACY_TERMINAL_DEVICE_IDS = {
+    "endernet:crafting_terminal": ("endernet:crafting_terminal_panel",),
+    "endernet:template_terminal": ("endernet:template_terminal_panel",),
+}
+
 
 def instance_key(ref):
     # type: (object) -> tuple
@@ -164,7 +170,14 @@ class TerminalInventoryArchive(object):
         pending = {}
         count = 0
         for device_id, (store, rows, field, version) in self.stores.items():
-            snapshot = record.payload[device_id]
+            snapshot = record.payload.get(device_id)
+            if snapshot is None:
+                for legacy_id in LEGACY_TERMINAL_DEVICE_IDS.get(device_id, ()):
+                    if legacy_id in record.payload:
+                        snapshot = record.payload[legacy_id]
+                        break
+            if snapshot is None:
+                raise KeyError(device_id)
             if snapshot["schema_version"] != version:
                 raise ValueError("unsupported terminal store version")
             seen = set()

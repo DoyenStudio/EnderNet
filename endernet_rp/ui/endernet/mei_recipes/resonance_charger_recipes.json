@@ -8,15 +8,15 @@
     },
     "recipe@mei_recipe_common.recipe_panel": {
         "size": [
-            188,
-            48
+            168,
+            64
         ],
         "controls": [
             {
                 "wrapper": {
                     "type": "panel",
                     "size": [
-                        150,
+                        134,
                         44
                     ],
                     "layer": 1,
@@ -25,11 +25,17 @@
                             "content@endernet_resonance_charger_recipes.content_panel": {}
                         },
                         {
-                            "buttons@mei_recipe_common.buttons_panel_vertical": {
+                            "buttons@mei_recipe_common.buttons_panel_horizontal": {
                                 "$plus_button_ignored": false,
                                 "$tree_button_ignored": false
                             }
                         }
+                    ],
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0,
+                        2
                     ]
                 }
             }
@@ -38,7 +44,7 @@
     "content_panel": {
         "type": "panel",
         "size": [
-            150,
+            134,
             44
         ],
         "layer": 1,

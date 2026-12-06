@@ -1193,6 +1193,9 @@ class TerminalListView(object):
             # 排序状态与列表内容都已经改完了。
             return
         self._sort_uv[paths[0]] = uv
+        screen_node = getattr(self.screen, "_screen_node", None)
+        if screen_node is not None:
+            screen_node.UpdateScreen(True)
 
     # -- 搜索 ----------------------------------------------------------
 

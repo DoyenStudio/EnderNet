@@ -32,10 +32,10 @@ from endernet.server.devices.registry import DeviceRecord, DeviceRegistry
 
 BB8 = "endernet:network_baseband_8"
 BB16 = "endernet:network_baseband_16"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 DRIVER = "endernet:storage_driver"
-TERMINAL = "endernet:common_terminal_panel"
+TERMINAL = "endernet:common_terminal"
 BUS = "endernet:bus_item_io"
 PROCESSOR = "endernet:parallel_processor"
 CONNECTOR = "endernet:parallel_processor_connector"
@@ -44,8 +44,8 @@ BB32 = "endernet:network_baseband_32"
 GLASS = "endernet:ender_glass_cable"
 CABLE16 = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
-TERM_PART = "endernet:common_terminal_part"
-CRAFT_PART = "endernet:crafting_terminal_part"
+TERM_PART = "endernet:common_terminal_panel"
+CRAFT_PART = "endernet:crafting_terminal_panel"
 
 
 def key(x, y=64, z=0, dimension=0):
@@ -428,7 +428,7 @@ class TestCatalogConnectionRules(RegistryFixture):
         self.assertEqual(verdict.reason, "controller_does_not_accept_device")
 
     def test_dos_controller_service_scope_accepts_documented_targets(self):
-        for device_id in (DRIVER, TERMINAL, "endernet:crafting_terminal_panel", BB8):
+        for device_id in (DRIVER, TERMINAL, "endernet:crafting_terminal", BB8):
             self.assertTrue(
                 self.catalog.controller_serves(DOS, device_id).allowed, device_id
             )

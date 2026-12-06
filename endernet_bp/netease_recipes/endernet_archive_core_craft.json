@@ -11,21 +11,25 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            "KEK",
-            "ESE",
-            "KEK"
+            "EME",
+            "BXB",
+            "EME"
         ],
         "key": {
+            "B": {
+                "item": "endernet:magnetic_strip",
+                "data": 0
+            },
             "E": {
+                "item": "endernet:ender_steel_ingot",
+                "data": 0
+            },
+            "M": {
                 "item": "endernet:engineering_chip",
                 "data": 0
             },
-            "K": {
-                "item": "endernet:storage_component_16k",
-                "data": 0
-            },
-            "S": {
-                "item": "minecraft:nether_star",
+            "X": {
+                "item": "endernet:resonance_matrix",
                 "data": 0
             }
         },

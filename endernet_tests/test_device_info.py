@@ -202,6 +202,11 @@ class TestGauges(unittest.TestCase):
     def test_brownout_shows_the_supplied_share_in_red(self):
         energy = dict(ENERGY, supplied=10, power_ok=False)
         self.assertEqual(info_gauges.supply_level(energy), (0.25, info_gauges.LEVEL_SHORT))
+        # 无供能设备、网络总需求为 0 且断电时必须报供能不足 0%，不能误显示 100% 满格紫条
+        self.assertEqual(
+            info_gauges.supply_level(dict(ENERGY, demand=0, supplied=0, power_ok=False)),
+            (0.0, info_gauges.LEVEL_SHORT),
+        )
 
     def test_unknown_or_outside_shows_an_empty_bar(self):
         self.assertEqual(info_gauges.supply_level(dict(ENERGY, power_ok=None)), (0.0, None))

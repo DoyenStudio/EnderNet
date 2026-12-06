@@ -118,20 +118,6 @@
                                                     }
                                                 },
                                                 {
-                                                    "ring_energy@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "slot_0@endernet_container_common.indexed_container_slot": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -140,20 +126,6 @@
                                                             35
                                                         ],
                                                         "$container_slot_index": 0
-                                                    }
-                                                },
-                                                {
-                                                    "ring_input@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            50,
-                                                            35
-                                                        ],
-                                                        "size": [
-                                                            18,
-                                                            18
-                                                        ]
                                                     }
                                                 },
                                                 {
@@ -208,20 +180,6 @@
                                                             }
                                                         ],
                                                         "$container_slot_index": 1
-                                                    }
-                                                },
-                                                {
-                                                    "ring_output@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            108,
-                                                            31
-                                                        ],
-                                                        "size": [
-                                                            26,
-                                                            26
-                                                        ]
                                                     }
                                                 }
                                             ]

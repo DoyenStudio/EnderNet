@@ -28,7 +28,7 @@
                 "data": 0
             },
             {
-                "item": "endernet:charged_resonance_crystal",
+                "item": "endernet:calculation_chip",
                 "data": 0
             },
             {
@@ -36,7 +36,11 @@
                 "data": 0
             },
             {
-                "item": "minecraft:gold_ingot",
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            {
+                "item": "endernet:silicon_plate",
                 "data": 0
             }
         ],

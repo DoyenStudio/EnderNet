@@ -9,14 +9,14 @@
     "recipe@mei_recipe_common.recipe_panel": {
         "size": [
             188,
-            88
+            72
         ],
         "controls": [
             {
                 "wrapper": {
                     "type": "panel",
                     "size": [
-                        160,
+                        154,
                         68
                     ],
                     "layer": 1,
@@ -25,17 +25,11 @@
                             "content@endernet_resonance_inscriber_recipes.content_panel": {}
                         },
                         {
-                            "buttons@mei_recipe_common.buttons_panel_horizontal": {
+                            "buttons@mei_recipe_common.buttons_panel_vertical": {
                                 "$plus_button_ignored": false,
                                 "$tree_button_ignored": false
                             }
                         }
-                    ],
-                    "anchor_from": "top_middle",
-                    "anchor_to": "top_middle",
-                    "offset": [
-                        0,
-                        2
                     ]
                 }
             }
@@ -44,7 +38,7 @@
     "content_panel": {
         "type": "panel",
         "size": [
-            160,
+            154,
             68
         ],
         "layer": 1,

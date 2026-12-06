@@ -791,8 +791,8 @@ class TestPanelFrameEdges(unittest.TestCase):
         entity = read_json(os.path.join(RP_ROOT, "models", "entity", "ender_cable_panels.geo.json"))
         bones = dict((bone["name"], bone) for bone in entity["minecraft:geometry"][0]["bones"])
         frame, back = bones["frame_south"]["cubes"]
-        for kind in ("common", "crafting", "template", "factoric"):
-            item = read_json(os.path.join(RP_ROOT, "models", "blocks", kind + "_terminal_part.geo.json"))
+        for kind in ("common", "crafting", "template", "factory"):
+            item = read_json(os.path.join(RP_ROOT, "models", "blocks", kind + "_terminal_panel.geo.json"))
             item_frame, item_back, _screen = item["minecraft:geometry"][0]["bones"][0]["cubes"]
             self.assertEqual(item_frame["uv"], frame["uv"], kind)
             self.assertEqual(item_back["uv"], back["uv"], kind)
@@ -978,8 +978,8 @@ class TestGenerators(unittest.TestCase):
         gen_cable_models = scripts_module("gen_cable_models")
         names = gen_cable_models.registered_icon_names()
         self.assertIn("network_wrench", names)
-        for name in ("common_terminal_part", "crafting_terminal_part",
-                     "template_terminal_part", "factoric_terminal_part"):
+        for name in ("common_terminal_panel", "crafting_terminal_panel",
+                     "template_terminal_panel", "factory_terminal_panel"):
             self.assertNotIn(name, names, "面板是方块物品（展示方块），物品栏显示 3D，不登记 2D 图标")
         for cable in (GLASS, CABLE, DENSE):
             self.assertNotIn(short(cable), names, "光缆是方块物品，2D 图标不登记")

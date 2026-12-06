@@ -294,7 +294,7 @@
                     ]
                 },
                 {
-                    "name": "panel_north_factoric",
+                    "name": "panel_north_factory",
                     "parent": "frame_north",
                     "pivot": [
                         -8,
@@ -504,7 +504,7 @@
                     ]
                 },
                 {
-                    "name": "panel_north_factoric_offline",
+                    "name": "panel_north_factory_offline",
                     "parent": "frame_north",
                     "pivot": [
                         -8,

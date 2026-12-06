@@ -11,11 +11,15 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            " W ",
+            "SWS",
             "DMD",
-            " E "
+            "AEA"
         ],
         "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
             "D": {
                 "item": "endernet:ender_dense_cable",
                 "data": 0
@@ -25,7 +29,11 @@
                 "data": 0
             },
             "M": {
-                "item": "endernet:reinforced_casing",
+                "item": "endernet:subspace_casing",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
                 "data": 0
             },
             "W": {

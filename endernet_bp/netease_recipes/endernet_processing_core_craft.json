@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:processing_core_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "LAL",
+            "SXS",
+            "CAC"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:calculation_chip",
+                "data": 0
+            },
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "L": {
+                "item": "endernet:logic_chip",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
+                "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:processing_core",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

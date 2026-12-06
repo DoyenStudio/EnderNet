@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:dense_mass_cube"
+        },
+        "description": {
+            "identifier": "endernet:dense_mass_cube"
+        }
+    }
+}

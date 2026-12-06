@@ -12,8 +12,8 @@ from endernet.common.identity import DeviceRef, NodeKey
 from endernet.common.materials import MACHINE_RECIPES
 from endernet.server.adapters import production as adapter
 from endernet.server.production.machine import (
-    ProductionMachine, INFUSER, CHARGER, INSCRIBER, GENERATOR, SLOT_COUNTS, STATE_FIELD, FUEL_TICKS,
-    WRITE_FAILURE_LIMIT, plain_item, item_count, same_item,
+    ProductionMachine, INFUSER, CHARGER, INSCRIBER, DISK_ASSEMBLER, COMPRESSOR, GENERATOR,
+    SLOT_COUNTS, STATE_FIELD, FUEL_TICKS, WRITE_FAILURE_LIMIT, plain_item, item_count, same_item,
 )
 
 
@@ -307,25 +307,23 @@ class TestProduction(unittest.TestCase):
         machine, slots, _ = make_machine(INFUSER, items, power=False)
         for _ in range(80):
             machine.tick()
-        self.assertEqual(slots.items[-1]["newItemName"], "endernet:ender_steel")
+        self.assertEqual(slots.items[-1]["newItemName"], "endernet:ender_steel_ingot")
         self.assertEqual(slots.items[1]["count"], 2)
         self.assertIsNone(slots.items[0])
 
-    def test_infuser_modes_keep_amethyst_catalysis_apart_from_crystal(self):
-        """催化与注入的原料都是紫水晶碎片 + 末影粉，靠模式分开：注入出谐振水晶，催化多长出一片。"""
+    def test_infuser_runs_infuse_without_mode_switching(self):
+        """灌注器无模式切换：固定按注入运行，并兼容旧存档里的 catalyze 模式字段。"""
         items = [plain_item("minecraft:amethyst_shard", 2), plain_item("endernet:ender_dust", 1)]
         machine, slots, _ = make_machine(INFUSER, items)
         self.assertEqual(machine.mode, "infuse")
+        self.assertFalse(machine.set_mode("catalyze"))
+        self.assertFalse(machine.set_mode("grind"), "压印机的模式不归灌注器")
         for _ in range(80):
             machine.tick()
         self.assertEqual(slots.items[-1]["newItemName"], "endernet:resonance_crystal")
-        machine, slots, _ = make_machine(INFUSER, [plain_item("minecraft:amethyst_shard", 1),
-                                                   plain_item("endernet:ender_dust", 1)])
-        self.assertTrue(machine.set_mode("catalyze"))
-        for _ in range(200):
-            machine.tick()
-        self.assertEqual((slots.items[-1]["newItemName"], slots.items[-1]["count"]), ("minecraft:amethyst_shard", 2))
-        self.assertFalse(machine.set_mode("grind"), "压印机的模式不归灌注器")
+        legacy = Saved({STATE_FIELD: {"mode": "catalyze"}})
+        migrated, _, _ = make_machine(INFUSER, entity=legacy)
+        self.assertEqual(migrated.mode, "infuse")
 
     def test_infuser_fuel_slot_only_takes_ender_dust(self):
         machine, _slots, _ = make_machine(INFUSER)
@@ -631,11 +629,50 @@ class TestProduction(unittest.TestCase):
     def test_snapshot_keeps_existing_fields_and_is_json_serializable(self):
         expected = set(("device_id", "energy", "capacity", "progress", "duration",
                         "mode", "status", "burn"))
-        for device_id in (CHARGER, INSCRIBER, GENERATOR):
+        for device_id in (CHARGER, INSCRIBER, DISK_ASSEMBLER, COMPRESSOR, GENERATOR):
             machine, _, _ = make_machine(device_id)
             data = machine.snapshot()
             self.assertEqual(set(data), expected | set(("burn_duration",)))
             self.assertEqual(json.loads(json.dumps(data)), data)
+
+    def test_compressor_sinters_ender_alloy_and_compresses_mass_blocks(self):
+        machine, slots, _ = make_machine(
+            COMPRESSOR,
+            [
+                plain_item("endernet:ender_steel_ingot", 2),
+                plain_item("minecraft:crying_obsidian", 1),
+                plain_item("minecraft:popped_chorus_fruit", 1),
+            ],
+        )
+        self.assertEqual(machine.mode, "sinter")
+        for _ in range(120):
+            machine.tick()
+        self.assertEqual(slots.items[3], plain_item("endernet:ender_alloy_ingot", 2))
+        self.assertTrue(machine.set_mode("compress"))
+        slots.items[0] = plain_item("minecraft:cobblestone", 64)
+        slots.items[3] = None
+        for _ in range(80):
+            machine.tick()
+        self.assertEqual(slots.items[3], plain_item("endernet:dense_mass_cube", 1))
+
+    def test_disk_assembler_crafts_ssd_and_never_stacks_unstackable_mediums(self):
+        machine, slots, _ = make_machine(
+            DISK_ASSEMBLER,
+            [
+                plain_item("endernet:ssd_housing", 2),
+                plain_item("endernet:resonance_flash_array", 2),
+                plain_item("endernet:engineering_chip", 2),
+            ],
+        )
+        for _ in range(120):
+            machine.tick()
+        self.assertEqual(slots.items[3], plain_item("endernet:ssd_mk1", 1))
+        self.assertEqual(slots.items[0]["count"], 1)
+        # 成品槽已有 1 张堆叠上限为 1 的介质，即使原料充足也必须停在 output_full，绝不叠成 2 张
+        machine.tick()
+        self.assertEqual(machine.status, "output_full")
+        self.assertEqual(machine.progress, 0)
+        self.assertEqual(slots.items[3]["count"], 1)
 
 
 if __name__ == "__main__":

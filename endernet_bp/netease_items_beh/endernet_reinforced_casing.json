@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7高阶设备外壳"
+                "value": "\n§72级高阶设备外壳"
             }
         },
         "description": {

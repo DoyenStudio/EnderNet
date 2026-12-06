@@ -33,40 +33,63 @@ class TestSurvivalRecipes(unittest.TestCase):
             outputs[recipe.output] = recipe.count
         for short, count in (("ender_glass_cable", 8), ("ender_cable", 4),
                              ("ender_dense_cable", 2), ("p2p_network_tunnel", 2),
-                             ("factorical_template", 4), ("quartz_casing", 1), ("reinforced_casing", 1),
+                             ("blank_template", 4), ("quartz_casing", 1), ("reinforced_casing", 1),
                              ("interface_core", 2)):
             self.assertEqual(outputs["endernet:" + short], count)
 
-    def test_storage_parts_take_four_of_the_tier_below(self):
-        """存储部件四个低一档的合一个（照 AE2）。"""
-        recipes = dict((r.output, r) for r in CRAFT_RECIPES)
-        for output, lower in (("storage_component_4k", "storage_component_1k"),
-                              ("storage_component_16k", "storage_component_4k"),
-                              ("archive_core", "storage_component_16k")):
-            counts = dict((name, count) for name, count, _ in recipes["endernet:" + output].inputs)
-            self.assertEqual(counts["endernet:" + lower], 4, output)
+    def test_retired_ae2_recursive_storage_components_are_gone(self):
+        """2026-12-01 存储改革：退役 AE2 式 4 合 1 递归存储组件，改为 G1–G6 代际工艺线。"""
+        material_ids = set(spec.id for spec in MATERIAL_ITEMS)
+        for retired in ("endernet:storage_component_1k",
+                        "endernet:storage_component_4k",
+                        "endernet:storage_component_16k"):
+            self.assertNotIn(retired, material_ids)
+        self.assertGreaterEqual(len(ASSEMBLY_RECIPES), 4)
 
-    def test_every_medium_is_its_own_housing_plus_a_storage_part(self):
-        """介质照 AE2 的存储元件：每一类一种外壳，介质 = 外壳 + 存储部件，两样东西无序。"""
-        recipes = dict((r.output, r) for r in CRAFT_RECIPES)
-        expected = {
-            "singleside_tape": ("tape_housing", "magnetic_strip", 1),
-            "doubleside_tape": ("tape_housing", "magnetic_strip", 2),
-            "softdisk_1k": ("softdisk_housing", "storage_component_1k", 1),
-            "softdisk_4k": ("softdisk_housing", "storage_component_4k", 1),
-            "harddisk_1k": ("harddisk_housing", "storage_component_1k", 1),
-            "harddisk_4k": ("harddisk_housing", "storage_component_4k", 1),
-            "harddisk_16": ("harddisk_housing", "storage_component_16k", 1),
-            "database_compressed_tape": ("database_tape_housing", "archive_core", 1),
+    def test_every_medium_is_its_own_housing_plus_generation_cores(self):
+        """G1–G3 工作台无序（外壳 + 核心介质件），G4–G6 改由谐振介质封装机精密封装（不在工作台）。"""
+        craft_recipes = dict((r.output, r) for r in CRAFT_RECIPES)
+        machine_recipes = dict((r.output, r) for r in MACHINE_RECIPES)
+        craft_expected = {
+            "singleside_tape": ("tape_housing", 1, "magnetic_strip", 1),
+            "doubleside_tape": ("tape_housing", 1, "magnetic_strip", 2),
+            "archive_tape": ("archive_tape_housing", 1, "archive_core", 1),
+            "softdisk_standard": ("softdisk_housing", 1, "magnetic_disc", 1),
+            "softdisk_high": ("softdisk_housing", 1, "magnetic_disc", 2),
+            "hdd_mk1": ("hdd_housing", 1, "ender_steel_platter", 1),
+            "hdd_mk2": ("hdd_housing", 1, "ender_steel_platter", 2),
+            "hdd_mk3": ("hdd_housing", 2, "ender_steel_platter", 4),
+        }
+        assembler_expected = {
+            "ssd_mk1": ("ssd_housing", 1, "resonance_flash_array", 1),
+            "ssd_mk2": ("ssd_housing", 1, "resonance_flash_array", 2),
+            "ssd_mk3": ("ssd_housing", 2, "resonance_flash_array", 4),
+            "holodisk_mk1": ("holodisk_housing", 1, "holographic_prism", 1),
+            "holodisk_mk2": ("holodisk_housing", 1, "holographic_prism", 2),
+            "holodisk_mk3": ("holodisk_housing", 2, "holographic_prism", 4),
+            "quantum_disk_mk1": ("quantum_disk_housing", 1, "quantum_lattice", 1),
+            "quantum_disk_mk2": ("quantum_disk_housing", 1, "quantum_lattice", 2),
+            "quantum_disk_mk3": ("quantum_disk_housing", 1, "quantum_lattice", 4),
         }
         defs = DefinitionSet()
-        self.assertEqual(set("endernet:" + short for short in expected), set(defs.item_mediums))
-        for medium, (housing, part, count) in expected.items():
-            recipe = recipes["endernet:" + medium]
+        all_expected = set("endernet:" + short for short in craft_expected) | set(
+            "endernet:" + short for short in assembler_expected)
+        self.assertEqual(all_expected, set(defs.item_mediums))
+        for medium, (housing, h_count, core, count) in craft_expected.items():
+            recipe = craft_recipes["endernet:" + medium]
             self.assertFalse(recipe.shaped, medium)
-            self.assertEqual(sorted(recipe.inputs),
-                             sorted([("endernet:" + housing, 1, 0), ("endernet:" + part, count, 0)]), medium)
-            self.assertEqual(recipes["endernet:" + housing].count, 1)
+            counts = dict((name, qty) for name, qty, _ in recipe.inputs)
+            self.assertEqual(counts.get("endernet:" + housing), h_count, medium)
+            self.assertEqual(counts.get("endernet:" + core), count, medium)
+            self.assertEqual(craft_recipes["endernet:" + housing].count, 1)
+        for medium, (housing, h_count, core, count) in assembler_expected.items():
+            self.assertNotIn("endernet:" + medium, craft_recipes, medium)
+            recipe = machine_recipes["endernet:" + medium]
+            self.assertEqual(recipe.machine, "endernet:resonance_medium_fabricator", medium)
+            counts = dict(recipe.inputs)
+            self.assertEqual(counts.get("endernet:" + housing), h_count, medium)
+            self.assertEqual(counts.get("endernet:" + core), count, medium)
+            self.assertEqual(craft_recipes["endernet:" + housing].count, 1)
 
     def test_shaped_recipes_fit_the_grid_and_match_their_inputs(self):
         """有序配方：摆法去掉了全空的行列、不超过 3 × 3，展开的原料与摆法逐个对得上。"""
@@ -110,6 +133,8 @@ class TestSurvivalRecipes(unittest.TestCase):
         available = {ORE_ID}
         all_recipes = [(r.output, [name for name, _, _ in r.inputs]) for r in CRAFT_RECIPES + ASSEMBLY_RECIPES]
         all_recipes += [(r.output, [name for name, _ in r.inputs] + [r.machine]) for r in MACHINE_RECIPES]
+        # 已写入配方的工厂样板由样板终端编码空样板获得
+        all_recipes.append(("endernet:encoded_template", ["endernet:blank_template", "endernet:template_terminal"]))
         for _output, inputs in all_recipes:
             available.update(name for name in inputs if name.startswith(("minecraft:", "#minecraft:")))
         while True:
@@ -132,9 +157,9 @@ class TestSurvivalRecipes(unittest.TestCase):
         """整方块终端与面板同一个配方，只是面板的光缆换成石英机壳。"""
         recipes = dict((r.output, r) for r in CRAFT_RECIPES)
         swap = {"endernet:ender_glass_cable": "endernet:quartz_casing"}
-        for kind in ("common", "crafting", "template", "factoric"):
-            part = recipes["endernet:" + kind + "_terminal_part"]
-            block = recipes["endernet:" + kind + "_terminal_panel"]
+        for kind in ("common", "crafting", "template", "factory"):
+            part = recipes["endernet:" + kind + "_terminal_panel"]
+            block = recipes["endernet:" + kind + "_terminal"]
             self.assertNotEqual(part.id, block.id)
             self.assertEqual(sorted(block.inputs),
                              sorted((swap.get(name, name), count, data) for name, count, data in part.inputs))

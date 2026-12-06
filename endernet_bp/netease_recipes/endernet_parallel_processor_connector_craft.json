@@ -12,7 +12,8 @@
         },
         "pattern": [
             "RAR",
-            "LML"
+            "LML",
+            " S "
         ],
         "key": {
             "A": {
@@ -24,11 +25,15 @@
                 "data": 0
             },
             "M": {
-                "item": "endernet:quartz_casing",
+                "item": "endernet:reinforced_casing",
                 "data": 0
             },
             "R": {
                 "item": "minecraft:redstone",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
                 "data": 0
             }
         },

@@ -1,7 +1,7 @@
 # coding=utf-8
 """JSON UI 速读工具：只打印开发需要的那几行。
 
-    python scripts/ui_dump.py tree endernet_rp/ui/endernet/crafting/assemble_chamber.json
+    python scripts/ui_dump.py tree endernet_rp/ui/endernet/crafting/assembly_chamber.json
     python scripts/ui_dump.py tree <文件> --root content/root_panel --layout
     python scripts/ui_dump.py tree <文件> --all --depth 2
     python scripts/ui_dump.py find <正则> [--file <文件>]
@@ -84,7 +84,7 @@ BUTTON_KEYS = ("$pressed_button_name", "$button_name")
 
 TEXTURE_PREFIX = "textures/"
 
-#: 本地化键的形状，例如 `tile.endernet:assemble_chamber.name`。
+#: 本地化键的形状，例如 `tile.endernet:assembly_chamber.name`。
 #: JSON UI 里没有独立标记，只能按前缀认；认错顶多多打一行，不会漏掉真的键。
 LANG_KEY_RE = re.compile(r"^(tile|item|ui|action|gui|screen)\.[A-Za-z0-9_:.\-]+$")
 

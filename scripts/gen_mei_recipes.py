@@ -104,7 +104,7 @@ def common_document():
             "controls": [
                 {"bar": {
                     "type": "panel",
-                    "size": ["100% - 2px", "100% - 2px"],
+                    "size": ["100%+-2px", "100%+-2px"],
                     "layer": 1,
                     "controls": [
                         {"bg": {
@@ -118,10 +118,9 @@ def common_document():
                             "type": "image",
                             "texture": GAUGE_DIR + "energy/orig_fill_rose",
                             "color": list(ENERGY_PURPLE),
-                            "tiled": "y",
                             "anchor_from": "bottom_middle",
                             "anchor_to": "bottom_middle",
-                            "size": ["100%", "0%"],
+                            "size": ["100%", "100%"],
                             "layer": 2,
                             "keep_ratio": False,
                         }},
@@ -172,21 +171,22 @@ def page_document(layout, sizes):
         raise GenError("%s: 机器界面里没有进度部件 %s" % (layout.machine, layout.progress))
     namespace = layout.namespace
     content_w, content_h = layout.size
+    body_x = layout.body_x
     body = []
     if layout.stacked:
         rows = (layout.slot_y, layout.slot_y - SLOT_SIZE, layout.slot_y + SLOT_SIZE)
         if layout.inputs > len(rows):
             raise GenError("%s: 竖排最多 %d 格原料" % (layout.machine, len(rows)))
         for index in range(layout.inputs):
-            body.append({"input%d" % index: item_slot(BODY_X, rows[index], "mei_ui.recipe.input%d" % index)})
-        x = BODY_X + SLOT_SIZE
+            body.append({"input%d" % index: item_slot(body_x, rows[index], "mei_ui.recipe.input%d" % index)})
+        x = body_x + SLOT_SIZE
         text_x = x + GAP
     else:
-        x = BODY_X
+        x = body_x
         for index in range(layout.inputs):
             body.append({"input%d" % index: item_slot(x, layout.slot_y, "mei_ui.recipe.input%d" % index)})
             x += SLOT_SIZE
-        text_x = BODY_X
+        text_x = body_x
     width, height = sizes[layout.progress]
     x += GAP
     y = layout.slot_y + (SLOT_SIZE - height) // 2
@@ -224,8 +224,8 @@ def page_document(layout, sizes):
         "layer": 1,
         "controls": [{"content@%s.content_panel" % namespace: {}}],
     }
-    if layout.stacked:
-        # 按钮条横排在内容下面（照 MEI 切石机页：内容贴顶留 2，按钮条挂在内容右下角下方）
+    if layout.horizontal_buttons:
+        # 矮行按钮条横排在内容下面（照 SkyBlueTech MetalHammer / MEI 切石机页：内容贴顶留 2，按钮条挂在右下角下方）
         wrapper.update({"anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 2]})
         wrapper["controls"].append({"buttons@mei_recipe_common.buttons_panel_horizontal": buttons})
     else:

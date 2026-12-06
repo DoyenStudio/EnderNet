@@ -13,7 +13,7 @@
         "pattern": [
             " P ",
             "I I",
-            " P "
+            "RPR"
         ],
         "key": {
             "I": {
@@ -22,6 +22,10 @@
             },
             "P": {
                 "item": "minecraft:paper",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
                 "data": 0
             }
         },

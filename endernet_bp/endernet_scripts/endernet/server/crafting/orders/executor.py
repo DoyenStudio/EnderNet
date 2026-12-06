@@ -2097,7 +2097,7 @@ class OrderExecutor(object):
         两边会在「什么样的口能投料」上分叉，而症状是一条命令莫名其妙被拒。
 
         **判定的顺序即语义**：装配仓的拒绝必须排在 `ports.get` **之前**。
-        `ROLE_OF`（`devices/bus_io.py`）里没有 `assemble_chamber`，装配仓根本
+        `ROLE_OF`（`devices/bus_io.py`）里没有 `assembly_chamber`，装配仓根本
         没有对应的 `PortState`，先查口只会得到 `no_adapter`——
         那是一个**指错方向**的诊断：它会让人去查「为什么没有接口状态」，
         装配仓使用 assembly_advance 与实体槽，不能使用接口的单格中转批次。

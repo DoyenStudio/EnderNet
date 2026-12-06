@@ -72,8 +72,8 @@ from endernet_bp.endernet_scripts.endernet.common.protocol import (
     VIEW_ORDER,
 )
 
-SCREEN_NAME = "endernet_factoric_terminal_panel.main"
-DEVICE_ID = "endernet:factoric_terminal_panel"
+SCREEN_NAME = "endernet_factory_terminal_panel.main"
+DEVICE_ID = "endernet:factory_terminal"
 
 ORDER_ID = "order@net-1/master-1/1"
 OTHER_ID = "order@net-1/master-1/2"
@@ -682,7 +682,7 @@ class TestJsonContract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.panel = cls.load("terminal/factoric_terminal_panel.json")
+        cls.panel = cls.load("terminal/factory_terminal_panel.json")
 
     @staticmethod
     def load(name):

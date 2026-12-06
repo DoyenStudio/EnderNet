@@ -13,22 +13,24 @@ import json
 from ...common.resources import is_empty_item, normalize_engine_item, item_key_from_dict
 from ...common.resources.key import _TEXT_TYPES
 from ...common.materials import (
-    CHARGER_ID, FUEL_TICKS, GENERATOR_FUELS, GENERATOR_ID, GENERATOR_RATE, INFUSER_ID, INSCRIBER_ID,
-    MACHINE_MODES,
+    CHARGER_ID, HOT_PRESS_ID, MEDIUM_FABRICATOR_ID, FUEL_TICKS, GENERATOR_FUELS, GENERATOR_ID,
+    GENERATOR_RATE, INFUSER_ID, INSCRIBER_ID, MACHINE_MODES,
 )
 
 INFUSER = INFUSER_ID
 CHARGER = CHARGER_ID
 INSCRIBER = INSCRIBER_ID
+DISK_ASSEMBLER = MEDIUM_FABRICATOR_ID
+COMPRESSOR = HOT_PRESS_ID
 GENERATOR = GENERATOR_ID
-MACHINE_IDS = (INFUSER, CHARGER, INSCRIBER, GENERATOR)
+MACHINE_IDS = (INFUSER, CHARGER, INSCRIBER, DISK_ASSEMBLER, COMPRESSOR, GENERATOR)
 #: 加工时从网络取能的机器
-POWERED = (CHARGER, INSCRIBER)
+POWERED = (CHARGER, INSCRIBER, DISK_ASSEMBLER, COMPRESSOR)
 STATE_FIELD = "endernet:production"
 CAPACITY = 32000
 #: 连续写失败这么多次就作废这一批（见 `abandon_journal`）。
 WRITE_FAILURE_LIMIT = 20
-SLOT_COUNTS = {INFUSER: 4, CHARGER: 2, INSCRIBER: 4, GENERATOR: 1}
+SLOT_COUNTS = {INFUSER: 4, CHARGER: 2, INSCRIBER: 4, DISK_ASSEMBLER: 4, COMPRESSOR: 4, GENERATOR: 1}
 EMPTY = {"newItemName": "minecraft:air", "newAuxValue": 0, "count": 0}
 
 
@@ -103,9 +105,12 @@ class ProductionMachine(object):
         saved = entity[STATE_FIELD]
         saved = saved if isinstance(saved, dict) else {}
         modes = MACHINE_MODES.get(device_id)
-        default_mode = modes[0] if modes else "charge"
-        self.mode = saved.get("mode", default_mode)
-        if modes and self.mode not in modes:
+        default_mode = modes[0] if modes else (self.recipes[0].mode if self.recipes else "charge")
+        if modes:
+            self.mode = saved.get("mode", default_mode)
+            if self.mode not in modes:
+                self.mode = default_mode
+        else:
             self.mode = default_mode
         self.recipe_id = saved.get("recipe", "")
         if not isinstance(self.recipe_id, _TEXT_TYPES) or (
@@ -238,9 +243,11 @@ class ProductionMachine(object):
     def _has_room(self, recipe, output):
         if not item_count(output):
             return True
+        # 硬盘装配机产出堆叠上限为 1 的存储介质，成品槽已有任意盘即判满，绝不叠放。
+        max_stack = 1 if self.device_id == DISK_ASSEMBLER else 64
         key = item_key_from_dict(normalize_engine_item(output))
         expected = item_key_from_dict(normalize_engine_item(plain_item(recipe.output, 1)))
-        return key == expected and item_count(output) + recipe.count <= 64
+        return key == expected and item_count(output) + recipe.count <= max_stack
 
     def _commit_slots(self, before, after, post):
         self.journal = {"before": deepcopy(before), "after": deepcopy(after), "post": dict(post)}

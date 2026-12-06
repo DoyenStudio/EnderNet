@@ -13,11 +13,15 @@
         "pattern": [
             " D ",
             "LTA",
-            " M "
+            " C "
         ],
         "key": {
             "A": {
                 "item": "endernet:calculation_chip",
+                "data": 0
+            },
+            "C": {
+                "item": "endernet:ender_glass_cable",
                 "data": 0
             },
             "D": {
@@ -26,10 +30,6 @@
             },
             "L": {
                 "item": "endernet:logic_chip",
-                "data": 0
-            },
-            "M": {
-                "item": "endernet:quartz_casing",
                 "data": 0
             },
             "T": {

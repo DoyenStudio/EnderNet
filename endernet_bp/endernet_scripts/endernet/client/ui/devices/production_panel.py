@@ -7,10 +7,13 @@
 会话**：发电机断网也能烧、灌注器不接网也能用，界面照样看得到。
 """
 
-from ....common.materials import CHARGER_ID, GENERATOR_ID, INFUSER_ID, INSCRIBER_ID, MODE_LABELS, inputs_of_mode
+from ....common.materials import (
+    CHARGER_ID, HOT_PRESS_ID, MEDIUM_FABRICATOR_ID, GENERATOR_ID, INFUSER_ID, INSCRIBER_ID, MODE_LABELS,
+    inputs_of_mode,
+)
 from .....tooldelta.ui import Binder, RegistToolDeltaScreen, SCREEN_BASE_PATH
 from ...channels.production import get_production_client
-from ..shared.production_gauges import RINGS, ProductionGauges
+from ..shared.production_gauges import ProductionGauges
 from .proxy_panel import ProxyPanelBase
 
 
@@ -18,8 +21,6 @@ class ProductionPanel(ProxyPanelBase):
     DEVICE_ID = None
     IS_GENERATOR = False
     PROGRESS_DIRECTION = "fromTopToBottom"
-    #: 界面上有提示圈的部件（`scripts/gen_production_ui.py` 生成的 `ring_<部件>`）
-    RINGS = RINGS
 
     def __init__(self, screen_name, screen_instance, params=None):
         ProxyPanelBase.__init__(self, screen_name, screen_instance, params)
@@ -46,7 +47,7 @@ class ProductionPanel(ProxyPanelBase):
         if self.gauges is None:
             self.gauges = ProductionGauges(
                 self, str(SCREEN_BASE_PATH) + "/window/root_panel/bg",
-                self.IS_GENERATOR, self.PROGRESS_DIRECTION, self.RINGS)
+                self.IS_GENERATOR, self.PROGRESS_DIRECTION)
         self.gauges.update(current)
         self._screen_node.UpdateScreen(True)
 
@@ -71,7 +72,7 @@ class ProductionPanel(ProxyPanelBase):
 
 
 class ModalProductionPanel(ProductionPanel):
-    """有模式按钮的机器（压印机、灌注器）：模式名、用不到的原料格压暗。按钮各台自己绑。"""
+    """有模式按钮的机器（压印机）：模式名、用不到的原料格压暗。按钮各台自己绑。"""
 
     PROGRESS_DIRECTION = "fromRightToLeft"
 
@@ -98,27 +99,11 @@ class ModalProductionPanel(ProductionPanel):
 
 
 @RegistToolDeltaScreen("endernet_ender_infuser.main", is_proxy=True)
-class EnderInfuserPanel(ModalProductionPanel):
+class EnderInfuserPanel(ProductionPanel):
     DEVICE_ID = INFUSER_ID
+    PROGRESS_DIRECTION = "fromRightToLeft"
     #: 灌注器烧末影粉、不从网络取能，界面上没有能量条。
     INFO_POWER = False
-    RINGS = ("input", "output")
-
-    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.infuse")
-    def on_infuse(self, params):
-        self.change_mode("infuse")
-
-    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.catalyze")
-    def on_catalyze(self, params):
-        self.change_mode("catalyze")
-
-    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.infuse_selected")
-    def infuse_selected(self):
-        return self.mode() == "infuse"
-
-    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.catalyze_selected")
-    def catalyze_selected(self):
-        return self.mode() == "catalyze"
 
 
 @RegistToolDeltaScreen("endernet_resonance_charger.main", is_proxy=True)
@@ -155,13 +140,42 @@ class ResonanceInscriberPanel(ModalProductionPanel):
         return self.mode() == "assemble"
 
 
+@RegistToolDeltaScreen("endernet_resonance_medium_fabricator.main", is_proxy=True)
+class ResonanceMediumFabricatorPanel(ProductionPanel):
+    DEVICE_ID = MEDIUM_FABRICATOR_ID
+    PROGRESS_DIRECTION = "fromRightToLeft"
+
+
+@RegistToolDeltaScreen("endernet_resonance_hot_press.main", is_proxy=True)
+class ResonanceHotPressPanel(ModalProductionPanel):
+    DEVICE_ID = HOT_PRESS_ID
+
+    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.sinter")
+    def on_sinter(self, params):
+        self.change_mode("sinter")
+
+    @Binder.binding(Binder.BF_ButtonClickUp, "#EnderNetProduction.compress")
+    def on_compress(self, params):
+        self.change_mode("compress")
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.sinter_selected")
+    def sinter_selected(self):
+        return self.mode() == "sinter"
+
+    @Binder.binding(Binder.BF_BindBool, "#EnderNetProduction.compress_selected")
+    def compress_selected(self):
+        return self.mode() == "compress"
+
+
 @RegistToolDeltaScreen("endernet_resonance_generator.main", is_proxy=True)
 class ResonanceGeneratorPanel(ProductionPanel):
     DEVICE_ID = GENERATOR_ID
     IS_GENERATOR = True
     #: 发电机是电源，能量条画自己的缓存（机器快照），不画网络供能。
     INFO_POWER = False
-    RINGS = ("energy", "input")
 
 
-PRODUCTION_PANELS = (EnderInfuserPanel, ResonanceChargerPanel, ResonanceInscriberPanel, ResonanceGeneratorPanel)
+PRODUCTION_PANELS = (
+    EnderInfuserPanel, ResonanceChargerPanel, ResonanceInscriberPanel,
+    ResonanceMediumFabricatorPanel, ResonanceHotPressPanel, ResonanceGeneratorPanel,
+)

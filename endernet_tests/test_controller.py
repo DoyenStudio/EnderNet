@@ -59,8 +59,8 @@ from endernet.server.network.services import (
 from endernet.server.runtime.events import NormalizedEvent
 
 BB8 = "endernet:network_baseband_8"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 DRIVER = "endernet:storage_driver"
 #: `blocks.md` 没有给出这个型号的带宽占用，因此它的带宽判定是「未知」
 #: 而不是 0。用来验证「未确认不等于可以」。
@@ -861,7 +861,7 @@ class TestControllerServes(ControllerFixture):
 
 class TestDosTerminalOrders(ControllerFixture):
     controller_device = DOS
-    target_device = "endernet:common_terminal_panel"
+    target_device = "endernet:common_terminal"
 
     def builders(self):
         builders = ControllerFixture.builders(self)
@@ -869,7 +869,7 @@ class TestDosTerminalOrders(ControllerFixture):
         return builders
 
     def test_dos_refuses_preview_and_submit_from_supported_terminals(self):
-        for terminal in ("endernet:common_terminal_panel", "endernet:crafting_terminal_panel"):
+        for terminal in ("endernet:common_terminal", "endernet:crafting_terminal"):
             self.remove(self.TARGET, self.target_device)
             self.place(self.TARGET, terminal)
             self.target_device = terminal

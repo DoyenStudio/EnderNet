@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:ender_cable_craft"
         },
@@ -10,32 +10,25 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "GIG",
+            "RGR",
+            " G "
+        ],
+        "key": {
+            "G": {
                 "item": "endernet:ender_glass_cable",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_glass_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_glass_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_glass_cable",
-                "data": 0
-            },
-            {
+            "I": {
                 "item": "minecraft:iron_ingot",
                 "data": 0
             },
-            {
+            "R": {
                 "item": "minecraft:redstone",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:ender_cable",
             "data": 0,

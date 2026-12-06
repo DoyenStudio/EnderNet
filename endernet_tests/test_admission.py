@@ -37,9 +37,9 @@ from endernet.server.network.topology import TopologyService
 BB8 = "endernet:network_baseband_8"
 BB16 = "endernet:network_baseband_16"
 BB32 = "endernet:network_baseband_32"
-TINY = "endernet:tiny_network_endpoint"
+TINY = "endernet:tiny_network_controller"
 DRIVER = "endernet:storage_driver"
-TERM = "endernet:common_terminal_panel"
+TERM = "endernet:common_terminal"
 BUS = "endernet:bus_item_io"
 MEMORY = "endernet:memory_slot"
 CONNECTOR = "endernet:parallel_processor_connector"
@@ -48,7 +48,7 @@ ENERGY = "endernet:energy_input_interface"
 GLASS = "endernet:ender_glass_cable"
 CABLE16 = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
-TERM_PART = "endernet:common_terminal_part"
+TERM_PART = "endernet:common_terminal_panel"
 
 #: 1u = 4 个四分之一 u
 U = 4
@@ -313,7 +313,7 @@ class TestPathCapacity(AdmissionFixture):
         self.assertEqual(self.status(head).state, BandwidthState.GRANTED)
         self.assertEqual(self.denied(behind), [key(2, 65, 0)])
         result = self.status(key(2, 65, 0))
-        self.assertEqual(result.reasons[0].detail, "线路已满（通用终端面板 8/8 u）")
+        self.assertEqual(result.reasons[0].detail, "线路已满（通用终端 8/8 u）")
         line = self.line_of(head)
         self.assertEqual(line.used[head], 8 * U)
         # 根：第一台自己 1u + 它后面放行的 8u。

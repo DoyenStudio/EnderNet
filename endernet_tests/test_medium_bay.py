@@ -39,7 +39,7 @@ from endernet.server.runtime.lifecycle import ChangeKind, LifecycleChange
 from endernet.server.storage.medium import DIRECTION_WRITE, MediumPolicy
 
 TAPE = "endernet:singleside_tape"
-FLOPPY = "endernet:softdisk_1k"
+FLOPPY = "endernet:softdisk_standard"
 STONE = ResourceKey.item("minecraft:stone", 0)
 
 
@@ -180,7 +180,7 @@ class TestMembership(BayCase):
         self.assertTrue(is_storage_driver(DRIVER_DEVICE_ID, self.definitions))
         self.assertFalse(is_storage_driver("endernet:memory_slot", self.definitions))
         self.assertFalse(
-            is_storage_driver("endernet:common_terminal_panel", self.definitions)
+            is_storage_driver("endernet:common_terminal", self.definitions)
         )
         # 定义表缺失（离线夹具）时退回名字比较。
         self.assertTrue(is_storage_driver(DRIVER_DEVICE_ID, None))

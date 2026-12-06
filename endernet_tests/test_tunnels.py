@@ -50,8 +50,8 @@ from test_cable_states import key
 
 DENSE = "endernet:ender_dense_cable"
 #: P2P 隧道要 3 档控制器（2026-11-18），隧道的用例都在末影网络控制器下跑
-ENDER = "endernet:ender_network_endpoint"
-TERM = "endernet:common_terminal_panel"
+ENDER = "endernet:ender_network_controller"
+TERM = "endernet:common_terminal"
 
 H1, H2 = key(1), key(2)
 F1, F2 = key(1, z=1), key(2, y=65)

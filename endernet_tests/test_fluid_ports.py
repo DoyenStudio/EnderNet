@@ -24,7 +24,7 @@ class FluidProviderStub(object):
 
 
 class TestActiveFluidPorts(PortFixture):
-    device_id = "endernet:bus_fluid_output_io"
+    device_id = "endernet:bus_fluid_output"
 
     def setUp(self):
         PortFixture.setUp(self)
@@ -44,7 +44,7 @@ class TestActiveFluidPorts(PortFixture):
         self.assertEqual(self.fluids.calls[-1], (self.state.target_key(), 4))
 
     def test_input_draws_from_public_fluid_port(self):
-        self.state.device_id = "endernet:bus_fluid_input_io"
+        self.state.device_id = "endernet:bus_fluid_input"
         self.state.role = "intake"
         self.tank.set_slot(0, ContainerEntry(WATER, 50))
         result = self.result()
@@ -135,7 +135,7 @@ class TestFluidPortsThroughMaster(BootstrapFixture):
         return ref
 
     def test_output_passes_controller_admission_and_deduplicates(self):
-        ref = self.prepare_fluid_network("endernet:bus_fluid_output_io")
+        ref = self.prepare_fluid_network("endernet:bus_fluid_output")
         seeded = self.submit("seed", ref, "insert", key=WATER.to_dict(),
                              count=20, op_id="seed-fluid")
         self.assertEqual(seeded.status, STATUS_OK)
@@ -148,7 +148,7 @@ class TestFluidPortsThroughMaster(BootstrapFixture):
         self.assertEqual(self.tank.count_of(WATER), moved)
 
     def test_intake_passes_controller_admission_and_deduplicates(self):
-        ref = self.prepare_fluid_network("endernet:bus_fluid_input_io")
+        ref = self.prepare_fluid_network("endernet:bus_fluid_input")
         self.tank.set_slot(0, ContainerEntry(WATER, 50))
         result = self.submit("dispatch", ref, "port_dispatch", intent="intake")
         self.assertEqual(result.status, STATUS_OK)

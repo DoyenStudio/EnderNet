@@ -209,7 +209,7 @@ class Screen(object):
         self.scrolls = {}
         self.controls = {}
         for name, definition in (("endernet_recipe_choice_window", "endernet_crafting_terminal_panel.load_recipe_window"),
-                                 ("endernet_order_detail", "endernet_factoric_terminal_panel.order_description_window"),
+                                 ("endernet_order_detail", "endernet_factory_terminal_panel.order_description_window"),
                                  ("endernet_item_list_window", "endernet_windows.item_list_window"),
                                  ("endernet_select_item_window", "endernet_windows.select_item_window")):
             path = slot_layout.full_path("/" + name)
@@ -1261,7 +1261,7 @@ class TestRegistration(unittest.TestCase):
         """
         self.assertEqual(
             crafting_panel.CraftingPanel._screen_key,
-            TERMINAL_SCREENS.get("endernet:crafting_terminal_panel"))
+            TERMINAL_SCREENS.get("endernet:crafting_terminal"))
         self.assertIn(crafting_panel.CraftingPanel._screen_key, REGISTERED_KEYS)
         # 通用终端也在册：两条都注册了，定义表才有资格列两条。
         from endernet_bp.endernet_scripts.endernet.client.ui.terminal.panel import (
@@ -1269,7 +1269,7 @@ class TestRegistration(unittest.TestCase):
         )
         self.assertEqual(
             CommonTerminalPanel._screen_key,
-            TERMINAL_SCREENS.get("endernet:common_terminal_panel"))
+            TERMINAL_SCREENS.get("endernet:common_terminal"))
 
     def test_register_screens_returns_both_panels(self):
         from testsupport import registered_device_screens as register_screens

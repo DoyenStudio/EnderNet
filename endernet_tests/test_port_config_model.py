@@ -27,7 +27,7 @@ from endernet.client.ui.devices.port_config_model import (
     PortConfigModel,
 )
 
-OUTPUT = "endernet:bus_item_output_io"
+OUTPUT = "endernet:bus_item_output"
 
 
 def config(**overrides):
@@ -113,7 +113,7 @@ class TestAuthority(ModelFixture):
     def test_a_push_from_another_device_is_refused(self):
         self.apply()
         self.assertFalse(self.model.apply(
-            message(self.ref, device_id="endernet:bus_item_input_io")))
+            message(self.ref, device_id="endernet:bus_item_input")))
         self.assertEqual(self.model.stats["stale"], 1)
 
     def test_the_filter_limit_comes_from_the_server(self):

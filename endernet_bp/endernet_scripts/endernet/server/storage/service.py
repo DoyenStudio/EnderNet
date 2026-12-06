@@ -2010,7 +2010,7 @@ class StorageService(NetworkService):
         elif "supply_slots" in raw or "filter" in raw:
             # Older clients submit a shared filter and supply-slot indices.
             merged["slot_items"] = None
-        if state.device_id == "endernet:bus_item_input_io" and "filter_mode" in raw:
+        if state.device_id == "endernet:bus_item_input" and "filter_mode" in raw:
             if raw["filter_mode"] not in tuple(FILTER_MODES):
                 return self._reject(command, Reason.BAD_PARAMETER, "未知的过滤模式")
             merged["filter"] = (merged.get("item_filters") or {}).get(raw["filter_mode"], [])
@@ -2068,7 +2068,7 @@ class StorageService(NetworkService):
             )
         limit = self.ports.policy.filter_limit_for(state.role)
         count = len(config.filter)
-        if state.device_id == "endernet:bus_item_input_io":
+        if state.device_id == "endernet:bus_item_input":
             limit = 16
             count = max([count] + [len(entries) for entries in config.item_filters.values()])
         if count > limit:

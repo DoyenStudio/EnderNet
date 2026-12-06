@@ -66,7 +66,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "size": [
-                                                            88,
+                                                            64,
                                                             16
                                                         ],
                                                         "layer": 1,
@@ -98,7 +98,7 @@
                                                 {
                                                     "stat_bar@endernet_ui_common.device_stat_bar": {
                                                         "offset": [
-                                                            88,
+                                                            64,
                                                             1
                                                         ]
                                                     }
@@ -139,35 +139,7 @@
                                                     }
                                                 },
                                                 {
-                                                    "ring_input@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            50,
-                                                            37
-                                                        ],
-                                                        "size": [
-                                                            18,
-                                                            18
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            108,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            18,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
-                                                    "ring_energy@endernet_production_common.status_ring": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [

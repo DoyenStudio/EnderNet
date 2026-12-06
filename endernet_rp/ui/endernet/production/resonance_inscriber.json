@@ -118,20 +118,6 @@
                                                     }
                                                 },
                                                 {
-                                                    "ring_energy@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "mode_grind@endernet_ui_common.endernet_button": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -242,7 +228,7 @@
                                                             16,
                                                             16
                                                         ],
-                                                        "$mode_tip": "粉碎\n§7下界石英 → 石英粉 ×2\n§7末影珍珠 → 末影粉 ×2\n§8加工中不可切换"
+                                                        "$mode_tip": "粉碎"
                                                     }
                                                 },
                                                 {
@@ -356,7 +342,7 @@
                                                             16,
                                                             16
                                                         ],
-                                                        "$mode_tip": "压印\n§7金锭 → 逻辑电路\n§7谐振水晶 + 紫水晶碎片 → 运算电路\n§7钻石 → 工程电路\n§7硅 → 硅板\n§8加工中不可切换"
+                                                        "$mode_tip": "压印"
                                                     }
                                                 },
                                                 {
@@ -470,7 +456,7 @@
                                                             16,
                                                             16
                                                         ],
-                                                        "$mode_tip": "封装\n§7逻辑电路 + 硅板 + 红石 → 逻辑芯片\n§7运算电路 + 硅板 + 红石 → 运算芯片\n§7工程电路 + 硅板 + 红石 → 工程芯片\n§8加工中不可切换"
+                                                        "$mode_tip": "封装"
                                                     }
                                                 },
                                                 {
@@ -624,20 +610,6 @@
                                                     }
                                                 },
                                                 {
-                                                    "ring_input@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            50,
-                                                            35
-                                                        ],
-                                                        "size": [
-                                                            18,
-                                                            18
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "progress@endernet_production_common.progress_arrow": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -721,20 +693,6 @@
                                                             }
                                                         ],
                                                         "$container_slot_index": 3
-                                                    }
-                                                },
-                                                {
-                                                    "ring_output@endernet_production_common.status_ring": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            108,
-                                                            31
-                                                        ],
-                                                        "size": [
-                                                            26,
-                                                            26
-                                                        ]
                                                     }
                                                 }
                                             ]

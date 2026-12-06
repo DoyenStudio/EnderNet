@@ -30,8 +30,8 @@ GLASS = "endernet:ender_glass_cable"
 CABLE = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
 BB8 = "endernet:network_baseband_8"
-DOS = "endernet:dos_network_endpoint"
-TERM_PART = "endernet:common_terminal_part"
+DOS = "endernet:dos_network_controller"
+TERM_PART = "endernet:common_terminal_panel"
 HOLDER = "endernet:part_holder"
 AIR = "minecraft:air"
 
@@ -329,7 +329,7 @@ class TestExpectedStates(unittest.TestCase):
         rig = Rig()
         rig.place(key(0), CABLE)
         rig.place(key(1), BB8)
-        rig.place(key(-1), "endernet:common_terminal_panel")
+        rig.place(key(-1), "endernet:common_terminal")
         rig.step(3)
         self.assertEqual(rig.world.sides(key(0)), sides(east=1, west=1))
 

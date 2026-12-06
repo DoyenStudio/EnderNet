@@ -13,15 +13,15 @@
         "pattern": [
             " D ",
             "STX",
-            " M "
+            " C "
         ],
         "key": {
-            "D": {
-                "item": "endernet:display_component",
+            "C": {
+                "item": "endernet:ender_glass_cable",
                 "data": 0
             },
-            "M": {
-                "item": "endernet:quartz_casing",
+            "D": {
+                "item": "endernet:display_component",
                 "data": 0
             },
             "S": {

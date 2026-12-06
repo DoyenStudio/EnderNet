@@ -12,11 +12,11 @@
         },
         "pattern": [
             " Y ",
-            "ILI"
+            "ALA"
         ],
         "key": {
-            "I": {
-                "item": "minecraft:iron_ingot",
+            "A": {
+                "item": "endernet:ender_steel_ingot",
                 "data": 0
             },
             "L": {

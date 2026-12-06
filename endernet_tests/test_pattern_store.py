@@ -58,7 +58,7 @@ from endernet.server.runtime.lifecycle import ChangeKind, LifecycleChange
 
 TEMPLATE_DEVICE = "endernet:bus_template_io"
 PASSIVE_DEVICE = "endernet:bus_item_io"
-CHAMBER_DEVICE = "endernet:assemble_chamber"
+CHAMBER_DEVICE = "endernet:assembly_chamber"
 
 IRON = ResourceKey.item("minecraft:iron_ingot")
 IRON_BLOCK = ResourceKey.item("minecraft:iron_block")
@@ -840,7 +840,7 @@ class TestWritePath(StoreCase):
         """写的是**方块容器**，不是内存投影——因此拔出/换块都自然生效。"""
         self.store.install(self.ref, 3, simple_pattern())
         data = self.container.read_slot(3)
-        self.assertEqual(data["newItemName"], "endernet:factorical_template")
+        self.assertEqual(data["newItemName"], "endernet:encoded_template")
         self.assertIn("endernet:pattern", data["userData"])
 
     def test_a_written_item_carries_a_readable_tip(self):
@@ -905,7 +905,7 @@ class TestWritePath(StoreCase):
         这条路径不存在。"""
         self.assertEqual(
             self.store.template_item(simple_pattern())["newItemName"],
-            "endernet:factorical_template",
+            "endernet:encoded_template",
         )
         crafting = patterns.PatternDefinition(
             patterns.MODE_CRAFTING,
@@ -914,7 +914,7 @@ class TestWritePath(StoreCase):
         )
         self.assertEqual(
             self.store.template_item(crafting)["newItemName"],
-            "endernet:factorical_template",
+            "endernet:encoded_template",
         )
 
     def test_template_item_has_no_recipe_when_the_mode_has_no_item(self):

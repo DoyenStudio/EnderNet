@@ -109,8 +109,13 @@ DRIVER_PENDING_MAX_ATTEMPTS = 8
 DISK_SCOPE_OCCUPIED = "occupied_slots"
 DISK_SCOPE_HARDDISKS_ONLY = "harddisk_models_only"
 
-#: `DISK_SCOPE_HARDDISKS_ONLY` 时认作硬盘的型号前缀。
-HARDDISK_PREFIX = "endernet:harddisk"
+#: `DISK_SCOPE_HARDDISKS_ONLY` 时认作硬盘的型号前缀（G3 机械 / G4 固态 / G5 全息 / G6 量子）。
+HARDDISK_PREFIX = (
+    "endernet:hdd_",
+    "endernet:ssd_",
+    "endernet:holodisk_",
+    "endernet:quantum_disk_",
+)
 
 #: 介质 ID 的形状。**改它等于改存档**：ID 是介质记录的主键，
 #: 也是物品载体 `userData["endernet:medium"]` 里携带的那一串。

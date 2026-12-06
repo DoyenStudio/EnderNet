@@ -2,11 +2,11 @@
     "groups": [
         {
             "group_name": "itemGroup.name.endernet_controllers",
-            "icon": "endernet:ender_network_endpoint",
+            "icon": "endernet:ender_network_controller",
             "list": [
-                "endernet:dos_network_endpoint",
-                "endernet:tiny_network_endpoint",
-                "endernet:ender_network_endpoint"
+                "endernet:dos_network_controller",
+                "endernet:tiny_network_controller",
+                "endernet:ender_network_controller"
             ]
         },
         {
@@ -29,16 +29,16 @@
         },
         {
             "group_name": "itemGroup.name.endernet_terminals",
-            "icon": "endernet:common_terminal_panel",
+            "icon": "endernet:common_terminal",
             "list": [
+                "endernet:common_terminal",
+                "endernet:crafting_terminal",
+                "endernet:template_terminal",
+                "endernet:factory_terminal",
                 "endernet:common_terminal_panel",
                 "endernet:crafting_terminal_panel",
                 "endernet:template_terminal_panel",
-                "endernet:factoric_terminal_panel",
-                "endernet:common_terminal_part",
-                "endernet:crafting_terminal_part",
-                "endernet:template_terminal_part",
-                "endernet:factoric_terminal_part"
+                "endernet:factory_terminal_panel"
             ]
         },
         {
@@ -46,26 +46,35 @@
             "icon": "endernet:bus_item_io",
             "list": [
                 "endernet:bus_item_io",
-                "endernet:bus_item_input_io",
-                "endernet:bus_item_output_io",
+                "endernet:bus_item_input",
+                "endernet:bus_item_output",
                 "endernet:bus_fluid_io",
-                "endernet:bus_fluid_input_io",
-                "endernet:bus_fluid_output_io",
+                "endernet:bus_fluid_input",
+                "endernet:bus_fluid_output",
                 "endernet:bus_template_io"
             ]
         },
         {
             "group_name": "itemGroup.name.endernet_storage_media",
-            "icon": "endernet:harddisk_16",
+            "icon": "endernet:hdd_mk3",
             "list": [
                 "endernet:singleside_tape",
                 "endernet:doubleside_tape",
-                "endernet:database_compressed_tape",
-                "endernet:softdisk_1k",
-                "endernet:softdisk_4k",
-                "endernet:harddisk_1k",
-                "endernet:harddisk_4k",
-                "endernet:harddisk_16"
+                "endernet:archive_tape",
+                "endernet:softdisk_standard",
+                "endernet:softdisk_high",
+                "endernet:hdd_mk1",
+                "endernet:hdd_mk2",
+                "endernet:hdd_mk3",
+                "endernet:ssd_mk1",
+                "endernet:ssd_mk2",
+                "endernet:ssd_mk3",
+                "endernet:holodisk_mk1",
+                "endernet:holodisk_mk2",
+                "endernet:holodisk_mk3",
+                "endernet:quantum_disk_mk1",
+                "endernet:quantum_disk_mk2",
+                "endernet:quantum_disk_mk3"
             ]
         },
         {

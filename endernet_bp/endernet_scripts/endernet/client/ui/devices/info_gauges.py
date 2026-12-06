@@ -29,9 +29,9 @@ def supply_level(energy):
     if not energy or energy.get("power_ok") is None:
         return 0.0, None
     demand = energy.get("demand") or 0
-    if energy["power_ok"] and demand <= (energy.get("supplied") or 0):
-        return 1.0, LEVEL_OK
-    if not demand:
+    if not energy["power_ok"]:
+        return (fraction(energy.get("supplied") or 0, demand) if demand else 0.0), LEVEL_SHORT
+    if not demand or demand <= (energy.get("supplied") or 0):
         return 1.0, LEVEL_OK
     return fraction(energy.get("supplied") or 0, demand), LEVEL_SHORT
 
@@ -102,14 +102,15 @@ class DeviceInfoGauges(object):
         self.previous = None
 
     def update(self, message):
-        # type: (object) -> None
+        # type: (object) -> bool
         energy = message.energy if message is not None else None
         rows = [tuple(row) for row in message.rows] if message is not None else []
         progress = message.progress if message is not None else None
         detail = getattr(message, "detail", "") or ""
-        signature = (repr(sorted(energy.items())) if energy else None, rows, progress, detail)
+        bar_height = int(round(self.bar.GetSize()[1])) if self.bar is not None else 0
+        signature = (repr(sorted(energy.items())) if energy else None, rows, progress, detail, bar_height)
         if signature == self.previous:
-            return
+            return False
         self.previous = signature
         if self.power is not None:
             self._update_power(energy)
@@ -128,6 +129,7 @@ class DeviceInfoGauges(object):
         if self.detail is not None:
             self.detail.SetVisible(bool(detail))
             self.detail.SetText(detail)
+        return True
 
     def _update_power(self, energy):
         # type: (object) -> None

@@ -54,7 +54,7 @@ from endernet.server.network.services import (
 from endernet.server.runtime.events import NormalizedEvent
 
 BB8 = "endernet:network_baseband_8"
-TINY = "endernet:tiny_network_endpoint"
+TINY = "endernet:tiny_network_controller"
 DRIVER = "endernet:storage_driver"
 BUS = "endernet:bus_item_io"
 TEMPLATE_IO = "endernet:bus_template_io"

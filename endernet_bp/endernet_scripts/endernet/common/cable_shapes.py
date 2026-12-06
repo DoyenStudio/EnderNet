@@ -160,17 +160,17 @@ PANEL_ENTITY_ID = "endernet:ender_cable_panels"
 #:
 #: 往后加种类直接追加，再重跑生成器（图集多一块屏幕）。
 PANEL_KINDS = (
-    ("common", "endernet:common_terminal_panel"),
-    ("crafting", "endernet:crafting_terminal_panel"),
-    ("template", "endernet:template_terminal_panel"),
-    ("factoric", "endernet:factoric_terminal_panel"),
+    ("common", "endernet:common_terminal"),
+    ("crafting", "endernet:crafting_terminal"),
+    ("template", "endernet:template_terminal"),
+    ("factory", "endernet:factory_terminal"),
 )
 
 
 def panel_part_id(kind):
     # type: (str) -> str
     """某种面板的设备 / 物品标识（13 §2）。"""
-    return "endernet:%s_terminal_part" % (kind,)
+    return "endernet:%s_terminal_panel" % (kind,)
 
 
 #: P2P 网络隧道的屏幕（2026-11-13）：隧道不是终端，不在 `PANEL_KINDS` 里，另有一块屏幕

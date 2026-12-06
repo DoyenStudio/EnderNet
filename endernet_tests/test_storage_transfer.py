@@ -142,8 +142,8 @@ class StorageTransferTests(Fixture):
 
     def test_dos_rejects_and_tiny_accepts(self):
         transfer = self.definitions.get(STORAGE_TRANSFER_ID)
-        self.assertFalse(self.definitions.get("endernet:dos_network_endpoint").serves(transfer))
-        self.assertTrue(self.definitions.get("endernet:tiny_network_endpoint").serves(transfer))
+        self.assertFalse(self.definitions.get("endernet:dos_network_controller").serves(transfer))
+        self.assertTrue(self.definitions.get("endernet:tiny_network_controller").serves(transfer))
 
     def test_full_target_is_skipped_and_other_resource_can_progress(self):
         source = self.source(entries={STONE: 8, DIRT: 8})

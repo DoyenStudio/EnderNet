@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:hdd_housing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "GEG",
+            "R R",
+            "MMM"
+        ],
+        "key": {
+            "E": {
+                "item": "endernet:engineering_chip",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:ender_steel_ingot",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:hdd_housing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

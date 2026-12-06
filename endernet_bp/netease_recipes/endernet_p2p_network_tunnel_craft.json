@@ -11,21 +11,29 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            " P ",
+            "AYA",
             "LWL",
-            " P "
+            "ASA"
         ],
         "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
             "L": {
                 "item": "endernet:ender_cable",
                 "data": 0
             },
-            "P": {
-                "item": "minecraft:ender_pearl",
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
                 "data": 0
             },
             "W": {
                 "item": "endernet:ender_wave_emitter",
+                "data": 0
+            },
+            "Y": {
+                "item": "minecraft:ender_eye",
                 "data": 0
             }
         },

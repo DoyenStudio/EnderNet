@@ -112,7 +112,8 @@ def memory_stick():
 
 #: 物品 -> 画法
 DESIGNS = {
-    "endernet:factorical_template": factory_template,
+    "endernet:blank_template": factory_template,
+    "endernet:encoded_template": factory_template,
     "endernet:memory_128b": lambda: sensing_block(1),
     "endernet:memory_256b": lambda: sensing_block(2),
     "endernet:memory_512b": lambda: sensing_block(3),

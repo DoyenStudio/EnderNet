@@ -13,7 +13,7 @@ from endernet.client.channels.production import ProductionClient, valid_snapshot
 from endernet.common.identity import DeviceRef, NodeKey
 from endernet.client.ui.shared import production_gauges
 from endernet.client.ui.shared.production_gauges import (
-    IDLE_LOOK, RINGS, STATUS_LOOKS, ProductionGauges, energy_display, format_energy, fraction,
+    IDLE_LOOK, STATUS_LOOKS, ProductionGauges, energy_display, format_energy, fraction,
     progress_text, set_hover_text,
 )
 from endernet.common.materials import MACHINE_RECIPES, MODE_LABELS, inputs_of_mode
@@ -63,7 +63,7 @@ class ProductionChannelTests(unittest.TestCase):
 
     def test_malformed_snapshots_are_rejected(self):
         self.assertTrue(valid_snapshot(snapshot()))
-        for broken in (dict(device_id="endernet:dos_network_endpoint"), dict(pos=[1, 2]), dict(mode="x"),
+        for broken in (dict(device_id="endernet:dos_network_controller"), dict(pos=[1, 2]), dict(mode="x"),
                        dict(progress=-1), dict(burn=True), dict(status=None), dict(dimension="0")):
             self.assertFalse(valid_snapshot(snapshot(**broken)), broken)
 
@@ -108,26 +108,33 @@ class ProductionScreenTests(unittest.TestCase):
                     self.assertIn("#EnderNetProduction." + mode, buttons)
 
     def test_every_machine_has_the_controls_the_gauges_look_up(self):
-        """三台同一套骨架：176 × 166、标题后状态灯、进度悬停区、按部件的停机提示圈（平时隐藏）。"""
+        """四台同一套骨架：176 × 166、标题后状态栏、进度悬停区，不包含已移除的呼吸灯提示圈。"""
         with open(os.path.join(ROOT, "endernet_rp", "ui/endernet/production/common.json"),
                   encoding="utf-8") as source:
             common = json.load(source)
-        self.assertIs(common["status_ring"]["visible"], False)
-        for kind, generator in (("charger", False), ("inscriber", False), ("generator", True)):
-            relative = "ui/endernet/production/resonance_%s.json" % kind
+        self.assertNotIn("status_ring", common)
+        for relative, powered, generator in (
+            ("ui/endernet/production/ender_infuser.json", False, False),
+            ("ui/endernet/production/resonance_charger.json", True, False),
+            ("ui/endernet/production/resonance_inscriber.json", True, False),
+            ("ui/endernet/production/resonance_medium_fabricator.json", True, False),
+            ("ui/endernet/production/resonance_hot_press.json", True, False),
+            ("ui/endernet/production/resonance_generator.json", True, True),
+        ):
             with open(os.path.join(ROOT, "endernet_rp", relative), encoding="utf-8") as source:
                 data = json.load(source)
             main = main_controls(data)
             names = set(main)
-            expected = {"title", "stat_bar", "power_bar", "progress_hover",
+            expected = {"title", "stat_bar", "progress_hover",
                         "flame" if generator else "progress"}
-            expected |= set("ring_" + ring for ring in RINGS if not (generator and ring == "output"))
-            self.assertTrue(expected <= names, (kind, sorted(expected - names)))
-            self.assertEqual(root_size(data), [176, 166], kind)
+            if powered:
+                expected.add("power_bar")
+            self.assertTrue(expected <= names, (relative, sorted(expected - names)))
+            self.assertEqual([n for n in names if n.startswith("ring_")], [], relative)
+            self.assertEqual(root_size(data), [176, 166], relative)
 
     def test_inscriber_uses_icon_modes_and_a_stacked_input_column(self):
-        """方案 A：三个 18 × 18 图标模式按钮竖排在 x = 25，原料三格竖排在 x = 50、主料（格 0）在
-        中间，箭头 (77, 37)、成品 26 × 26 (108, 31) 与充能器同一条中轴。"""
+        """三个 18 × 18 图标模式按钮竖排在 x = 25，悬停仅显示模式名（不含配方列表）；原料三格竖排在 x = 50。"""
         relative = "ui/endernet/production/resonance_inscriber.json"
         with open(os.path.join(ROOT, "endernet_rp", relative), encoding="utf-8") as source:
             main = main_controls(json.load(source))
@@ -135,6 +142,8 @@ class ProductionScreenTests(unittest.TestCase):
             button = main["mode_" + mode]
             self.assertEqual((button["offset"], button["size"]), ([25, 17 + 18 * index], [18, 18]))
             self.assertTrue(button["$image_texture"].startswith("textures/endernet/items/"))
+            self.assertEqual(button["$mode_tip"], MODE_LABELS[mode])
+            self.assertNotIn("→", button["$mode_tip"])
         self.assertEqual(main["slot_0"]["offset"], [50, 35])
         self.assertEqual(main["slot_1"]["offset"], [50, 17])
         self.assertEqual(main["slot_2"]["offset"], [50, 53])
@@ -144,6 +153,47 @@ class ProductionScreenTests(unittest.TestCase):
         for index in (1, 2):
             self.assertEqual(main["lock_%d" % index]["bindings"][0]["binding_name"],
                              "#EnderNetProduction.slot_%d_locked" % index)
+
+    def test_infuser_has_no_mode_buttons_and_shows_ender_dust_outline_hint(self):
+        """末影灌注器无模式切换按钮、无能量条，格 1 固定带末影粉描边提示。"""
+        relative = "ui/endernet/production/ender_infuser.json"
+        with open(os.path.join(ROOT, "endernet_rp", relative), encoding="utf-8") as source:
+            data = json.load(source)
+        main = main_controls(data)
+        self.assertEqual([n for n in main if n.startswith("mode_")], [])
+        self.assertEqual([n for n in main if n.startswith("lock_")], [])
+        self.assertNotIn("power_bar", main)
+        self.assertEqual(main["slot_1"]["$cell_overlay_ref"], "endernet_container_common.slot_hint_overlay")
+        self.assertEqual(main["slot_1"]["$slot_hint_texture"], "textures/endernet/ui/slot_hint_ender_dust")
+        self.assertNotIn("$slot_hint_texture", main["slot_0"])
+        self.assertNotIn("$slot_hint_texture", main["slot_2"])
+        indices = sorted(node["$container_slot_index"] for node in all_controls(data)
+                         if "$container_slot_index" in node)
+        self.assertEqual(indices, [0, 1, 2, 3])
+
+    def test_template_slots_in_bus_and_assemble_chamber_have_template_outline_hint(self):
+        """样板接口的 0~8 样板槽与装配仓的 10~18 样板槽均带样板描边提示，回流槽不带。"""
+        with open(os.path.join(ROOT, "endernet_rp", "ui/endernet/bus/bus_template_io.json"),
+                  encoding="utf-8") as source:
+            bus_data = json.load(source)
+        items_panel = main_controls(bus_data)["items"]
+        children = dict((k.split("@", 1)[0], v) for entry in items_panel["controls"] for k, v in entry.items())
+        self.assertEqual(children["template_slots"]["$cell_overlay_ref"], "endernet_container_common.slot_hint_overlay")
+        self.assertEqual(children["template_slots"]["$slot_hint_texture"], "textures/endernet/ui/slot_hint_template")
+        self.assertNotIn("$slot_hint_texture", children["return_slots"])
+        tpl_indices = [node["$container_slot_index"] for node in all_controls(children["template_slots"])
+                       if "$container_slot_index" in node]
+        ret_indices = [node["$container_slot_index"] for node in all_controls(children["return_slots"])
+                       if "$container_slot_index" in node]
+        self.assertEqual(tpl_indices, list(range(9)))
+        self.assertEqual(ret_indices, list(range(9, 18)))
+
+        with open(os.path.join(ROOT, "endernet_rp", "ui/endernet/crafting/assembly_chamber.json"),
+                  encoding="utf-8") as source:
+            asm_data = json.load(source)
+        templates = main_controls(asm_data)["templates"]
+        self.assertEqual(templates["$cell_overlay_ref"], "endernet_container_common.slot_hint_overlay")
+        self.assertEqual(templates["$slot_hint_texture"], "textures/endernet/ui/slot_hint_template")
 
 
 def main_controls(data):
@@ -167,8 +217,8 @@ def root_size(data):
 
 
 class ProductionStatusTests(unittest.TestCase):
-    def test_every_server_status_has_a_look_and_a_real_ring(self):
-        """服务端会发的状态都有灯色与中文说明；提示圈只套在机器真有的部件上。"""
+    def test_every_server_status_has_a_chinese_description(self):
+        """服务端会发的状态都有中文说明。"""
         statuses = set()
         for relative in ("endernet_bp/endernet_scripts/endernet/server/production/machine.py",
                          "endernet_bp/endernet_scripts/endernet/server/adapters/production.py"):
@@ -182,11 +232,9 @@ class ProductionStatusTests(unittest.TestCase):
         statuses |= set(re.findall(r'status = "([a-z_]+)"', open(os.path.join(
             ROOT, "endernet_bp/endernet_scripts/endernet/server/adapters/production.py"), encoding="utf-8").read()))
         self.assertEqual(set(STATUS_LOOKS) - statuses, set(), "表里不留服务端不会发的状态")
-        for color, ring, text in list(STATUS_LOOKS.values()) + [IDLE_LOOK]:
-            self.assertIn(ring, (None,) + RINGS)
+        for text in list(STATUS_LOOKS.values()) + [IDLE_LOOK]:
             self.assertTrue(text.startswith("§"), text)
             self.assertNotRegex(text, "[A-Za-z]{4,}", "说明只用中文")
-        self.assertNotEqual(STATUS_LOOKS["waiting_fuel"][1], "output", "发电机没有成品格")
 
     def test_progress_text_names_the_mode_and_remaining_time(self):
         text = progress_text({"mode": "assemble", "progress": 36, "duration": 80}, False)
@@ -282,25 +330,17 @@ class ProductionGaugeTests(unittest.TestCase):
         self.assertEqual(format_energy(32), "32 EN")
         self.assertEqual(format_energy(32000), "32.00 kEN")
 
-    def test_gauges_find_every_control_and_drive_led_and_rings(self):
+    def test_gauges_find_every_control_without_rings(self):
         class Control(object):
             def __init__(self, path):
                 self.path = path
                 self._vars = {}
-                self.visible = None
-                self.color = None
 
             def __getitem__(self, key):
                 return self
 
             def asImage(self):
                 return self
-
-            def SetVisible(self, visible, *args):
-                self.visible = visible
-
-            def SetSpriteColor(self, color):
-                self.color = color
 
             def SetPropertyBag(self, *args):
                 pass
@@ -315,18 +355,11 @@ class ProductionGaugeTests(unittest.TestCase):
 
         for generator, indicator in ((True, "flame"), (False, "progress")):
             screen = Screen()
-            gauge = ProductionGauges(screen, "/bg", generator)
-            rings = ["/bg/main/ring_" + name for name in RINGS if not (generator and name == "output")]
+            ProductionGauges(screen, "/bg", generator)
             # 充能器、压印机的能量条画网络供能（info_gauges），这里只有发电机取它
             power = ["/bg/main/power_bar"] if generator else []
             self.assertEqual(sorted(screen.requested), sorted(
-                power + ["/bg/main/" + indicator, "/bg/main/progress_hover"] + rings))
-            gauge.update_status("no_power")
-            self.assertEqual(screen.requested["/bg/main/ring_energy"].color, STATUS_LOOKS["no_power"][0])
-            self.assertTrue(screen.requested["/bg/main/ring_energy"].visible)
-            self.assertFalse(screen.requested["/bg/main/ring_input"].visible)
-            gauge.update_status("working")
-            self.assertFalse(screen.requested["/bg/main/ring_energy"].visible)
+                power + ["/bg/main/" + indicator, "/bg/main/progress_hover"]))
 
     def test_hover_text_updates_mouse_and_touch_and_skips_unchanged_text(self):
         class Control(object):

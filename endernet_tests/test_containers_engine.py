@@ -746,7 +746,7 @@ class TestPlayerWriteDictionary(unittest.TestCase):
         component = Mock()
         primitives._player_comp = lambda owner: component
         lore = "§r制作：牛排"
-        data = item_dict(ResourceKey.item("endernet:factorical_template"), 1)
+        data = item_dict(ResourceKey.item("endernet:encoded_template"), 1)
         data.update(customTips=None, extraId=None, durability=None)
         data["userData"] = {"display": {"Lore": [lore]}, "endernet:pattern": {
             "outputs": [{"name": "minecraft:cooked_beef", "count": 1}]}}

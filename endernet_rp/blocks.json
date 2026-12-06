@@ -1,35 +1,35 @@
 {
-    "endernet:assemble_chamber": {
+    "endernet:assembly_chamber": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:assemble_chamber_front",
+            "north": "endernet:assembly_chamber_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:bus_fluid_input_io": {
-        "textures": "endernet:bus_fluid_input_io_all",
+    "endernet:bus_fluid_input": {
+        "textures": "endernet:bus_fluid_input_all",
         "sound": "stone"
     },
     "endernet:bus_fluid_io": {
         "textures": "endernet:bus_fluid_io_all",
         "sound": "stone"
     },
-    "endernet:bus_fluid_output_io": {
-        "textures": "endernet:bus_fluid_output_io_all",
+    "endernet:bus_fluid_output": {
+        "textures": "endernet:bus_fluid_output_all",
         "sound": "stone"
     },
-    "endernet:bus_item_input_io": {
+    "endernet:bus_item_input": {
         "textures": {
-            "up": "endernet:bus_item_input_io_top",
-            "down": "endernet:bus_item_input_io_bottom",
-            "north": "endernet:bus_item_input_io_side",
-            "south": "endernet:bus_item_input_io_side",
-            "east": "endernet:bus_item_input_io_side",
-            "west": "endernet:bus_item_input_io_side"
+            "up": "endernet:bus_item_input_top",
+            "down": "endernet:bus_item_input_bottom",
+            "north": "endernet:bus_item_input_side",
+            "south": "endernet:bus_item_input_side",
+            "east": "endernet:bus_item_input_side",
+            "west": "endernet:bus_item_input_side"
         },
         "sound": "stone"
     },
@@ -37,14 +37,14 @@
         "textures": "endernet:bus_item_io_all",
         "sound": "stone"
     },
-    "endernet:bus_item_output_io": {
+    "endernet:bus_item_output": {
         "textures": {
-            "up": "endernet:bus_item_output_io_top",
-            "down": "endernet:bus_item_output_io_bottom",
-            "north": "endernet:bus_item_output_io_side",
-            "south": "endernet:bus_item_output_io_side",
-            "east": "endernet:bus_item_output_io_side",
-            "west": "endernet:bus_item_output_io_side"
+            "up": "endernet:bus_item_output_top",
+            "down": "endernet:bus_item_output_bottom",
+            "north": "endernet:bus_item_output_side",
+            "south": "endernet:bus_item_output_side",
+            "east": "endernet:bus_item_output_side",
+            "west": "endernet:bus_item_output_side"
         },
         "sound": "stone"
     },
@@ -52,40 +52,40 @@
         "textures": "endernet:bus_template_io_all",
         "sound": "stone"
     },
-    "endernet:common_terminal_panel": {
+    "endernet:common_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:common_terminal_panel_front",
+            "north": "endernet:common_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:common_terminal_part": {
+    "endernet:common_terminal_panel": {
+        "sound": "stone"
+    },
+    "endernet:crafting_terminal": {
+        "textures": {
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom",
+            "north": "endernet:crafting_terminal_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side"
+        },
         "sound": "stone"
     },
     "endernet:crafting_terminal_panel": {
-        "textures": {
-            "up": "endernet:common_device_top",
-            "down": "endernet:common_device_bottom",
-            "north": "endernet:crafting_terminal_panel_front",
-            "south": "endernet:common_device_side",
-            "east": "endernet:common_device_side",
-            "west": "endernet:common_device_side"
-        },
-        "sound": "stone"
-    },
-    "endernet:crafting_terminal_part": {
         "sound": "stone"
     },
     "endernet:creative_energy_source": {
         "textures": "endernet:creative_energy_source_all",
         "sound": "stone"
     },
-    "endernet:dos_network_endpoint": {
-        "textures": "endernet:dos_network_endpoint_all",
+    "endernet:dos_network_controller": {
+        "textures": "endernet:dos_network_controller_all",
         "sound": "stone"
     },
     "endernet:end_resonance_ore": {
@@ -120,26 +120,26 @@
         },
         "sound": "stone"
     },
-    "endernet:ender_network_endpoint": {
-        "textures": "endernet:ender_network_endpoint_all",
+    "endernet:ender_network_controller": {
+        "textures": "endernet:ender_network_controller_all",
         "sound": "stone"
     },
     "endernet:energy_input_interface": {
         "textures": "endernet:energy_input_interface_all",
         "sound": "stone"
     },
-    "endernet:factoric_terminal_panel": {
+    "endernet:factory_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:factoric_terminal_panel_front",
+            "north": "endernet:factory_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:factoric_terminal_part": {
+    "endernet:factory_terminal_panel": {
         "sound": "stone"
     },
     "endernet:memory_slot": {
@@ -201,9 +201,31 @@
         },
         "sound": "stone"
     },
+    "endernet:resonance_hot_press": {
+        "textures": {
+            "north": "endernet:resonance_hot_press_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side",
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom"
+        },
+        "sound": "stone"
+    },
     "endernet:resonance_inscriber": {
         "textures": {
             "north": "endernet:resonance_inscriber_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side",
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom"
+        },
+        "sound": "stone"
+    },
+    "endernet:resonance_medium_fabricator": {
+        "textures": {
+            "north": "endernet:resonance_medium_fabricator_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side",
@@ -230,22 +252,22 @@
         },
         "sound": "stone"
     },
-    "endernet:template_terminal_panel": {
+    "endernet:template_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:template_terminal_panel_front",
+            "north": "endernet:template_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:template_terminal_part": {
+    "endernet:template_terminal_panel": {
         "sound": "stone"
     },
-    "endernet:tiny_network_endpoint": {
-        "textures": "endernet:tiny_network_endpoint_all",
+    "endernet:tiny_network_controller": {
+        "textures": "endernet:tiny_network_controller_all",
         "sound": "stone"
     },
     "endernet:transcriber": {

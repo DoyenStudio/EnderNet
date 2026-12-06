@@ -718,7 +718,7 @@ class PatternStore(object):
     def pattern_slots(state):
         # type: (PatternProviderState) -> object
         """这台提供者哪些槽放样板。样板接口的槽数在读容器时已截到样板行。"""
-        if state.device_id == "endernet:assemble_chamber":
+        if state.device_id == "endernet:assembly_chamber":
             return ASSEMBLE_PATTERN_SLOTS
         return range(state.slot_count)
 
@@ -779,7 +779,7 @@ class PatternStore(object):
         except PatternValidationError as error:
             return None, error.to_dict()
         mode = decoded.definition.mode
-        if ((state.device_id == "endernet:assemble_chamber" and mode != patterns.MODE_CRAFTING)
+        if ((state.device_id == "endernet:assembly_chamber" and mode != patterns.MODE_CRAFTING)
                 or not self.policy.accepts_mode(state.device_id, mode)):
             return None, {
                 "code": PatternError.KIND_MISMATCH,
@@ -1002,7 +1002,7 @@ class PatternStore(object):
             return False, "目标位置上没有样板提供者"
         if not isinstance(definition, patterns.PatternDefinition):
             return False, "要安装的必须是一份 PatternDefinition"
-        if (state.device_id == "endernet:assemble_chamber"
+        if (state.device_id == "endernet:assembly_chamber"
                 and definition.mode != patterns.MODE_CRAFTING):
             return False, "装配仓仅接受合成模式的工厂样板"
         if not self.policy.accepts_mode(state.device_id, definition.mode):
@@ -1018,7 +1018,7 @@ class PatternStore(object):
         slot = int(slot)
         if slot < 0 or slot >= state.slot_count:
             return False, "槽位 %d 越界（这台设备有 %d 格）" % (slot, state.slot_count)
-        if state.device_id == "endernet:assemble_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
+        if state.device_id == "endernet:assembly_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
             return False, "该槽不是装配仓样板槽"
         # **不看 `write_slot` 的返回值，一律读回核对。**
         #
@@ -1054,7 +1054,7 @@ class PatternStore(object):
         slot = int(slot)
         if slot < 0 or slot >= state.slot_count:
             return False, "槽位 %d 越界（这台设备有 %d 格）" % (slot, state.slot_count)
-        if state.device_id == "endernet:assemble_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
+        if state.device_id == "endernet:assembly_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
             return False, "该槽不是装配仓样板槽"
         # 理由与 `install` 同：返回值只当提示，判据是读回来的内容。
         wrote = bool(adapter.write_slot(slot, None))
@@ -1092,7 +1092,7 @@ class PatternStore(object):
         if not is_pattern_provider(device_id, self.definitions):
             return True
         is_slot = isinstance(slot, int) and not isinstance(slot, bool)
-        if device_id == "endernet:assemble_chamber":
+        if device_id == "endernet:assembly_chamber":
             if not is_slot or not 0 <= slot < ASSEMBLE_CHAMBER_SLOT_COUNT.value:
                 return False
             if slot not in ASSEMBLE_PATTERN_SLOTS:

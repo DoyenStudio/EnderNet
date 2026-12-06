@@ -15,7 +15,7 @@ CRAFTING_CATEGORY = "crafting_table"
 #: 装配仓专用配方（`ASSEMBLY_RECIPES`）：借 MEI 工作台的九宫格页显示，导入样板时与工作台配方同走合成模式
 ASSEMBLY_CATEGORY = "endernet:assembly"
 CRAFTING_CATEGORIES = (CRAFTING_CATEGORY, ASSEMBLY_CATEGORY)
-ASSEMBLY_STATION = "endernet:assemble_chamber"
+ASSEMBLY_STATION = "endernet:assembly_chamber"
 #: MEI 工作台页的界面（MoreEnoughItems `ui/mei/recipes/crafting_table.json`）
 CRAFTING_GRID_DEF = "MeiCraftingTable.RECIPES_GRID"
 GENERATOR = "endernet:resonance_generator"
@@ -27,29 +27,33 @@ GENERATOR = "endernet:resonance_generator"
 # `endernet_production_common`，物品格用 MEI 的 20 × 20（`mei_common.item_panel`），悬停说明走 MEI 的
 # 格子悬停。两种版式：
 #
-# 横排（充能器、发电机）：照 MEI 自己的燃料 / 切石机页，内容 150 × 44、整行 188 × 48，按钮竖排在右边
+# 横排矮行（灌注器、充能器、介质封装机、发电机）：内容高 44，不足 56 放不下 4 个竖排按钮，
+# 照 SkyBlueTech MetalHammer / MEI 切石机页把按钮横排在内容下方（上留 2、按钮条 18，总高 64）：
 #
 #     ┌────────────────────────────────────┐
 #     │█  充能 · 4 秒 · 32 EN/t            │   文字行：模式、耗时、功率
 #     │█  [  ] ⚡ [  ]                     │   格子行：原料、进度、产物
 #     └────────────────────────────────────┘
-#
-# 竖排（压印机、灌注器，照机器界面：原料三格竖排、主料在中间正对箭头）：内容 160 × 68，按钮横排在
-# 下面（照 MEI 切石机页），整行 188 × 90。灌注器不耗 EN，没有能量条，文字行不写功率。
-#
-#     ┌────────────────────────────────────┐
-#     │█ [副料1]  封装 · 4 秒 · 32 EN/t    │
-#     │█ [主料 ]  ━━▶  [  ]                │
-#     │█ [副料2]                           │
-#     └────────────────────────────────────┘
 #                               [按钮][按钮]…
 #
+# 竖排高行（压印机、热压机，原料三格竖排、主料在中间正对箭头）：内容高 68，足够放下 4 个竖排按钮，
+# 照 SkyBlueTech Compressor 把按钮竖排在右边（右留 34、上下共留 4，整行 188 × 72）：
+#
+#     ┌────────────────────────────────────┐ [树]
+#     │█ [副料1]  封装 · 4 秒 · 32 EN/t    │ [顶]
+#     │█ [主料 ]  ━━▶  [  ]                │ [★]
+#     │█ [副料2]                           │ [+]
+#     └────────────────────────────────────┘
+#
+# 不耗 EN 的机器（灌注器）没有能量条，内容从左留白 PAD 起排，不空出能量条宽度。
 # 能量条：耗电机器随加工动画往下掉，发电机往上涨。
 
 PAD = 4
 ENERGY_WIDTH = 12
-#: 文字行与格子从能量条右边隔 6 起排，进度部件与两边格子各隔 6
+#: 耗电机器：文字行与格子从能量条右边隔 6 起排，进度部件与两边格子各隔 6
 BODY_X = PAD + ENERGY_WIDTH + 6
+#: 竖排按钮条占位宽（照 SkyBlueTech BTN_COL = 34）
+BUTTON_COL_WIDTH = 34
 TEXT_Y = 5
 SLOT_SIZE = 20
 GAP = 6
@@ -60,11 +64,12 @@ SLOT_Y = 20
 class RowLayout(object):
     """一台机器的配方行：界面文件名（命名空间 = `endernet_` + 它）、原料格数、进度部件、进度
     裁切方向（与机器界面 `ProductionPanel.PROGRESS_DIRECTION` 相同）、有没有产物格、原料是否竖排、
-    有没有能量条。"""
+    有没有能量条、内容区宽度。"""
 
-    __slots__ = ("machine", "page", "inputs", "progress", "clip", "output", "stacked", "powered")
+    __slots__ = ("machine", "page", "inputs", "progress", "clip", "output", "stacked", "powered", "content_w")
 
-    def __init__(self, machine, page, inputs, progress, clip, output=True, stacked=False, powered=True):
+    def __init__(self, machine, page, inputs, progress, clip, output=True, stacked=False, powered=True,
+                 content_w=None):
         self.machine = machine
         self.page = page
         self.inputs = inputs
@@ -73,6 +78,7 @@ class RowLayout(object):
         self.output = output
         self.stacked = stacked
         self.powered = powered
+        self.content_w = content_w if content_w is not None else (154 if stacked else 148)
 
     @property
     def namespace(self):
@@ -83,14 +89,27 @@ class RowLayout(object):
         return not self.output
 
     @property
+    def body_x(self):
+        """内容主体起点 x：有能量条的在能量条右边隔 6，无能量条的直接从左留白 PAD 起排。"""
+        return BODY_X if self.powered else PAD
+
+    @property
+    def horizontal_buttons(self):
+        """矮行（高 44 < 56）按钮横排在下方，高行（高 68）按钮竖排在右侧（照 SkyBlueTech）。"""
+        return not self.stacked
+
+    @property
     def size(self):
         """内容区（不含 MEI 的动作按钮）。"""
-        return (160, 68) if self.stacked else (150, 44)
+        return (self.content_w, 68 if self.stacked else 44)
 
     @property
     def panel_size(self):
-        """整行：竖排的按钮横排在内容下面（上留 2、按钮条 18），横排的按钮竖排在右边。"""
-        return (188, 2 + self.size[1] + 18) if self.stacked else (188, 48)
+        """整行：矮行按钮横排在内容下面（上留 2、按钮条 18），高行按钮竖排在右边（宽 +34、高 +4）。"""
+        w, h = self.size
+        if self.horizontal_buttons:
+            return (w + BUTTON_COL_WIDTH, 2 + h + 18)
+        return (w + BUTTON_COL_WIDTH, h + 4)
 
     @property
     def energy_bar(self):
@@ -105,13 +124,17 @@ class RowLayout(object):
 
 ROW_LAYOUTS = (
     RowLayout("endernet:ender_infuser", "ender_infuser_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=True, powered=False),
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=False, content_w=126),
     RowLayout("endernet:resonance_charger", "resonance_charger_recipes", 1,
-              "progress_icon_bolt", "fromTopToBottom"),
+              "progress_icon_bolt", "fromTopToBottom", content_w=134),
     RowLayout("endernet:resonance_inscriber", "resonance_inscriber_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=True),
+              "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
+    RowLayout("endernet:resonance_medium_fabricator", "resonance_medium_fabricator_recipes", 3,
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=True, content_w=148),
+    RowLayout("endernet:resonance_hot_press", "resonance_hot_press_recipes", 3,
+              "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
     RowLayout(GENERATOR, "resonance_generator_recipes", 1,
-              "burn_flame", "fromTopToBottom", output=False),
+              "burn_flame", "fromTopToBottom", output=False, content_w=138),
 )
 LAYOUT_OF = dict((layout.machine, layout) for layout in ROW_LAYOUTS)
 
@@ -425,8 +448,11 @@ def build_ui_script(ctx, layout):
             # 与机器界面同一套刻度：整格 3 像素
             shown = energy_display(level, 1.0, layout.energy_bar[3] - 2, generating)[0]
             if shown != self.energy_shown:
-                self.power_mask.SetFullSize("y", {"followType": "parent", "relativeValue": shown})
-                self.energy_shown = shown
+                try:
+                    self.power_mask.SetFullSize("y", {"followType": "parent", "relativeValue": shown})
+                    self.energy_shown = shown
+                except Exception:
+                    pass
 
         def OnDestroy(self):
             self.DestroyBindings()

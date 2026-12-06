@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:bus_fluid_input_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " T ",
+            "IMI",
+            " W "
+        ],
+        "key": {
+            "I": {
+                "item": "endernet:interface_core",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "T": {
+                "item": "endernet:fluid_seal",
+                "data": 0
+            },
+            "W": {
+                "item": "minecraft:hopper",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:bus_fluid_input",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

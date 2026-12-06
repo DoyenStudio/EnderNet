@@ -118,19 +118,19 @@ CABLE = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
 HOLDER = "endernet:part_holder"
 STONE = "minecraft:stone"
-COMMON_TERMINAL = "endernet:common_terminal_panel"
+COMMON_TERMINAL = "endernet:common_terminal"
 BB8 = "endernet:network_baseband_8"
 BB32 = "endernet:network_baseband_32"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 ENERGY = "endernet:creative_energy_source"
-COMMON_PART = "endernet:common_terminal_part"
-CRAFT_PART = "endernet:crafting_terminal_part"
-TEMPLATE_PART = "endernet:template_terminal_part"
-FACTORY_PART = "endernet:factoric_terminal_part"
+COMMON_PART = "endernet:common_terminal_panel"
+CRAFT_PART = "endernet:crafting_terminal_panel"
+TEMPLATE_PART = "endernet:template_terminal_panel"
+FACTORY_PART = "endernet:factory_terminal_panel"
 CRAFT_SCREEN = "endernet_crafting_terminal_panel.main"
 IRON = ResourceKey.item("minecraft:iron_ingot")
-BLANK = ResourceKey.item("endernet:factorical_template")
+BLANK = ResourceKey.item("endernet:encoded_template")
 
 
 # -- 替身 ----------------------------------------------------------------------
@@ -1736,7 +1736,7 @@ class TestPanelInventories(unittest.TestCase):
         server.templates.state_for(self.rig.ref("south")).slots.set_slot(INPUT_SLOT, BLANK, 3)
         self.rig.intent(key(1), GLASS, ACTION_DISMANTLE, CENTER, "south", WRENCH_ID)
         self.assertEqual(self.world.dropped,
-                         [((0, 1, 64, 0), [("endernet:factorical_template", 3)])])
+                         [((0, 1, 64, 0), [("endernet:encoded_template", 3)])])
         self.assertIsNone(server.templates.get(self.rig.ref("south")))
 
     def test_a_detached_crafting_panel_keeps_its_grid_as_an_orphan(self):

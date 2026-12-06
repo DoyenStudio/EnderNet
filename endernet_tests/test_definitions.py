@@ -67,44 +67,47 @@ from endernet.common.definitions import (
 
 #: blocks.md 中「网络控制器」分组下的全部方块
 DOCUMENTED_CONTROLLERS = {
-    "endernet:dos_network_endpoint",
-    "endernet:tiny_network_endpoint",
-    "endernet:ender_network_endpoint",
+    "endernet:dos_network_controller",
+    "endernet:tiny_network_controller",
+    "endernet:ender_network_controller",
 }
 
 #: blocks.md 列出的全部网络设备方块。
 DOCUMENTED_BLOCKS = {
     "endernet:transcriber",
     "endernet:storage_transfer",
-    "endernet:dos_network_endpoint",
-    "endernet:tiny_network_endpoint",
+    "endernet:dos_network_controller",
+    "endernet:tiny_network_controller",
     "endernet:network_baseband_8",
     "endernet:network_baseband_16",
     "endernet:network_baseband_32",
     "endernet:bus_item_io",
     "endernet:bus_fluid_io",
-    "endernet:bus_item_output_io",
-    "endernet:bus_fluid_output_io",
-    "endernet:bus_item_input_io",
-    "endernet:bus_fluid_input_io",
+    "endernet:bus_item_output",
+    "endernet:bus_fluid_output",
+    "endernet:bus_item_input",
+    "endernet:bus_fluid_input",
     "endernet:bus_template_io",
     "endernet:storage_driver",
-    "endernet:common_terminal_panel",
-    "endernet:crafting_terminal_panel",
-    "endernet:template_terminal_panel",
-    "endernet:factoric_terminal_panel",
+    "endernet:common_terminal",
+    "endernet:crafting_terminal",
+    "endernet:template_terminal",
+    "endernet:factory_terminal",
     "endernet:parallel_processor_connector",
     "endernet:parallel_processor",
     "endernet:memory_slot",
-    "endernet:assemble_chamber",
+    "endernet:assembly_chamber",
     "endernet:energy_input_interface",
     "endernet:resonance_generator",
-    "endernet:ender_network_endpoint",
+    "endernet:ender_network_controller",
     # 2026-11-18 作者定：生产机器全部允许接网
     "endernet:resonance_charger",
     "endernet:resonance_inscriber",
     # 2026-11-19 配方改革：末影灌注器（烧末影粉，不耗 EN）
     "endernet:ender_infuser",
+    # 2026-12-01 存储改革：硬盘装配机（G4–G6 硬盘精密装配，64 EN/t，2 级）与谐振压缩烧结机（64 EN/t，2 级）
+    "endernet:resonance_medium_fabricator",
+    "endernet:resonance_hot_press",
     "endernet:creative_energy_source",
     "endernet:wireless_connector",
 }
@@ -183,8 +186,8 @@ class TestControllerTypeSet(unittest.TestCase):
 
     def test_is_controller(self):
         defs = DefinitionSet()
-        self.assertTrue(defs.is_controller("endernet:tiny_network_endpoint"))
-        self.assertTrue(defs.is_controller("endernet:dos_network_endpoint"))
+        self.assertTrue(defs.is_controller("endernet:tiny_network_controller"))
+        self.assertTrue(defs.is_controller("endernet:dos_network_controller"))
         self.assertFalse(defs.is_controller("endernet:network_baseband_8"))
 
     def test_new_controller_type_joins_group_automatically(self):
@@ -228,14 +231,14 @@ class TestBandwidthNumbers(unittest.TestCase):
         for device_id in (
             "endernet:bus_item_io",
             "endernet:bus_fluid_io",
-            "endernet:bus_item_output_io",
-            "endernet:bus_item_input_io",
+            "endernet:bus_item_output",
+            "endernet:bus_item_input",
             "endernet:bus_template_io",
-            "endernet:common_terminal_panel",
-            "endernet:crafting_terminal_panel",
-            "endernet:template_terminal_panel",
-            "endernet:factoric_terminal_panel",
-            "endernet:assemble_chamber",
+            "endernet:common_terminal",
+            "endernet:crafting_terminal",
+            "endernet:template_terminal",
+            "endernet:factory_terminal",
+            "endernet:assembly_chamber",
         ):
             self.assertEqual(self.demand(device_id), 4, device_id)
 
@@ -269,8 +272,8 @@ class TestBandwidthNumbers(unittest.TestCase):
     def test_unlisted_bandwidth_is_unconfigured_not_zero(self):
         """控制器的带宽 blocks.md 未列，必须是缺项而不是 0。"""
         for device_id in (
-            "endernet:dos_network_endpoint",
-            "endernet:tiny_network_endpoint",
+            "endernet:dos_network_controller",
+            "endernet:tiny_network_controller",
         ):
             self.assertIs(self.demand(device_id), UNCONFIGURED, device_id)
 
@@ -290,28 +293,28 @@ class TestEnergyNumbers(unittest.TestCase):
         return self.defs.get(device_id).energy.value_for_state(state, units)
 
     def test_controllers(self):
-        self.assertEqual(self.energy("endernet:dos_network_endpoint"), 4)
+        self.assertEqual(self.energy("endernet:dos_network_controller"), 4)
 
     def test_tiny_controller_energy_follows_bandwidth(self):
-        spec = self.defs.get("endernet:tiny_network_endpoint").energy
+        spec = self.defs.get("endernet:tiny_network_controller").energy
         self.assertTrue(spec.follows_bandwidth)
 
     def test_buses_that_document_energy(self):
         for device_id in (
-            "endernet:bus_item_output_io",
-            "endernet:bus_fluid_output_io",
-            "endernet:bus_item_input_io",
-            "endernet:bus_fluid_input_io",
+            "endernet:bus_item_output",
+            "endernet:bus_fluid_output",
+            "endernet:bus_item_input",
+            "endernet:bus_fluid_input",
             "endernet:bus_template_io",
         ):
             self.assertEqual(self.energy(device_id), 4, device_id)
 
     def test_terminals_draw_four(self):
         for device_id in (
-            "endernet:common_terminal_panel",
-            "endernet:crafting_terminal_panel",
-            "endernet:template_terminal_panel",
-            "endernet:factoric_terminal_panel",
+            "endernet:common_terminal",
+            "endernet:crafting_terminal",
+            "endernet:template_terminal",
+            "endernet:factory_terminal",
         ):
             self.assertEqual(self.energy(device_id), 4, device_id)
 
@@ -320,8 +323,8 @@ class TestEnergyNumbers(unittest.TestCase):
         self.assertEqual(self.energy("endernet:parallel_processor", "work"), 32)
 
     def test_assemble_chamber_idle_and_work(self):
-        self.assertEqual(self.energy("endernet:assemble_chamber", "idle"), 1)
-        self.assertEqual(self.energy("endernet:assemble_chamber", "work"), 8)
+        self.assertEqual(self.energy("endernet:assembly_chamber", "idle"), 1)
+        self.assertEqual(self.energy("endernet:assembly_chamber", "work"), 8)
 
     def test_storage_driver_scales_with_disk_count(self):
         self.assertEqual(self.energy("endernet:storage_driver", units=0), 0)
@@ -386,8 +389,8 @@ class TestSupplyNumbers(unittest.TestCase):
         for device_id in (
             "endernet:network_baseband_8",
             "endernet:storage_driver",
-            "endernet:common_terminal_panel",
-            "endernet:dos_network_endpoint",
+            "endernet:common_terminal",
+            "endernet:dos_network_controller",
         ):
             definition = self.defs.get(device_id)
             self.assertFalse(definition.supplies(), device_id)
@@ -461,13 +464,22 @@ class TestMediums(unittest.TestCase):
 
     EXPECTED = {
         "endernet:singleside_tape": (12, 1728, 4, 4),
-        "endernet:doubleside_tape": (24, 3456, 4, 4),
-        "endernet:database_compressed_tape": (64, 2 ** 30, 64, 64),
-        "endernet:softdisk_1k": (32, 1728, 16, 16),
-        "endernet:softdisk_4k": (32, 5120, 32, 32),
-        "endernet:harddisk_1k": (64, 4096, 24, 16),
-        "endernet:harddisk_4k": (64, 2 ** 16, 32, 24),
-        "endernet:harddisk_16": (64, 2 ** 18, 48, 32),
+        "endernet:doubleside_tape": (24, 3456, 6, 6),
+        "endernet:archive_tape": (8, 1048576, 24, 12),
+        "endernet:softdisk_standard": (32, 3072, 24, 24),
+        "endernet:softdisk_high": (40, 8192, 36, 36),
+        "endernet:hdd_mk1": (64, 32768, 48, 24),
+        "endernet:hdd_mk2": (64, 131072, 64, 32),
+        "endernet:hdd_mk3": (64, 524288, 96, 48),
+        "endernet:ssd_mk1": (64, 131072, 128, 128),
+        "endernet:ssd_mk2": (64, 524288, 256, 256),
+        "endernet:ssd_mk3": (64, 2097152, 512, 512),
+        "endernet:holodisk_mk1": (128, 1048576, 512, 384),
+        "endernet:holodisk_mk2": (192, 4194304, 768, 512),
+        "endernet:holodisk_mk3": (256, 16777216, 1024, 768),
+        "endernet:quantum_disk_mk1": (384, 16777216, 1536, 1536),
+        "endernet:quantum_disk_mk2": (512, 67108864, 2560, 2560),
+        "endernet:quantum_disk_mk3": (768, 268435456, 4096, 4096),
     }
 
     def test_all_documented_mediums_present(self):
@@ -482,11 +494,14 @@ class TestMediums(unittest.TestCase):
             self.assertEqual(spec.read_units_per_second, read, medium_id)
             self.assertEqual(spec.write_units_per_second, write, medium_id)
 
-    def test_harddisk_16_keeps_documented_spelling(self):
-        """items.md 的标识就是 harddisk_16，不得擅自改成 16k。"""
+    def test_legacy_ae2_medium_ids_are_retired(self):
+        """2026-12-01 存储改革：旧 1k/4k/16 与 database_compressed_tape 全面迁移为语义化 ID。"""
         defs = DefinitionSet()
-        self.assertIn("endernet:harddisk_16", defs.mediums)
-        self.assertNotIn("endernet:harddisk_16k", defs.mediums)
+        for legacy in ("endernet:softdisk_1k", "endernet:softdisk_4k",
+                       "endernet:harddisk_1k", "endernet:harddisk_4k",
+                       "endernet:harddisk_16", "endernet:harddisk_16k",
+                       "endernet:database_compressed_tape"):
+            self.assertNotIn(legacy, defs.mediums)
 
     def test_unknown_medium_rejected_loudly(self):
         with self.assertRaises(KeyError):
@@ -584,7 +599,8 @@ class TestPatternTemplates(unittest.TestCase):
 
     #: items.md 给出的标识与中文名。**不擅自补全 items.md 之外的型号。**
     EXPECTED = {
-        "endernet:factorical_template": ("工厂样板", "factory"),
+        "endernet:blank_template": ("空样板", "factory"),
+        "endernet:encoded_template": ("工厂样板", "factory"),
     }
 
     def test_all_documented_templates_present(self):
@@ -599,9 +615,9 @@ class TestPatternTemplates(unittest.TestCase):
             self.assertTrue(spec.usage, template_id)
 
     def test_the_documented_spelling_is_kept(self):
-        """items.md 的标识就是 factorical_template（不是 factory_）。"""
+        """items.md 的标识就是 encoded_template（不是 factory_）。"""
         defs = DefinitionSet()
-        self.assertIn("endernet:factorical_template", defs.templates)
+        self.assertIn("endernet:encoded_template", defs.templates)
         self.assertNotIn("endernet:factory_template", defs.templates)
 
     def test_factory_template_is_registered_as_item(self):
@@ -637,10 +653,10 @@ class TestPatternTemplates(unittest.TestCase):
         """两种模式均输出同一工厂样板物品。"""
         defs = DefinitionSet()
         self.assertEqual(
-            defs.item_id_for_template_mode("crafting"), "endernet:factorical_template"
+            defs.item_id_for_template_mode("crafting"), "endernet:encoded_template"
         )
         self.assertEqual(
-            defs.item_id_for_template_mode("factory"), "endernet:factorical_template"
+            defs.item_id_for_template_mode("factory"), "endernet:encoded_template"
         )
         self.assertEqual(defs.item_id_for_template_mode("smelting"), "")
 
@@ -855,10 +871,10 @@ class TestNetworkRedesignDefinitions(unittest.TestCase):
 
     def test_terminal_parts_mirror_their_whole_block_terminal(self):
         expected = {
-            "endernet:common_terminal_part": ("通用终端面板", "endernet:common_terminal_panel"),
-            "endernet:crafting_terminal_part": ("合成终端面板", "endernet:crafting_terminal_panel"),
-            "endernet:template_terminal_part": ("样板终端面板", "endernet:template_terminal_panel"),
-            "endernet:factoric_terminal_part": ("工厂终端面板", "endernet:factoric_terminal_panel"),
+            "endernet:common_terminal_panel": ("通用终端面板", "endernet:common_terminal"),
+            "endernet:crafting_terminal_panel": ("合成终端面板", "endernet:crafting_terminal"),
+            "endernet:template_terminal_panel": ("样板终端面板", "endernet:template_terminal"),
+            "endernet:factory_terminal_panel": ("工厂终端面板", "endernet:factory_terminal"),
         }
         self.assertEqual(set(definition.id for definition in TERMINAL_PARTS), set(expected))
         self.assertEqual(set(self.defs.parts), set(expected) | set(d.id for d in TUNNEL_PARTS))
@@ -878,9 +894,9 @@ class TestNetworkRedesignDefinitions(unittest.TestCase):
             self.assertEqual(part.energy.value_for_state("idle"), 4)
             self.assertNotIn(part_id, self.defs.devices)
             self.assertTrue(self.defs.is_part(part_id))
-            # 面板与整方块终端同名（作者 2026-11-10 改语言文件），形态不同。
+            # 面板名称为整方块终端名称加「面板」，形态不同。
             self.assertEqual(panel.form, FORM_BLOCK)
-            self.assertEqual(part.label, panel.label)
+            self.assertEqual(part.label, panel.label + "面板")
 
     def test_parts_open_the_same_screen_as_their_whole_block(self):
         for part_id in self.defs.parts:
@@ -891,16 +907,16 @@ class TestNetworkRedesignDefinitions(unittest.TestCase):
                 continue
             self.assertEqual(self.defs.terminal_screen_of(part_id), TERMINAL_SCREENS[panel_id])
         self.assertEqual(
-            self.defs.terminal_screen_of("endernet:common_terminal_panel"),
-            TERMINAL_SCREENS["endernet:common_terminal_panel"],
+            self.defs.terminal_screen_of("endernet:common_terminal"),
+            TERMINAL_SCREENS["endernet:common_terminal"],
         )
         self.assertIsNone(self.defs.terminal_screen_of("endernet:storage_driver"))
         self.assertIsNone(self.defs.terminal_screen_of("endernet:ghost"))
 
     def test_terminal_category_includes_both_forms(self):
         terminals = self.defs.devices_in_category(CATEGORY_TERMINAL)
+        self.assertIn("endernet:common_terminal", terminals)
         self.assertIn("endernet:common_terminal_panel", terminals)
-        self.assertIn("endernet:common_terminal_part", terminals)
         self.assertEqual(len(terminals), 8)
 
     def test_wrench_is_registered_as_an_item(self):
@@ -998,7 +1014,7 @@ class TestNetworkRedesignDefinitions(unittest.TestCase):
             DeviceDefinition("endernet:x_part", "x", CATEGORY_TERMINAL, form=FORM_PART)
         with self.assertRaises(ValueError):
             DeviceDefinition(
-                "endernet:x", "x", CATEGORY_TERMINAL, whole_block_id="endernet:common_terminal_panel"
+                "endernet:x", "x", CATEGORY_TERMINAL, whole_block_id="endernet:common_terminal"
             )
         with self.assertRaises(ValueError):
             DeviceDefinition("endernet:x", "x", CATEGORY_TERMINAL, accepts_parts=True)
@@ -1059,17 +1075,18 @@ class TestControllerAllowance(unittest.TestCase):
 
     def test_controllers_are_tiered_one_two_three(self):
         tiers = dict((device_id, self.defs.get(device_id).controller_tier) for device_id in DOCUMENTED_CONTROLLERS)
-        self.assertEqual(tiers, {"endernet:dos_network_endpoint": 1, "endernet:tiny_network_endpoint": 2,
-                                 "endernet:ender_network_endpoint": 3})
+        self.assertEqual(tiers, {"endernet:dos_network_controller": 1, "endernet:tiny_network_controller": 2,
+                                 "endernet:ender_network_controller": 3})
 
     def test_every_device_states_its_minimum_controller_tier(self):
         """2026-11-18 作者定的档位：1 档 DOS 起，2 档小型起（总线、自动合成），3 档末影起（无线）。"""
         expected = {
-            2: {"endernet:bus_item_io", "endernet:bus_fluid_io", "endernet:bus_item_output_io",
-                "endernet:bus_fluid_output_io", "endernet:bus_item_input_io", "endernet:bus_fluid_input_io",
-                "endernet:bus_template_io", "endernet:storage_transfer", "endernet:template_terminal_panel",
-                "endernet:factoric_terminal_panel", "endernet:parallel_processor_connector",
-                "endernet:parallel_processor", "endernet:memory_slot", "endernet:assemble_chamber"},
+            2: {"endernet:bus_item_io", "endernet:bus_fluid_io", "endernet:bus_item_output",
+                "endernet:bus_fluid_output", "endernet:bus_item_input", "endernet:bus_fluid_input",
+                "endernet:bus_template_io", "endernet:storage_transfer", "endernet:template_terminal",
+                "endernet:factory_terminal", "endernet:parallel_processor_connector",
+                "endernet:parallel_processor", "endernet:memory_slot", "endernet:assembly_chamber",
+                "endernet:resonance_medium_fabricator", "endernet:resonance_hot_press"},
             3: {"endernet:wireless_connector", "endernet:p2p_network_tunnel"},
         }
         actual = {}
@@ -1082,7 +1099,7 @@ class TestControllerAllowance(unittest.TestCase):
 
     def test_a_controller_serves_devices_up_to_its_tier(self):
         dos, tiny, ender = (self.defs.get(device_id) for device_id in (
-            "endernet:dos_network_endpoint", "endernet:tiny_network_endpoint", "endernet:ender_network_endpoint"))
+            "endernet:dos_network_controller", "endernet:tiny_network_controller", "endernet:ender_network_controller"))
         driver, bus, wireless = (self.defs.get(device_id) for device_id in (
             "endernet:storage_driver", "endernet:bus_item_io", "endernet:wireless_connector"))
         self.assertEqual([dos.serves(d) for d in (driver, bus, wireless)], [True, False, False])
@@ -1093,13 +1110,13 @@ class TestControllerAllowance(unittest.TestCase):
         from endernet.common.definitions import ORDER_MIN_CONTROLLER_TIER
         from endernet.server.devices.catalog import DeviceCatalog
         catalog = DeviceCatalog(self.defs)
-        verdict = catalog.controller_serves("endernet:tiny_network_endpoint", "endernet:p2p_network_tunnel")
+        verdict = catalog.controller_serves("endernet:tiny_network_controller", "endernet:p2p_network_tunnel")
         self.assertFalse(verdict.allowed)
         self.assertEqual(verdict.detail, "需要末影网络控制器或更高级的控制器")
-        verdict = catalog.controller_serves("endernet:dos_network_endpoint", "endernet:template_terminal_part")
+        verdict = catalog.controller_serves("endernet:dos_network_controller", "endernet:template_terminal_panel")
         self.assertEqual(verdict.detail, "需要小型网络控制器或更高级的控制器", "面板按整方块终端算")
-        self.assertLess(catalog.controller_tier_of("endernet:dos_network_endpoint"), ORDER_MIN_CONTROLLER_TIER)
-        self.assertGreaterEqual(catalog.controller_tier_of("endernet:tiny_network_endpoint"), ORDER_MIN_CONTROLLER_TIER)
+        self.assertLess(catalog.controller_tier_of("endernet:dos_network_controller"), ORDER_MIN_CONTROLLER_TIER)
+        self.assertGreaterEqual(catalog.controller_tier_of("endernet:tiny_network_controller"), ORDER_MIN_CONTROLLER_TIER)
 
     def test_tier_fields_are_validated(self):
         make = type(DEVICES[0])
@@ -1123,13 +1140,13 @@ class TestDiagnostics(unittest.TestCase):
     def test_unconfigured_report_names_the_device(self):
         paths = [path for path, _ in self.defs.unconfigured_report()]
         self.assertIn("endernet:bus_item_io.energy.idle", paths)
-        self.assertIn("endernet:dos_network_endpoint.bandwidth.base", paths)
+        self.assertIn("endernet:dos_network_controller.bandwidth.base", paths)
 
     def test_unconfigured_report_excludes_settled_devices(self):
         """已定案的设备不得出现在缺项清单里，否则清单会失去意义。"""
         paths = [path for path, _ in self.defs.unconfigured_report()]
         self.assertNotIn("endernet:parallel_processor.energy.idle", paths)
-        self.assertNotIn("endernet:common_terminal_panel.energy.idle", paths)
+        self.assertNotIn("endernet:common_terminal.energy.idle", paths)
         self.assertNotIn("endernet:storage_driver.bandwidth.base", paths)
 
     def test_unresolved_report_captures_r08(self):

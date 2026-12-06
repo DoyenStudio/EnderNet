@@ -45,9 +45,9 @@ from test_cable_panels import GLASS, PanelWorld, ServerRig, STONE, TINY
 from test_cable_states import key
 from test_tunnels import CardHand
 
-TERM = "endernet:common_terminal_panel"
+TERM = "endernet:common_terminal"
 #: 无线连接器要 3 档控制器（2026-11-18），无线的用例都在末影网络控制器下跑
-ENDER = "endernet:ender_network_endpoint"
+ENDER = "endernet:ender_network_controller"
 A, B = key(2), key(40)
 FAR_TERMINAL = key(41)
 
