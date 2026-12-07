@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:archive_tape_craft"
         },
@@ -10,16 +10,20 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:archive_tape_housing",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "C",
+            "H"
+        ],
+        "key": {
+            "C": {
                 "item": "endernet:archive_core",
                 "data": 0
+            },
+            "H": {
+                "item": "endernet:archive_tape_housing",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:archive_tape",
             "data": 0,

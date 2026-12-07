@@ -48,7 +48,7 @@ from ....common.protocol import (
     Reason,
 )
 from ....common.resources import ResourceKey
-from ...network import NetworkService, ServiceId
+from ...network import NetworkService, ServiceId, power_blocker
 from .capacity import (
     MemoryLedger,
     OrderPolicy,
@@ -97,6 +97,11 @@ def _returns_submission(method):
 
 #: 装配仓的分类名（`definitions.CATEGORY_ASSEMBLY`）。它的执行半边是 07-06。
 CATEGORY_ASSEMBLY = "assembly"
+#: 由服务端虚拟执行的高阶多方块样板提供者（无需实体 9 格装配仓或样板接口中转位）。
+MULTIBLOCK_VIRTUAL_PROVIDERS = frozenset((
+    "endernet:nano_matrix_core",
+    "endernet:industrial_matrix_core",
+))
 
 #: 每个订单每帧最多计算几个**配方节点**。
 #:
@@ -960,7 +965,8 @@ class OrderExecutor(object):
                                "note": u"R05 未定：装配实物与待产出账保留，不自动回滚"}
                         residue.append(row)
                         step_residue.append(row)
-                        self.service.patterns.assembly.release(instance)
+                        if step.device_id not in MULTIBLOCK_VIRTUAL_PROVIDERS:
+                            self.service.patterns.assembly.release(instance)
                     for item in instance.inputs:
                         if item.staged <= 0 and item.delivered <= 0:
                             continue
@@ -1184,7 +1190,11 @@ class OrderExecutor(object):
                     if dispatch["step"] == step.index:
                         dispatch["generation"] = step.generation
             for instance in step.executions:
-                if instance.assembly is not None and instance.assembly["phase"] != "done":
+                if (
+                    step.device_id not in MULTIBLOCK_VIRTUAL_PROVIDERS
+                    and instance.assembly is not None
+                    and instance.assembly.get("phase") != "done"
+                ):
                     holder = "%s" % (record.ref.as_key(),)
                     assembly = self.service.patterns.assembly
                     owner = assembly.leases.get(holder)
@@ -1642,6 +1652,8 @@ class OrderExecutor(object):
     def _advance_instance(self, order, instance, tick):
         # type: (object, object, int) -> int
         """把一次执行往前推一格，返回消耗的工作量。"""
+        if instance.step.device_id in MULTIBLOCK_VIRTUAL_PROVIDERS:
+            return self._advance_multiblock(order, instance, tick)
         if instance.step.mode == "crafting":
             return self._advance_assembly(order, instance, tick)
         if instance.status == StepStatus.BLOCKED:
@@ -1715,6 +1727,194 @@ class OrderExecutor(object):
             payload={"action": "assembly_advance", "order_id": order.order_id,
                      "execution_id": instance.execution_id},
             topology_version=gateway.topology_version(), device_ref=ref))
+
+    def _advance_multiblock(self, order, instance, tick):
+        # type: (object, object, int) -> int
+        result = self._multiblock_command(order, instance)
+        if result.reasons:
+            return self._block_instance(order, instance, tick, result.reasons[0])
+        if instance.status == StepStatus.BLOCKED:
+            instance.status = instance.blocked_from or StepStatus.STAGING
+            instance.blocked_from = None
+            instance.blockers = []
+        return int((result.payload or {}).get("work", 0))
+
+    def _multiblock_command(self, order, instance):
+        # type: (object, object) -> object
+        gateway = self.service.gateway
+        ref = self._step_ref(instance)
+        if gateway is None or not gateway.available() or ref is None:
+            return CommandResult.blocked(
+                instance.execution_id,
+                [BlockReason(Reason.MASTER_ABSENT, u"多方块虚拟执行派发网关不可用")],
+            )
+        instance.op_attempt += 1
+        return gateway.submit(DeviceCommand(
+            "mbexec/%s/%d" % (instance.execution_id, instance.op_attempt),
+            CommandKind.ORDER,
+            CommandSource(None, ref, ref.node_key.as_key()[0], distance_ok=True),
+            payload={
+                "action": "multiblock_advance",
+                "order_id": order.order_id,
+                "execution_id": instance.execution_id,
+            },
+            topology_version=gateway.topology_version(),
+            device_ref=ref,
+        ))
+
+    def multiblock_advance(self, command, payload):
+        # type: (object, dict) -> CommandResult
+        """主控准入后的多方块虚拟执行（纳米装配矩阵 / 谐振工业加工矩阵）。
+
+        两阶段零丢物/零复制推进：
+        1. `inputs`：先校验全部原料库存，再逐项释放预留并从网络存储原子扣料，登记等待台账；
+        2. `outputs`：把配方产物与副产物逐项原子存入网络存储并经 `returns.accept_assembled`
+           确认回流，空间满时暂停保留未入库余量，绝不丢失也不重复生成。
+        """
+        order = self.orders.get(payload.get("order_id")) if self.orders is not None else None
+        instance = order.inflight.get(payload.get("execution_id")) if order is not None else None
+        if (
+            instance is None
+            or instance.is_terminal()
+            or order.paused
+            or instance.step.device_id not in MULTIBLOCK_VIRTUAL_PROVIDERS
+            or command.source is None
+            or command.source.player_id is not None
+        ):
+            return CommandResult.rejected(
+                command.request_id,
+                [BlockReason(Reason.BAD_PARAMETER, u"多方块执行仅接受活动订单的设备请求")],
+            )
+        ref = self._step_ref(instance)
+        if ref is None or command.device_ref != ref:
+            return CommandResult.rejected(
+                command.request_id,
+                [BlockReason(Reason.DEVICE_GONE, u"多方块执行请求与提供者实例不一致")],
+            )
+        obstacles = self._order_obstacles(order)
+        if obstacles:
+            return CommandResult.blocked(command.request_id, obstacles)
+        lease = self.service.slots.lease_of(instance.execution_id)
+        if lease is None or not getattr(lease, "active", False):
+            return CommandResult.blocked(
+                command.request_id,
+                [BlockReason(Reason.ORDER_NO_CAPACITY, u"多方块执行缺少有效处理槽位租约")],
+            )
+        if not callable(getattr(self.service.returns, "accept_assembled", None)):
+            return CommandResult.blocked(
+                command.request_id,
+                [BlockReason(Reason.ORDER_RETURNS_ABSENT, u"产物回流入口未接入")],
+            )
+        pwr = power_blocker(self.runtime.services, ref.node_key)
+        if pwr is not None:
+            return CommandResult.blocked(command.request_id, [pwr])
+
+        tick = int(getattr(self.runtime, "tick_count", 0) or 0)
+        entry, blocker = self.service.patterns.check_dispatch(
+            ref, instance.step.slot, instance.step.digest, instance.step.mode
+        )
+        if blocker is not None:
+            return CommandResult.blocked(command.request_id, [blocker])
+
+        mb_check = getattr(self.service, "multiblock_executor", None)
+        if mb_check is not None:
+            mb_blocker = mb_check(ref, instance.step.device_id, entry)
+            if mb_blocker is not None:
+                return CommandResult.blocked(command.request_id, [mb_blocker])
+
+        storage = self._storage()
+        if storage is None:
+            return CommandResult.blocked(
+                command.request_id,
+                [BlockReason(Reason.SERVICE_ABSENT, u"网络存储服务不可用")],
+            )
+
+        state = instance.assembly
+        if state is None:
+            products = []
+            for out_item in tuple(instance.outputs) + tuple(instance.returns):
+                products.append({
+                    "key": out_item.key.to_dict(),
+                    "remaining": int(out_item.expected),
+                })
+            state = {"virtual": True, "phase": "inputs", "products": products}
+            instance.assembly = state
+            instance.status = StepStatus.STAGING
+
+        if state["phase"] == "inputs":
+            # 1) 全量预检：缺任一原料均不扣料
+            for item in instance.inputs:
+                need = item.to_stage()
+                if need <= 0:
+                    continue
+                stock_err = self._stock_blocker_for_staging(order, item, need)
+                if stock_err is not None:
+                    return CommandResult.blocked(command.request_id, [stock_err])
+            # 2) 逐项原子扣料
+            for item in instance.inputs:
+                need = item.to_stage()
+                if need <= 0:
+                    continue
+                released = self._release_for_staging(order, item, need)
+                instance.op_attempt += 1
+                op_id = "mb_in/%s/%s#%d" % (instance.execution_id, item.canonical, instance.op_attempt)
+                rcpt = storage.commit_extract(
+                    op_id, item.key, need, owner_id=instance.execution_id, now_tick=tick
+                )
+                moved = int(getattr(rcpt, "moved", 0) or 0)
+                if moved > 0:
+                    item.staged += moved
+                    item.delivered += moved
+                if released > moved:
+                    self._restore_reservation(order, item, released - moved)
+                if moved < need:
+                    return CommandResult.blocked(
+                        command.request_id,
+                        [BlockReason(
+                            getattr(rcpt, "reason", None) or Reason.ORDER_STOCK_TAKEN,
+                            u"多方块扣料不足：%s 仅取出 %d/%d" % (item.key.name, moved, need),
+                        )],
+                    )
+            self._finish_inputs(order, instance, tick)
+            state["phase"] = "outputs"
+            if instance.is_terminal():
+                state["phase"] = "done"
+                return CommandResult.ok(command.request_id, {"work": 1, "moved": 0})
+
+        if state["phase"] == "outputs":
+            total_moved = 0
+            for prod in state["products"]:
+                rem = int(prod.get("remaining", 0))
+                if rem <= 0:
+                    continue
+                key = ResourceKey.from_dict(prod["key"])
+                instance.op_attempt += 1
+                op_id = "mb_out/%s/%s#%d" % (instance.execution_id, key.canonical(), instance.op_attempt)
+                rcpt = storage.commit_insert(
+                    op_id, key, rem, owner_id=instance.execution_id, now_tick=tick
+                )
+                moved = int(getattr(rcpt, "moved", 0) or 0)
+                if moved > 0:
+                    prod["remaining"] = rem - moved
+                    total_moved += moved
+                    self.service.returns.accept_assembled(op_id, key, moved, tick)
+                if prod["remaining"] > 0:
+                    return CommandResult.blocked(
+                        command.request_id,
+                        [BlockReason(
+                            getattr(rcpt, "reason", None) or Reason.NO_CAPACITY,
+                            u"多方块产物入库受阻：%s 剩余 %d 未入库" % (key.name, prod["remaining"]),
+                        )],
+                    )
+            state["phase"] = "done"
+            self._track_outputs(order, instance, tick)
+            return CommandResult.ok(command.request_id, {"work": 1, "moved": total_moved})
+
+        if state["phase"] == "done":
+            work = self._track_outputs(order, instance, tick)
+            return CommandResult.ok(command.request_id, {"work": work, "moved": 0})
+
+        return CommandResult.ok(command.request_id, {"work": 0, "moved": 0})
 
     def _block_instance(self, order, instance, tick, reason):
         # type: (object, object, int, object) -> int
@@ -2747,10 +2947,14 @@ class FactoryService(NetworkService):
         previews=None,
         memory_store=None,
         on_order_completed=None,
+        multiblock_capacity=None,
+        multiblock_executor=None,
     ):
-        # type: (object, object, object, object, object, object, object, object, str, object, object, object) -> None
+        # type: (object, object, object, object, object, object, object, object, str, object, object, object, object, object, object, object, object) -> None
         self.service_id = ServiceId.FACTORY
         self.on_order_completed = on_order_completed
+        self.multiblock_capacity = multiblock_capacity
+        self.multiblock_executor = multiblock_executor
         self.policy = policy if policy is not None else OrderPolicy()
         #: 08 的规划器门面。**同一个对象**：诊断报出来的策略就是实际生效的那份。
         self.planner = planner
@@ -2862,6 +3066,8 @@ class FactoryService(NetworkService):
                 payload.get("order_id") or ""))
         if action == "assembly_advance":
             return self.executor.assembly_advance(command, payload)
+        if action == "multiblock_advance":
+            return self.executor.multiblock_advance(command, payload)
         if action == "preview_request":
             return self.previews.request(command, payload)
         if action == "preview_cancel":
@@ -3171,10 +3377,15 @@ class FactoryService(NetworkService):
         topology = getattr(runtime, "topology", None)
         snapshot = topology.snapshot() if topology is not None else None
         slots, idle = slot_capacity(snapshot, runtime.component_id)
-        self.slots.refresh(slots)
-        self.idle_groups = idle
         members = runtime.members() if hasattr(runtime, "members") else ()
         memory, memory_sticks = memory_capacity(members, self.memory_store)
+        if self.multiblock_capacity is not None:
+            mb_slots, mb_memory, mb_units = self.multiblock_capacity(runtime.component_id)
+            slots += int(mb_slots or 0)
+            memory += int(mb_memory or 0)
+            memory_sticks += int(mb_units or 0)
+        self.slots.refresh(slots)
+        self.idle_groups = idle
         self.memory.refresh(memory)
         self.memory_sticks = memory_sticks
 

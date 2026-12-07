@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7潜行右键隧道设为输入，右键绑定输出，潜行点别处清空"
+                "value": "\n§7潜行右键隧道/主骨干记录参数，右键绑定输出/中继塔，潜行点别处清空"
             }
         },
         "description": {

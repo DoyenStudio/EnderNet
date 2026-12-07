@@ -667,18 +667,20 @@ def pick(core, sides, origin, direction):
     """
     if facing_against(direction) is None:
         return None
-    best = None
+    best_rank = None
+    best_hit = None
     for part, face, box in part_boxes(core, sides):
         hit = enter(to_unit(box), origin, direction)
         if hit is None:
             continue
         distance, entered = hit
         rank = (distance, _RANK[part], FACING_NAMES.index(face) if face else -1)
-        if best is None or rank < best[0]:
-            best = (rank, part, face, entered)
-    if best is None:
+        if best_rank is None or rank < best_rank:
+            best_rank = rank
+            best_hit = (distance, part, face, entered)
+    if best_hit is None:
         return None
-    (distance, _rank, _order), part, face, entered = best
+    distance, part, face, entered = best_hit
     if part == PART_CORE:
         face = entered if entered is not None else facing_against(direction)
     return CableHit(part, face, distance)

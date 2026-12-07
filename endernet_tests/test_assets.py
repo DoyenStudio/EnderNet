@@ -19,6 +19,7 @@ import testsupport  # noqa: F401  设置 sys.path
 from endernet.common.definitions import (
     STORAGE_DRIVER_SLOT_COUNT, DefinitionSet, MACHINE_BLOCKS, ORE_BLOCKS, Value,
 )
+from endernet.common.multiblocks import MULTIBLOCK_BLOCKS, MULTIBLOCK_GROUPS
 
 REPO = testsupport.REPO_ROOT
 BP_BLOCKS = os.path.join(REPO, "endernet_bp", "blocks")
@@ -125,8 +126,9 @@ class AssetFixture(unittest.TestCase):
         cls.part_specs = [cls.definitions.get(part_id) for part_id in cls.part_ids]
         cls.machine_ids = [spec.id for spec in MACHINE_BLOCKS]
         cls.ore_ids = [block_id for block_id, _label in ORE_BLOCKS]
+        cls.multiblock_ids = [spec.id for spec in MULTIBLOCK_BLOCKS]
         cls.all_block_ids = sorted(cls.block_ids + cls.cable_ids + cls.holder_ids + cls.part_ids
-                                   + cls.machine_ids + cls.ore_ids)
+                                   + cls.machine_ids + cls.ore_ids + cls.multiblock_ids)
         # **各类物品一起查**（介质 + 样板 + 内存条 + 工具）。分成几份清单的代价是新增一类时
         # 总有一处漏掉，而漏掉的表现是「游戏里有这件物品、但没人检查它的贴图与语言」——
         # 一个只在真机上才看得见的空洞。
@@ -174,7 +176,7 @@ class TestBlockJsonCoverage(AssetFixture):
         """会被放进世界的方块：整方块设备、光缆、面板底座。终端面板的展示方块只为物品形态而
         注册、放不下（2026-11-10 方案 B），不需要方块实体与拆除监听。"""
         return [device_id for device_id in self.all_block_ids
-                if device_id not in self.part_ids + self.ore_ids]
+                if device_id not in self.part_ids + self.ore_ids + self.multiblock_ids]
 
     def test_required_components_present(self):
         """缺少 block_entity 会没有方块实体数据；缺 listen_block_remove 会收不到拆除事件。"""
@@ -504,18 +506,36 @@ class TestResourcePackMapping(AssetFixture):
         self.assertEqual(transparent_devices, [], "不透明设备贴图含透明像素：%r" % (transparent_devices,))
 
     def test_no_unreferenced_device_textures(self):
-        """设备贴图目录里不应有没人引用的散图。"""
+        """设备贴图与多方块贴图目录里不应有没人引用的散图。"""
         used = set()
+        used_mb = set()
         for entry in self.terrain_data.values():
             value = entry["textures"]
             paths = value if isinstance(value, list) else [value]
             for path in paths:
                 if path.startswith("textures/endernet/devices/"):
                     used.add(os.path.basename(path) + ".png")
+                elif path.startswith("textures/endernet/multiblocks/"):
+                    used_mb.add(os.path.basename(path) + ".png")
         present = set(
             name for name in os.listdir(TEXTURE_DIR) if name.endswith(".png")
         )
         self.assertEqual(present - used, set(), "存在未被引用的设备贴图")
+        mb_dir = os.path.join(RP_ROOT, "textures", "endernet", "multiblocks")
+        if os.path.isdir(mb_dir):
+            present_mb = set(name for name in os.listdir(mb_dir) if name.endswith(".png"))
+            self.assertEqual(present_mb - used_mb, set(), "存在未被引用的多方块贴图")
+
+    def test_every_multiblock_block_belongs_to_its_creative_group(self):
+        """全部多方块组件均已归入对应的创造模式折叠组，且组名与中文名匹配。"""
+        group_path = os.path.join(REPO, "endernet_bp", "netease_group", "endernet_group_config.json")
+        by_name = dict((g["group_name"], g["list"]) for g in read_json(group_path)["groups"])
+        for suffix, _label, icon_short in MULTIBLOCK_GROUPS:
+            gname = "itemGroup.name." + suffix
+            self.assertIn(gname, by_name, "缺少多方块折叠组：%s" % gname)
+            expected = [spec.id for spec in MULTIBLOCK_BLOCKS if spec.group == suffix]
+            self.assertEqual(by_name[gname], expected, gname)
+            self.assertIn("endernet:" + icon_short, expected, gname)
 
     def test_json_files_are_valid_utf8(self):
         for path in (RP_BLOCKS, RP_TERRAIN):
@@ -684,6 +704,10 @@ def declared_containers():
 
     out = dict(gen_blocks.CONTAINERS)
     out.update((spec.id, (spec.screen, Value(spec.slots))) for spec in MACHINE_BLOCKS)
+    out.update(
+        (block_id, (screen, Value(slots)))
+        for block_id, (screen, slots) in gen_blocks.MULTIBLOCK_CONTAINERS.items()
+    )
     return out
 
 
@@ -804,7 +828,7 @@ class TestBlockContainers(AssetFixture):
         declared = set(declared_containers())
         present = set(
             device_id
-            for device_id in self.block_ids + self.machine_ids
+            for device_id in self.block_ids + self.machine_ids + self.multiblock_ids
             if "netease:block_container" in self.components(device_id)
         )
         self.assertEqual(present, declared)
@@ -842,7 +866,7 @@ class TestBlockContainers(AssetFixture):
 
     def test_every_declared_container_is_a_known_device(self):
         for device_id in sorted(declared_containers()):
-            self.assertIn(device_id, self.block_ids + self.machine_ids)
+            self.assertIn(device_id, self.block_ids + self.machine_ids + self.multiblock_ids)
 
     def test_non_container_blocks_have_neither_component_nor_base_block(self):
         """没声明容器的设备不该顺手获得容器组件——那会让它们变成可开箱的方块。"""

@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:hdd_mk2_craft"
         },
@@ -10,28 +10,29 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            " R ",
+            "PCP",
+            " H "
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "H": {
                 "item": "endernet:hdd_housing",
                 "data": 0
             },
-            {
+            "P": {
                 "item": "endernet:ender_steel_platter",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_steel_platter",
-                "data": 0
-            },
-            {
+            "R": {
                 "item": "endernet:precision_read_head",
                 "data": 0
-            },
-            {
-                "item": "endernet:charged_resonance_crystal",
-                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:hdd_mk2",
             "data": 0,

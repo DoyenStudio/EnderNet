@@ -16,6 +16,8 @@ from endernet.server.production.machine import (
     SLOT_COUNTS, STATE_FIELD, FUEL_TICKS, WRITE_FAILURE_LIMIT, plain_item, item_count, same_item,
 )
 
+CHARGE_TICKS = next(r.duration_ticks for r in MACHINE_RECIPES if r.id == "endernet:charge_crystal")
+
 
 class Saved(dict):
     def __getitem__(self, key):
@@ -145,7 +147,7 @@ class ProductionServiceTests(unittest.TestCase):
     def test_failed_recovery_never_cancels_destroy(self):
         machine, slots, _ = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         self.service.load = lambda dimension, pos, expected=None: machine
         # 尝试拆除只转一行过来，没有可取消的事件：挖掘从不被拦
@@ -207,14 +209,15 @@ class ProductionServiceTests(unittest.TestCase):
         self.assertEqual(self.service.watchers, {})
 
     def test_steady_processing_writes_block_entity_at_most_every_n_ticks(self):
-        machine, _, saved = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
+        machine, _, saved = make_machine(
+            INFUSER, [plain_item("minecraft:iron_ingot", 1), plain_item("endernet:ender_dust", 1)])
         writes = []
         original = saved.__setitem__
         saved.__class__ = type("Counting", (Saved,), {
             "__setitem__": lambda self, key, value: (writes.append(value["progress"]), original(key, value))})
         self.service.load = lambda dimension, pos, expected=None: machine
         for _ in range(40):
-            self.service.on_block_entity_tick(0, 0, 64, 0, CHARGER)
+            self.service.on_block_entity_tick(0, 0, 64, 0, INFUSER)
         # 第一刻状态码从 idle 变成 working 写一次，之后每 FLUSH_EVERY_TICKS 刻一次
         self.assertEqual(len(writes), 1 + 40 // adapter.FLUSH_EVERY_TICKS)
         self.assertEqual(writes[-1], 40)
@@ -225,7 +228,7 @@ class ProductionServiceTests(unittest.TestCase):
         self.assertEqual(saved[STATE_FIELD]["mode"], "press")
         charger, slots, saved = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             charger.tick()
         self.assertIsNotNone(saved[STATE_FIELD]["journal"], "流水账一落就写盘")
 
@@ -276,7 +279,7 @@ class TestProduction(unittest.TestCase):
         slots.items[0] = plain_item("endernet:resonance_crystal", 1)
         saved = Saved({STATE_FIELD: {"energy": 32000}})
         machine = ProductionMachine(CHARGER, saved, slots, MACHINE_RECIPES, power=lambda: True)
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         self.assertEqual(machine.status, "complete")
         self.assertEqual(machine.progress, 0)
@@ -360,11 +363,12 @@ class TestProduction(unittest.TestCase):
 
     def test_save_reload_resumes_without_double_consumption(self):
         machine, slots, saved = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
-        for _ in range(40):
+        half = CHARGE_TICKS // 2
+        for _ in range(half):
             machine.tick()
         machine.flush()  # 适配器按 FLUSH_EVERY_TICKS 合并写，重载前那一次
         restored = ProductionMachine(CHARGER, saved, slots, MACHINE_RECIPES, power=lambda: True)
-        for _ in range(40):
+        for _ in range(CHARGE_TICKS - half):
             restored.tick()
         self.assertIsNone(slots.items[0])
         self.assertEqual(slots.items[1]["count"], 1)
@@ -372,7 +376,7 @@ class TestProduction(unittest.TestCase):
     def test_interrupted_slot_commit_recovers_before_accepting_inputs(self):
         machine, slots, saved = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         self.assertIsNone(slots.items[0])
         self.assertIsNotNone(machine.journal)
@@ -386,7 +390,7 @@ class TestProduction(unittest.TestCase):
     def test_foreign_mutation_abandons_the_batch_without_overwriting(self):
         machine, slots, _ = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         slots.items[0] = plain_item("minecraft:diamond", 4)
         slots.fail_slot = None
@@ -400,14 +404,14 @@ class TestProduction(unittest.TestCase):
         """取出事件取消不了：作废这一批，机器继续工作，物品总数不超过开工前。"""
         machine, slots, saved = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 2)])
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         self.assertIsNotNone(machine.journal)
         machine.abandon_journal("手动取出打断了未完成的提交")
         slots.fail_slot = None
         restored = ProductionMachine(CHARGER, saved, slots, MACHINE_RECIPES, power=lambda: True)
         self.assertIsNone(restored.journal)
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             restored.tick()
         self.assertTrue(restored.accepts(0, plain_item("endernet:resonance_crystal", 1)))
         self.assertLessEqual(sum(item_count(item) for item in slots.items), 2)
@@ -416,7 +420,7 @@ class TestProduction(unittest.TestCase):
     def test_repeated_write_failure_abandons_after_limit(self):
         machine, slots, _ = make_machine(CHARGER, [plain_item("endernet:resonance_crystal", 1)])
         slots.fail_slot = 1
-        for _ in range(80 + WRITE_FAILURE_LIMIT - 2):
+        for _ in range(CHARGE_TICKS + WRITE_FAILURE_LIMIT - 2):
             machine.tick()
         self.assertIsNotNone(machine.journal)
         self.assertEqual(machine.status, "write_failed")
@@ -513,7 +517,7 @@ class TestProduction(unittest.TestCase):
         source["userData"] = {"custom_name": "保留元数据", "number": 7}
         machine, slots, _ = make_machine(CHARGER, [source], entity=saved)
         slots.fail_slot = 1
-        for _ in range(80):
+        for _ in range(CHARGE_TICKS):
             machine.tick()
         record = saved[STATE_FIELD]
         self.assertEqual(record["version"], 3)
@@ -639,15 +643,15 @@ class TestProduction(unittest.TestCase):
         machine, slots, _ = make_machine(
             COMPRESSOR,
             [
-                plain_item("endernet:ender_steel_ingot", 2),
+                plain_item("endernet:ender_steel_ingot", 3),
                 plain_item("minecraft:crying_obsidian", 1),
                 plain_item("minecraft:popped_chorus_fruit", 1),
             ],
         )
         self.assertEqual(machine.mode, "sinter")
-        for _ in range(120):
+        for _ in range(100):
             machine.tick()
-        self.assertEqual(slots.items[3], plain_item("endernet:ender_alloy_ingot", 2))
+        self.assertEqual(slots.items[3], plain_item("endernet:ender_alloy_ingot", 4))
         self.assertTrue(machine.set_mode("compress"))
         slots.items[0] = plain_item("minecraft:cobblestone", 64)
         slots.items[3] = None

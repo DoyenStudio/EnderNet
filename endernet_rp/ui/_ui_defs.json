@@ -42,6 +42,16 @@
         "ui/endernet/mei_recipes/resonance_generator_recipes.json",
         "ui/endernet/mei_recipes/resonance_hot_press_recipes.json",
         "ui/endernet/mei_recipes/resonance_inscriber_recipes.json",
-        "ui/endernet/mei_recipes/resonance_medium_fabricator_recipes.json"
+        "ui/endernet/mei_recipes/resonance_medium_fabricator_recipes.json",
+        "ui/endernet/multiblock/common.json",
+        "ui/endernet/multiblock/mass_intake_port.json",
+        "ui/endernet/multiblock/multiblock_io_port.json",
+        "ui/endernet/multiblock/nano_matrix.json",
+        "ui/endernet/multiblock/singularity.json",
+        "ui/endernet/multiblock/entropy_reactor.json",
+        "ui/endernet/multiblock/chunk_anchor.json",
+        "ui/endernet/multiblock/backbone.json",
+        "ui/endernet/multiblock/quantum_cluster.json",
+        "ui/endernet/multiblock/industrial_matrix.json"
     ]
 }

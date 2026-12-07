@@ -45,6 +45,7 @@ R02 的「基带负载域」。拓扑（`topology.py`）给出**结构**——�
 
 from ...common.definitions import (
     CATEGORY_BASEBAND,
+    CATEGORY_BASEBAND_COUPLER,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CATEGORY_WIRELESS,
@@ -104,6 +105,7 @@ NON_CONSUMER_ROLES = {
     CATEGORY_CABLE: BandwidthRole.CARRIER,
     CATEGORY_WIRELESS: BandwidthRole.CARRIER,
     CATEGORY_CONTROLLER: BandwidthRole.CORE,
+    CATEGORY_BASEBAND_COUPLER: BandwidthRole.CORE,
 }
 
 
@@ -358,15 +360,17 @@ class LineAdmission(object):
     def tightest(self, key):
         # type: (object) -> Segment
         """这台设备路径上余量最小的一段（同等余量取离设备近的）。"""
-        best = None
+        best_headroom = None
+        best_segment = None
         for segment_id in self.paths.get(key, ()):
             capacity = self.capacity.get(segment_id, UNCONFIGURED)
             if capacity is UNCONFIGURED:
                 continue
             headroom = capacity - self.used.get(segment_id, 0)
-            if best is None or headroom < best[0]:
-                best = (headroom, segment_id)
-        return self.segment(best[1]) if best is not None else None
+            if best_headroom is None or headroom < best_headroom:
+                best_headroom = headroom
+                best_segment = segment_id
+        return self.segment(best_segment) if best_segment is not None else None
 
     @property
     def used_quarters(self):
@@ -1399,6 +1403,9 @@ class AdmissionService(object):
             return spec.demand_quarters()
         disks = int(record.config.get("disk_count", 0) or 0)
         memories = int(record.config.get("memory_count", 0) or 0)
+        multiblock_q = record.config.get("multiblock_demand_quarters")
+        if multiblock_q is not None:
+            return max(0, int(multiblock_q))
         return spec.demand_quarters(disks, memories)
 
     def _judged(self, key, tree):

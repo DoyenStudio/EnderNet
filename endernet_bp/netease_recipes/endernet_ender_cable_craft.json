@@ -11,9 +11,9 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
+            "GRG",
             "GIG",
-            "RGR",
-            " G "
+            "GRG"
         ],
         "key": {
             "G": {
@@ -32,7 +32,7 @@
         "result": {
             "item": "endernet:ender_cable",
             "data": 0,
-            "count": 4
+            "count": 6
         }
     }
 }

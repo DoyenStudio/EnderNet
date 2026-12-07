@@ -10,6 +10,7 @@ import testsupport
 
 from endernet.common.definitions import DefinitionSet, MATERIAL_ITEMS, MACHINE_BLOCKS, ORE_BLOCKS
 from endernet.common.materials import ASSEMBLY_RECIPES, CRAFT_RECIPES, MACHINE_RECIPES, ORE_ID, GENERATOR_ID
+from endernet.common.multiblocks import MULTIBLOCK_BLOCKS
 
 SCRIPTS = os.path.join(testsupport.REPO_ROOT, "scripts")
 if SCRIPTS not in sys.path:
@@ -31,10 +32,10 @@ class TestSurvivalRecipes(unittest.TestCase):
             self.assertGreater(recipe.count, 0)
             self.assertLessEqual(sum(count for _, count, _ in recipe.inputs), 9)
             outputs[recipe.output] = recipe.count
-        for short, count in (("ender_glass_cable", 8), ("ender_cable", 4),
-                             ("ender_dense_cable", 2), ("p2p_network_tunnel", 2),
-                             ("blank_template", 4), ("quartz_casing", 1), ("reinforced_casing", 1),
-                             ("interface_core", 2)):
+        for short, count in (("ender_glass_cable", 8), ("ender_cable", 6),
+                             ("ender_dense_cable", 4), ("p2p_network_tunnel", 2),
+                             ("blank_template", 8), ("quartz_casing", 1), ("reinforced_casing", 1),
+                             ("interface_core", 2), ("ender_alloy_frame", 4), ("quantum_glass", 4)):
             self.assertEqual(outputs["endernet:" + short], count)
 
     def test_retired_ae2_recursive_storage_components_are_gone(self):
@@ -47,7 +48,7 @@ class TestSurvivalRecipes(unittest.TestCase):
         self.assertGreaterEqual(len(ASSEMBLY_RECIPES), 4)
 
     def test_every_medium_is_its_own_housing_plus_generation_cores(self):
-        """G1–G3 工作台无序（外壳 + 核心介质件），G4–G6 改由谐振介质封装机精密封装（不在工作台）。"""
+        """G1–G3 工作台有序对称装配（外壳 + 核心介质件），G4–G6 改由谐振介质封装机精密封装（不在工作台）。"""
         craft_recipes = dict((r.output, r) for r in CRAFT_RECIPES)
         machine_recipes = dict((r.output, r) for r in MACHINE_RECIPES)
         craft_expected = {
@@ -77,7 +78,7 @@ class TestSurvivalRecipes(unittest.TestCase):
         self.assertEqual(all_expected, set(defs.item_mediums))
         for medium, (housing, h_count, core, count) in craft_expected.items():
             recipe = craft_recipes["endernet:" + medium]
-            self.assertFalse(recipe.shaped, medium)
+            self.assertTrue(recipe.shaped, medium)
             counts = dict((name, qty) for name, qty, _ in recipe.inputs)
             self.assertEqual(counts.get("endernet:" + housing), h_count, medium)
             self.assertEqual(counts.get("endernet:" + core), count, medium)
@@ -128,7 +129,8 @@ class TestSurvivalRecipes(unittest.TestCase):
         defs = DefinitionSet()
         targets = set(defs.devices) | set(defs.cables) | set(defs.parts) | set(defs.item_keys())
         targets.update(spec.id for spec in MACHINE_BLOCKS)
-        targets.difference_update(("endernet:creative_energy_source", "endernet:network_visualizer"))
+        targets.update(spec.id for spec in MULTIBLOCK_BLOCKS)
+        targets.difference_update(("endernet:creative_energy_source",))
         # 矿石由世界生成提供，原版材料由原版玩法提供。
         available = {ORE_ID}
         all_recipes = [(r.output, [name for name, _, _ in r.inputs]) for r in CRAFT_RECIPES + ASSEMBLY_RECIPES]
@@ -196,7 +198,8 @@ class TestProductionAssets(unittest.TestCase):
         self.assertNotIn("conditions", pools[0])
         self.assertEqual(pools[0]["rolls"], 1)
         self.assertEqual(pools[0]["entries"], [
-            {"type": "item", "name": "endernet:resonance_crystal", "weight": 1}])
+            {"type": "item", "name": "endernet:resonance_crystal", "weight": 1,
+             "functions": [{"function": "set_count", "count": {"min": 2, "max": 3}}]}])
 
     def test_feature_filenames_match_their_identifiers(self):
         for relative, payload in gen_materials.generated_files().items():

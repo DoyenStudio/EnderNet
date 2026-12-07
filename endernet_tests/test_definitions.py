@@ -764,13 +764,14 @@ class TestConnectionRules(unittest.TestCase):
         面板不是方块，不在表里。
         """
         devices = ["bus", "terminal", "storage", "memory", "assembly", "energy_input", "transcriber", "storage_transfer",
-                   "production"]
+                   "production", "multiblock_port"]
         expected = set()
 
         def allow(first, second):
             expected.add(frozenset([first, second]))
 
         allow("controller", "baseband")
+        allow("baseband_coupler", "baseband")
         allow("baseband", "baseband")
         allow("baseband", "cable")
         allow("baseband", "processor_connector")
@@ -784,7 +785,9 @@ class TestConnectionRules(unittest.TestCase):
             allow("processor_connector", device)
             for other in devices:
                 allow(device, other)
-        categories = ["controller", "baseband", "cable", "processor_connector", "processor"] + devices
+        categories = [
+            "controller", "baseband_coupler", "baseband", "cable", "processor_connector", "processor"
+        ] + devices
         for first in categories:
             for second in categories:
                 self.assertEqual(

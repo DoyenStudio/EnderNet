@@ -164,6 +164,11 @@ CATEGORY_TUNNEL = "tunnel"
 #: 无线连接器（2026-11-13）：整方块载体，六面像致密光缆一样连；用无线连接工具与另一台配对后，
 #: 两台之间多一条远程连边（同维度、限距离）。
 CATEGORY_WIRELESS = "wireless"
+#: T4 多方块网络端口（多方块网络端口、远程信道接入器）：像网络设备一样接光缆与基带，
+#: 自身带宽按绑定的多方块动态计账，使客户端光缆连接臂、网络查看器与带宽准入完全一致。
+CATEGORY_MULTIBLOCK_PORT = "multiblock_port"
+#: 终界骨干中枢的基带耦合端口：只允许物理紧贴网络基带核心，形成主骨干时作为 4 级主控参与拓扑与冲突判定。
+CATEGORY_BASEBAND_COUPLER = "baseband_coupler"
 
 #: 13 §3 连接表里的「设备」：整方块的总线、终端、驱动器、内存槽、装配仓与能源类。
 #: 它们彼此透传（13 §0.5），也都能接基带与光缆。处理器与处理器连接器各有
@@ -179,6 +184,7 @@ DEVICE_CATEGORIES = frozenset(
         CATEGORY_ASSEMBLY,
         CATEGORY_ENERGY_INPUT,
         CATEGORY_PRODUCTION,
+        CATEGORY_MULTIBLOCK_PORT,
     ]
 )
 
@@ -252,6 +258,7 @@ def _connection_pairs():
     pairs = set(
         [
             (CATEGORY_BASEBAND, CATEGORY_CONTROLLER),
+            (CATEGORY_BASEBAND, CATEGORY_BASEBAND_COUPLER),
             (CATEGORY_BASEBAND, CATEGORY_BASEBAND),
             (CATEGORY_BASEBAND, CATEGORY_CABLE),
             (CATEGORY_BASEBAND, CATEGORY_PROCESSOR_CONNECTOR),
@@ -321,6 +328,8 @@ class ConnectionRules(object):
         for mine, other in ((category_a, category_b), (category_b, category_a)):
             if mine == CATEGORY_CONTROLLER and other != CATEGORY_BASEBAND:
                 return "controller_only_accepts_baseband"
+            if mine == CATEGORY_BASEBAND_COUPLER and other != CATEGORY_BASEBAND:
+                return "baseband_coupler_only_accepts_baseband"
         return "categories_not_connectable"
 
 
@@ -519,7 +528,7 @@ class DeviceDefinition(object):
             raise ValueError("终端面板必须指明对应的整方块终端: %s" % (device_id,))
         if accepts_parts and category not in (CATEGORY_CABLE, CATEGORY_PART_HOLDER):
             raise ValueError("只有光缆与面板底座能挂面板: %s" % (device_id,))
-        if (category == CATEGORY_CONTROLLER) != (controller_tier is not None):
+        if (category in (CATEGORY_CONTROLLER, CATEGORY_BASEBAND_COUPLER)) != (controller_tier is not None):
             raise ValueError("控制器必须标档位，其它设备不得标: %s" % (device_id,))
         for tier in (controller_tier, min_controller_tier):
             if tier is not None and (isinstance(tier, bool) or not isinstance(tier, int) or tier < 1):
@@ -1710,6 +1719,51 @@ TUNNEL_PARTS = (
 PARTS = TERMINAL_PARTS + TUNNEL_PARTS
 
 
+# -- T4 多方块网络端口（独立表，不混进标准整方块表 DEVICES，方块 JSON 由 MULTIBLOCK_BLOCKS 出）--
+
+MULTIBLOCK_NETWORK_PORT_ID = "endernet:multiblock_network_port"
+BASEBAND_COUPLING_PORT_ID = "endernet:baseband_coupling_port"
+
+MULTIBLOCK_PORT_DEVICES = (
+    DeviceDefinition(
+        MULTIBLOCK_NETWORK_PORT_ID,
+        "多方块网络端口",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=1,
+        notes="嵌入 T4 多方块外壳接入光缆或基带；实际带宽需求按绑定的多方块动态计入准入。",
+    ),
+    DeviceDefinition(
+        BASEBAND_COUPLING_PORT_ID,
+        "基带耦合端口",
+        CATEGORY_BASEBAND_COUPLER,
+        bandwidth=BandwidthSpec(UNCONFIGURED),
+        energy=EnergySpec(Value(0)),
+        controller_tier=4,
+        notes="终界骨干中枢专用：只接网络基带核心，成型为主骨干时作为 4 级主控参与拓扑与冲突校验。",
+    ),
+    DeviceDefinition(
+        "endernet:remote_channel_modem",
+        "远程信道接入器",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=4,
+        notes="标准终界光猫：连接光缆从骨干宏域频道池申领信道。",
+    ),
+    DeviceDefinition(
+        "endernet:dense_channel_modem",
+        "致密远程信道接入器",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=4,
+        notes="致密终界光猫：连接致密光缆从骨干宏域频道池申领信道。",
+    ),
+)
+
+
 # -- 工具（13 §2）------------------------------------------------------------
 
 WRENCH_ID = "endernet:network_wrench"
@@ -1728,7 +1782,7 @@ TOOLS = (
     ToolSpec(
         CONFIG_CARD_ID,
         "配置卡",
-        "潜行右键隧道设为输入，右键绑定输出，潜行点别处清空",
+        "潜行右键隧道/主骨干记录参数，右键绑定输出/中继塔，潜行点别处清空",
     ),
     ToolSpec(
         WIRELESS_LINK_TOOL_ID,
@@ -1788,8 +1842,9 @@ class DefinitionSet(object):
         tools=None,
         item_tools=None,
         part_holders=None,
+        multiblock_ports=None,
     ):
-        # type: (tuple, tuple, dict, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple) -> None
+        # type: (tuple, tuple, dict, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple) -> None
         self.devices = {}
         #: 末影光缆（方块，由阶段 C 的生成器按面出状态）。
         self.cables = {}
@@ -1797,6 +1852,8 @@ class DefinitionSet(object):
         self.parts = {}
         #: 面板底座（方块，按面数据与方块状态同光缆一套；2026-11-10）。
         self.part_holders = {}
+        #: T4 多方块网络端口（方块由 `MULTIBLOCK_BLOCKS` 生成，这里仅向拓扑/准入/光缆暴露网络定义）。
+        self.multiblock_ports = {}
         #: 三张设备表合起来的索引：`get` / `has` 走它，跨表标识也在这里查重。
         self._by_id = {}
         self.mediums = {}
@@ -1832,6 +1889,9 @@ class DefinitionSet(object):
             if definition.category != CATEGORY_PART_HOLDER:
                 raise ValueError("面板底座表里只能放面板底座: %s" % (definition.id,))
             self._add_unique(self.part_holders, definition.id, definition, "面板底座")
+            self._add_unique(self._by_id, definition.id, definition, "设备")
+        for definition in multiblock_ports if multiblock_ports is not None else MULTIBLOCK_PORT_DEVICES:
+            self._add_unique(self.multiblock_ports, definition.id, definition, "多方块端口")
             self._add_unique(self._by_id, definition.id, definition, "设备")
         for tool in tools if tools is not None else TOOLS:
             self._add_unique(self.tools, tool.id, tool, "工具")
@@ -2165,8 +2225,11 @@ class DefinitionSet(object):
         # type: (int) -> str
         """够得上这一档的最低那台控制器的名字（给玩家看的原因用）。"""
         candidates = sorted(
-            (definition.controller_tier, definition.label)
-            for definition in self.devices.values()
+            (
+                definition.controller_tier,
+                "终界骨干中枢" if definition.category == CATEGORY_BASEBAND_COUPLER else definition.label,
+            )
+            for definition in self._by_id.values()
             if definition.controller_tier is not None and definition.controller_tier >= tier
         )
         return candidates[0][1] if candidates else "%d 档" % (tier,)

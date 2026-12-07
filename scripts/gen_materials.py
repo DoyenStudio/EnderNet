@@ -75,7 +75,8 @@ def ore_loot():
     # NetEase handles silk-touch self drops and netease:tier before this table.
     # A match_tool silk_touch level-0 condition rejects unenchanted pickaxes.
     return {"pools": [{"rolls": 1, "entries": [
-        {"type": "item", "name": "endernet:resonance_crystal", "weight": 1}]}]}
+        {"type": "item", "name": "endernet:resonance_crystal", "weight": 1,
+         "functions": [{"function": "set_count", "count": {"min": 2, "max": 3}}]}]}]}
 
 
 def generated_files():

@@ -1,0 +1,143 @@
+{
+    "close_button@endernet_ui_common.terminal_close_button": {
+        "$pressed_button_name": "#EnderNetMb.close",
+        "size": [18, 18],
+        "offset": [0, 0],
+        "button_mappings": [
+            {
+                "from_button_id": "button.menu_select",
+                "mapping_type": "pressed",
+                "to_button_id": "$pressed_button_name"
+            }
+        ]
+    },
+    "status_popup@endernet_windows.device_status_window_basic": {
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "bindings": [
+            {
+                "binding_condition": "always",
+                "binding_name": "#EnderNetDeviceStatus.popup_visible",
+                "binding_name_override": "#visible",
+                "binding_type": "global"
+            }
+        ],
+        "layer": 40
+    },
+    "action_button@endernet_ui_common.endernet_text_button": {
+        "$label_color": [0.22, 0.18, 0.28],
+        "$label_font_scale_factor": 0.85,
+        "$label_font_size": "normal",
+        "$label_text|default": "操作",
+        "$pressed_button_name|default": "#EnderNetMb.noop",
+        "size": [78, 16],
+        "button_mappings": [
+            {
+                "from_button_id": "button.menu_select",
+                "mapping_type": "pressed",
+                "to_button_id": "$pressed_button_name"
+            }
+        ]
+    },
+    "notice_label": {
+        "type": "label",
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [162, 10],
+        "clips_children": true,
+        "layer": 2,
+        "font_scale_factor": 0.85,
+        "text": "#text",
+        "text_alignment": "left",
+        "bindings": [
+            {
+                "binding_condition": "always",
+                "binding_name": "#EnderNetMb.notice",
+                "binding_name_override": "#text",
+                "binding_type": "global"
+            }
+        ]
+    },
+    "dashboard_content": {
+        "type": "panel",
+        "layer": 1,
+        "$mb_title_text|default": "多方块中枢",
+        "$mb_title_size|default": [76, 16],
+        "$mb_stat_offset|default": [76, 1],
+        "controls": [
+            {
+                "device_status_popup@endernet_mb_common.status_popup": {}
+            },
+            {
+                "root_panel@common.root_panel": {
+                    "layer": 0,
+                    "size": [176, 80],
+                    "controls": [
+                        {
+                            "bg@common.dialog_background_opaque": {
+                                "layer": 0,
+                                "texture": "textures/endernet/ui/background_panel_opaque",
+                                "controls": [
+                                    {"close@endernet_mb_common.close_button": {}},
+                                    {
+                                        "main": {
+                                            "type": "panel",
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": "$mb_title_size",
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/device_title_background",
+                                                        "controls": [
+                                                            {
+                                                                "title_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [3, 3],
+                                                                    "color": [0.3058823529411765, 0.2549019607843137, 0.3137254901960784],
+                                                                    "font_scale_factor": 1.2,
+                                                                    "font_type": "default",
+                                                                    "text": "$mb_title_text",
+                                                                    "text_alignment": "center"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
+                                                        "offset": "$mb_stat_offset"
+                                                    }
+                                                },
+                                                {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [7, 17],
+                                                        "size": [12, 54]
+                                                    }
+                                                },
+                                                {
+                                                    "rows@endernet_ui_common.device_info_rows": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [25, 19]
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "namespace": "endernet_mb_common"
+}

@@ -1,0 +1,455 @@
+{
+    "tab_button@endernet_ui_common.endernet_button": {
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "size": [18, 18],
+        "layer": 5,
+        "$default_texture": "textures/endernet/ui/button_light_default",
+        "$label_text": "",
+        "$button_content_control": "endernet_ui_common.button_image_content",
+        "$image_size": [14, 14],
+        "$tab_selected_binding|default": "#EnderNetMb.ind_tab_inscriber_selected",
+        "$pressed_button_name|default": "#EnderNetMb.ind_tab_inscriber",
+        "$image_texture|default": "textures/endernet/items/logic_circuit",
+        "$mode_tip|default": "压印",
+        "controls": [
+            {
+                "default": {
+                    "type": "panel",
+                    "controls": [
+                        {
+                            "normal@endernet_ui_common.button_default": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "$tab_selected_binding",
+                                        "binding_name_override": "#mode_selected"
+                                    },
+                                    {
+                                        "binding_type": "view",
+                                        "source_property_name": "(not #mode_selected)",
+                                        "target_property_name": "#visible"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "selected@endernet_ui_common.button_pressed": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "$tab_selected_binding",
+                                        "binding_name_override": "#visible"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "hover": {
+                    "type": "panel",
+                    "controls": [
+                        {
+                            "normal@endernet_production_common.mode_face_hover": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "$tab_selected_binding",
+                                        "binding_name_override": "#mode_selected"
+                                    },
+                                    {
+                                        "binding_type": "view",
+                                        "source_property_name": "(not #mode_selected)",
+                                        "target_property_name": "#visible"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "selected@endernet_production_common.mode_face_selected_hover": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "$tab_selected_binding",
+                                        "binding_name_override": "#visible"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "pressed@endernet_ui_common.button_pressed": {}
+            }
+        ],
+        "button_mappings": [
+            {
+                "from_button_id": "button.menu_select",
+                "to_button_id": "$pressed_button_name",
+                "mapping_type": "pressed"
+            },
+            {
+                "from_button_id": "button.menu_ok",
+                "to_button_id": "$pressed_button_name",
+                "mapping_type": "focused"
+            }
+        ]
+    },
+    "content": {
+        "type": "panel",
+        "layer": 1,
+        "controls": [
+            {
+                "flying_item_renderer@common.flying_item_renderer": {
+                    "layer": 30,
+                    "size": [0, 0]
+                }
+            },
+            {
+                "container_gamepad_helpers@common.container_gamepad_helpers": {
+                    "layer": 3
+                }
+            },
+            {
+                "selected_item_details_factory@common.selected_item_details_factory": {
+                    "layer": 4,
+                    "size": [0, 0]
+                }
+            },
+            {
+                "item_lock_notification_factory@common.item_lock_notification_factory": {
+                    "size": [0, 0]
+                }
+            },
+            {
+                "device_status_popup@endernet_mb_common.status_popup": {}
+            },
+            {
+                "root_panel@common.root_panel": {
+                    "layer": 0,
+                    "size": [176, 224],
+                    "controls": [
+                        {
+                            "bg@common.dialog_background_opaque": {
+                                "layer": 0,
+                                "texture": "textures/endernet/ui/background_panel_opaque",
+                                "controls": [
+                                    {
+                                        "inventory_selected_icon_button@common.inventory_selected_icon_button": {}
+                                    },
+                                    {
+                                        "gamepad_cursor_button@common.gamepad_cursor_button": {
+                                            "visible": true
+                                        }
+                                    },
+                                    {
+                                        "close@endernet_ui_common.vanilla_close_button": {
+                                            "size": [18, 18]
+                                        }
+                                    },
+                                    {
+                                        "main": {
+                                            "type": "panel",
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [76, 16],
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/device_title_background",
+                                                        "controls": [
+                                                            {
+                                                                "title_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [3, 3],
+                                                                    "color": [0.3058823529411765, 0.2549019607843137, 0.3137254901960784],
+                                                                    "font_scale_factor": 1.2,
+                                                                    "font_type": "default",
+                                                                    "text": "工业加工矩阵",
+                                                                    "text_alignment": "center"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
+                                                        "offset": [76, 1]
+                                                    }
+                                                },
+                                                {
+                                                    "pattern_preview_btn@endernet_ui_common.container_pattern_preview_button": {}
+                                                },
+                                                {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [7, 18],
+                                                        "size": [12, 110]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_inscriber@endernet_mb_industrial_matrix.tab_button": {
+                                                        "offset": [25, 18],
+                                                        "$tab_selected_binding": "#EnderNetMb.ind_tab_inscriber_selected",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_tab_inscriber",
+                                                        "$image_texture": "textures/endernet/items/logic_circuit",
+                                                        "$mode_tip": "压印",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_charger@endernet_mb_industrial_matrix.tab_button": {
+                                                        "offset": [43, 18],
+                                                        "$tab_selected_binding": "#EnderNetMb.ind_tab_charger_selected",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_tab_charger",
+                                                        "$image_texture": "textures/endernet/items/charged_resonance_crystal",
+                                                        "$mode_tip": "充能",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_infuser@endernet_mb_industrial_matrix.tab_button": {
+                                                        "offset": [61, 18],
+                                                        "$tab_selected_binding": "#EnderNetMb.ind_tab_infuser_selected",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_tab_infuser",
+                                                        "$image_texture": "textures/endernet/items/ender_steel_ingot",
+                                                        "$mode_tip": "灌注",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_hot_press@endernet_mb_industrial_matrix.tab_button": {
+                                                        "offset": [79, 18],
+                                                        "$tab_selected_binding": "#EnderNetMb.ind_tab_hot_press_selected",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_tab_hot_press",
+                                                        "$image_texture": "textures/endernet/items/ender_alloy_ingot",
+                                                        "$mode_tip": "热压",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_fabricator@endernet_mb_industrial_matrix.tab_button": {
+                                                        "offset": [97, 18],
+                                                        "$tab_selected_binding": "#EnderNetMb.ind_tab_fabricator_selected",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_tab_fabricator",
+                                                        "$image_texture": "textures/endernet/items/ssd_mk1",
+                                                        "$mode_tip": "封装",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "tab_badge": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [117, 22],
+                                                        "size": [52, 11],
+                                                        "clips_children": true,
+                                                        "layer": 2,
+                                                        "color": [0.24, 0.22, 0.30],
+                                                        "font_scale_factor": 0.9,
+                                                        "text": "#text",
+                                                        "text_alignment": "right",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetMb.ind_tab_badge",
+                                                                "binding_name_override": "#text",
+                                                                "binding_type": "global"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "rows@endernet_ui_common.device_info_rows": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [25, 38],
+                                                        "size": [144, 20]
+                                                    }
+                                                },
+                                                {
+                                                    "pattern_slots": {
+                                                        "type": "panel",
+                                                        "$cell_overlay_ref": "endernet_container_common.pattern_preview_slot_overlay",
+                                                        "$slot_hint_texture": "textures/endernet/ui/slot_hint_template",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [25, 59],
+                                                        "size": [144, 54],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "container_items@endernet_container_common.container_grid_items": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [0, 0],
+                                                                    "size": [144, 54],
+                                                                    "layer": 1,
+                                                                    "grid_dimensions": [8, 3],
+                                                                    "maximum_grid_items": 24
+                                                                }
+                                                            },
+                                                            {
+                                                                "slots_frame": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [0, 0],
+                                                                    "size": [144, 54],
+                                                                    "layer": 20,
+                                                                    "texture": "textures/endernet/ui/slots_frame"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "prev_btn@endernet_mb_common.action_button": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [55, 115],
+                                                        "size": [22, 13],
+                                                        "$label_text": "<",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_prev_page",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "mapping_type": "pressed",
+                                                                "to_button_id": "$pressed_button_name"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "page_lbl": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [79, 117],
+                                                        "size": [36, 10],
+                                                        "layer": 2,
+                                                        "color": [0.24, 0.22, 0.30],
+                                                        "font_scale_factor": 0.9,
+                                                        "text": "#text",
+                                                        "text_alignment": "center",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetMb.ind_page_text",
+                                                                "binding_name_override": "#text",
+                                                                "binding_type": "global"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "next_btn@endernet_mb_common.action_button": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [117, 115],
+                                                        "size": [22, 13],
+                                                        "$label_text": ">",
+                                                        "$pressed_button_name": "#EnderNetMb.ind_next_page",
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "mapping_type": "pressed",
+                                                                "to_button_id": "$pressed_button_name"
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "inventory@endernet_container_common.inventory": {
+                                            "anchor_from": "bottom_middle",
+                                            "anchor_to": "bottom_middle",
+                                            "offset": [0, -4]
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "main@common.inventory_screen_common": {
+        "$screen_background_alpha": 0.4,
+        "$screen_bg_content": "common.screen_background",
+        "$screen_content": "endernet_ui_common.screen_root",
+        "$window_content": "endernet_mb_industrial_matrix.content"
+    },
+    "namespace": "endernet_mb_industrial_matrix"
+}

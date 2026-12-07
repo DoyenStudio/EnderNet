@@ -44,6 +44,8 @@ DOMAIN_PREFIXES = (
     "server/storage/",
     "server/crafting/",
     "server/interaction/",
+    "server/multiblock/",
+    "server/production/",
 )
 
 
@@ -587,6 +589,51 @@ class TestEventClassMapping(unittest.TestCase):
             "本项目约定原版与自定义事件全部走 GetMCServerEventBus：\n  "
             + "\n  ".join(offenders),
         )
+
+class TestReverseLayerDependencies(unittest.TestCase):
+    """架构边界守卫：禁止领域层逆向依赖适配器层，禁止适配器层反向依赖装配根 bootstrap。"""
+
+    @staticmethod
+    def _resolve_import_target(relative, node):
+        if isinstance(node, ast.ImportFrom):
+            parts = relative.split("/")[:-1]
+            mod = (node.module or "").replace(".", "/")
+            if node.level > 0:
+                base = parts[:max(0, len(parts) - (node.level - 1))]
+                return "/".join(base + ([mod] if mod else []))
+            return mod
+        return ""
+
+    def test_domain_layers_do_not_import_adapters(self):
+        offenders = []
+        for path in testsupport.source_files():
+            if not path.startswith(ENDERNET_ROOT):
+                continue
+            rel = relative_path(path)
+            if not any(rel.startswith(prefix) for prefix in DOMAIN_PREFIXES):
+                continue
+            tree = parse_source(path)
+            if tree is None:
+                continue
+            for node in ast.walk(tree):
+                target = self._resolve_import_target(rel, node)
+                if target.startswith("server/adapters") or "/adapters" in target:
+                    offenders.append("%s:%d -> %s" % (rel, node.lineno, target))
+        self.assertEqual(offenders, [], "领域层禁止逆向导入 server/adapters/：\n  " + "\n  ".join(offenders))
+
+    def test_adapters_do_not_import_bootstrap(self):
+        offenders = []
+        for path in adapter_files():
+            rel = relative_path(path)
+            tree = parse_source(path)
+            if tree is None:
+                continue
+            for node in ast.walk(tree):
+                target = self._resolve_import_target(rel, node)
+                if target == "server/bootstrap" or target.endswith("/bootstrap"):
+                    offenders.append("%s:%d -> %s" % (rel, node.lineno, target))
+        self.assertEqual(offenders, [], "server/adapters/ 禁止反向导入 server/bootstrap：\n  " + "\n  ".join(offenders))
+
 
 class TestSourceFilesAreFound(unittest.TestCase):
     def test_source_files_are_discovered(self):

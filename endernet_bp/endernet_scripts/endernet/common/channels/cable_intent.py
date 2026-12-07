@@ -148,6 +148,8 @@ except NameError:  # pragma: no cover - 仅在 Python 3 下成立
 PANEL_ITEM_IDS = frozenset(definition.id for definition in PARTS)
 #: 无线连接器（工具只对它配对）
 WIRELESS_CONNECTOR_IDS = frozenset([WIRELESS_CONNECTOR_ID])
+#: 终界骨干多方块核心（配置卡主控复制 / 中继塔配对）
+BACKBONE_CORE_ID = "endernet:backbone_matrix_core"
 #: 光缆（方块标识，也是它的物品标识）
 CABLE_IDS = frozenset(definition.id for definition in CABLES)
 #: 面板底座（2026-11-10）
@@ -200,7 +202,9 @@ def action_for(item_id, sneaking, block=None):
     if item_id == CONFIG_CARD_ID:
         if sneaking:
             return ACTION_TUNNEL_INPUT
-        return ACTION_TUNNEL_OUTPUT if block in FACED_BLOCK_IDS else None
+        if block in FACED_BLOCK_IDS or block == BACKBONE_CORE_ID:
+            return ACTION_TUNNEL_OUTPUT
+        return None
     if item_id == WIRELESS_LINK_TOOL_ID:
         if sneaking:
             return ACTION_WIRELESS_UNLINK

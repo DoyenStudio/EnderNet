@@ -1,0 +1,128 @@
+// __multiversion__
+precision highp float;
+#include "fragmentVersionCentroidUV.h"
+#include "uniformPerFrameConstants.h"
+#include "uniformExtraVectorConstants.h"
+
+varying vec3 vLocalPos;
+
+// EXTRA_VECTOR1: (bhRadius, strength, tier, pulse)
+// EXTRA_VECTOR2: (camRelX, camRelY, camRelZ, 0.0)
+
+vec2 intersectSphere(vec3 ro, vec3 rd, float r) {
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - r * r;
+    float h = b * b - c;
+    if (h < 0.0) {
+        return vec2(1.0, -1.0);
+    }
+    h = sqrt(h);
+    return vec2(-b - h, -b + h);
+}
+
+vec3 tiltDisk(vec3 p) {
+    // 倾斜 18° 呈现星际穿越式双拱吸积盘
+    float ca = 0.9511;
+    float sa = 0.3090;
+    float cb = 0.9781;
+    float sb = 0.2079;
+    vec3 q = vec3(p.x, p.y * ca - p.z * sa, p.y * sa + p.z * ca);
+    return vec3(q.x * cb + q.z * sb, q.y, -q.x * sb + q.z * cb);
+}
+
+void main() {
+    float bhRadius = max(EXTRA_VECTOR1.x, 0.6);
+    float strength = clamp(EXTRA_VECTOR1.y, 0.1, 1.5);
+    vec3 ro = EXTRA_VECTOR2.xyz;
+    vec3 rd = normalize(vLocalPos - ro);
+
+    float boundR = bhRadius * 2.10;
+    vec2 hit = intersectSphere(ro, rd, boundR);
+    if (hit.y < 0.0 || hit.x > hit.y) {
+        discard;
+    }
+
+    float tStart = max(0.0, hit.x);
+    float tEnd = hit.y;
+    float ehR = bhRadius * 0.45;
+    float diskIn = bhRadius * 0.66;
+    float diskOut = bhRadius * 1.98;
+    float gravK = bhRadius * bhRadius * 0.28 * strength;
+
+    const int STEPS = 48;
+    float dt = (tEnd - tStart) / float(STEPS);
+    vec3 p = ro + rd * (tStart + dt * 0.5);
+    vec3 dir = rd;
+
+    vec3 accumColor = vec3(0.0);
+    float accumAlpha = 0.0;
+    bool captured = false;
+    float minR = 100.0;
+
+    float spinTime = TIME * (6.2831853 / 210.0) * 28.0;
+
+    for (int i = 0; i < STEPS; i++) {
+        float r2 = dot(p, p);
+        float r = sqrt(max(r2, 0.0001));
+        minR = min(minR, r);
+
+        if (r < ehR) {
+            captured = true;
+            break;
+        }
+
+        // 平滑连续吸积盘采样
+        vec3 dp = tiltDisk(p);
+        float rho = length(dp.xz);
+        float diskH = 0.065 * bhRadius + 0.045 * max(0.0, rho - diskIn);
+        if (rho > diskIn && rho < diskOut && abs(dp.y) < diskH * 3.0) {
+            float yFall = exp(-(dp.y * dp.y) / (diskH * diskH));
+            float radialNorm = clamp((rho - diskIn) / (diskOut - diskIn), 0.0, 1.0);
+            float innerEdge = smoothstep(0.0, 0.12, radialNorm);
+            float outerEdge = pow(1.0 - radialNorm, 1.8);
+            float ang = atan(dp.z, dp.x);
+            float swirl = ang + spinTime / max(0.55, radialNorm + 0.45) - radialNorm * 5.2;
+            float filaments = 0.68 + 0.22 * sin(swirl * 2.0) + 0.10 * sin(swirl * 5.0 - spinTime * 1.5);
+
+            // 相对论多普勒增亮
+            vec3 tangent = normalize(vec3(-dp.z, 0.0, dp.x));
+            float doppler = clamp(1.0 + 0.40 * dot(tangent, -rd), 0.60, 1.50);
+
+            vec3 hotInner = vec3(1.00, 0.94, 0.88);
+            vec3 midViolet = vec3(0.72, 0.24, 1.00);
+            vec3 outerCyan = vec3(0.14, 0.78, 1.00);
+            vec3 plasma = mix(hotInner, midViolet, smoothstep(0.0, 0.36, radialNorm));
+            plasma = mix(plasma, outerCyan, smoothstep(0.38, 0.92, radialNorm));
+
+            float contrib = yFall * innerEdge * outerEdge * filaments * doppler * strength * dt * 1.9;
+            accumColor += plasma * contrib * (1.0 - accumAlpha);
+            accumAlpha = clamp(accumAlpha + contrib * 0.65, 0.0, 1.0);
+        }
+
+        // 柔和连续引力光线偏折（避免步长过大产生条纹）
+        vec3 accel = -p * (gravK / max(r2 * r, 0.12));
+        dir = normalize(dir + accel * dt);
+        p += dir * dt;
+    }
+
+    // 锐利干净的光子球白紫亮环（仅紧贴视界边缘）
+    float photonDist = (minR - ehR * 1.08) / (bhRadius * 0.095);
+    float photonRing = exp(-photonDist * photonDist * 2.8) * strength;
+    vec3 ringCol = mix(vec3(0.76, 0.42, 1.00), vec3(1.00, 0.97, 1.00), clamp(photonRing, 0.0, 1.0));
+    accumColor += ringCol * photonRing * 1.35 * (1.0 - accumAlpha * 0.6);
+
+    // 外球边缘柔和渐隐，彻底杜绝可见球壳边界
+    float edgeSoft = 1.0 - smoothstep(boundR * 0.72, boundR * 0.98, minR);
+
+    if (captured) {
+        vec3 voidCol = vec3(0.008, 0.003, 0.018);
+        vec3 finalRgb = voidCol * (1.0 - accumAlpha) + accumColor;
+        gl_FragColor = vec4(finalRgb, 1.0);
+    } else {
+        float outAlpha = clamp((accumAlpha + photonRing * 0.85) * edgeSoft, 0.0, 1.0);
+        if (outAlpha < 0.015) {
+            discard;
+        }
+        gl_FragColor = vec4(accumColor * edgeSoft, outAlpha);
+    }
+}

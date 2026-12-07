@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:quantum_coupler_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "SCS",
+            "CFC",
+            "SNS"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "F": {
+                "item": "endernet:ender_alloy_frame",
+                "data": 0
+            },
+            "N": {
+                "item": "endernet:nanite_capsule",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:quantum_coupler",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

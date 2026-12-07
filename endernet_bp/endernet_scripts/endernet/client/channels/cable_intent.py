@@ -19,6 +19,8 @@
 """
 
 from ...common.channels.cable_intent import (
+    BACKBONE_CORE_ID,
+    CONFIG_CARD_ID,
     FACED_BLOCK_IDS,
     WRENCH_DISMANTLE_IDS,
     WRENCH_ID,
@@ -27,6 +29,7 @@ from ...common.channels.cable_intent import (
     face_of_engine,
     intent_payload,
 )
+from ...common.multiblock_palette import CORE_BLOCK_IDS
 from ..interaction import EngineView, UseTakeover
 
 _SERVICE = None
@@ -57,7 +60,12 @@ class CableIntentRule(object):
         """不读引擎的预筛：潜行与否至少有一种选得出动作。按住右键时每刻一条的物品事件大多到这里
         就结束，不必每次都去问引擎潜没潜行。"""
         if not use.via_item and use.block not in self.faced_ids:
-            if not (use.item_id == WRENCH_ID and use.block in WRENCH_DISMANTLE_IDS):
+            if not (
+                (use.item_id == WRENCH_ID and (
+                    use.block in WRENCH_DISMANTLE_IDS or use.block in CORE_BLOCK_IDS
+                ))
+                or (use.item_id == CONFIG_CARD_ID and use.block == BACKBONE_CORE_ID)
+            ):
                 return False
         return (action_for(use.item_id, False, use.block) is not None
                 or action_for(use.item_id, True, use.block) is not None)

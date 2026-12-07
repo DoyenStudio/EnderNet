@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:multiblock_io_port_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "AHA",
+            "IFI",
+            "APA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
+            "F": {
+                "item": "endernet:ender_alloy_frame",
+                "data": 0
+            },
+            "H": {
+                "item": "minecraft:hopper",
+                "data": 0
+            },
+            "I": {
+                "item": "endernet:interface_core",
+                "data": 0
+            },
+            "P": {
+                "item": "minecraft:piston",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:multiblock_io_port",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

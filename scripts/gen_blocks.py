@@ -111,6 +111,26 @@ from endernet.common.cable_shapes import (  # noqa: E402
     unit_hull,
 )
 from endernet.common.identity import FACING_NAMES  # noqa: E402
+from endernet.common.multiblocks import MULTIBLOCK_BLOCKS  # noqa: E402
+from endernet.common.multiblock_palette import CORE_BLOCK_IDS  # noqa: E402
+
+#: 需挂 `netease:block_entity(tick=False)` 以支持区块加载自动入网发现的多方块网络接口方块
+NETWORK_MULTIBLOCK_PORT_IDS = frozenset((
+    "endernet:multiblock_network_port",
+    "endernet:baseband_coupling_port",
+    "endernet:remote_channel_modem",
+    "endernet:dense_channel_modem",
+))
+
+#: 升级为原生容器方块的 T4 多方块端口与交互型核心（原版标准容器交互：拖放/分堆/Shift快捷/悬停提示/漏斗与总线兼容）
+MULTIBLOCK_CONTAINERS = {
+    "endernet:mass_intake_port": ("endernet_mass_intake_port.main", 9),
+    "endernet:multiblock_io_port": ("endernet_multiblock_io_port.main", 9),
+    "endernet:nano_matrix_core": ("endernet_mb_nano_matrix.main", 24),
+    "endernet:industrial_matrix_core": ("endernet_mb_industrial_matrix.main", 24),
+    "endernet:singularity_stabilizer_core": ("endernet_mb_singularity.main", 2),
+    "endernet:entropy_reactor_core": ("endernet_mb_entropy_reactor.main", 2),
+}
 
 #: 方块 JSON 的 format_version。与同环境可正常运行的 SkyblueTech 保持一致：
 #: `netease:tier` 与 traits 需要较新的格式。
@@ -218,6 +238,7 @@ COMMON_DEVICE_TEXTURES = (
 #: 设备与模型贴图目录（资源包内的相对路径）
 DEVICE_TEXTURE_DIR = "textures/endernet/devices"
 MODEL_TEXTURE_DIR = "textures/endernet/models"
+MULTIBLOCK_TEXTURE_DIR = "textures/endernet/multiblocks"
 
 #: 朝向 -> 绕 Y 轴旋转角。正面画在 north 面；`placement_direction` 的
 #: `y_rotation_offset = 180` 让方块朝向放置者，数值与 SkyblueTech 逐字一致。
@@ -418,6 +439,11 @@ def independent_block_entries():
         out[spec.id] = {"textures": faces, "sound": "stone"}
     for block_id, _label in ORE_BLOCKS:
         out[block_id] = {"textures": "endernet:" + short_name(block_id) + "_all", "sound": "stone"}
+    for spec in MULTIBLOCK_BLOCKS:
+        out[spec.id] = {
+            "textures": "endernet:" + short_name(spec.id) + "_all",
+            "sound": spec.sound,
+        }
     return out
 
 
@@ -425,7 +451,10 @@ def independent_block_textures():
     return [_device_texture(short_name(spec.id) + "_front") for spec in MACHINE_BLOCKS] + [
         ("endernet:" + short_name(block_id) + "_all",
          "textures/endernet/block_resources/" + short_name(block_id) + "_all")
-        for block_id, _label in ORE_BLOCKS]
+        for block_id, _label in ORE_BLOCKS] + [
+        ("endernet:" + short_name(spec.id) + "_all",
+         MULTIBLOCK_TEXTURE_DIR + "/" + short_name(spec.id))
+        for spec in MULTIBLOCK_BLOCKS]
 
 
 def build_independent_machine_json(spec):
@@ -477,6 +506,59 @@ def build_ore_json(block_id):
                 "texture": "endernet:" + short_name(block_id) + "_all", "render_method": "opaque"}},
         },
     }}
+
+
+def build_multiblock_block_json(spec):
+    """T4 多方块结构组件方块定义。
+
+    全部 37 种多方块组件均开启 `netease:listen_block_remove`，确保拆除任意
+    结构件都能即时触发 `BlockRemoveServerEvent` 标脏对应检测区域；
+    7 台核心方块额外声明 `netease:block_entity`（`tick=False`，由服务端调度统一推进，
+    且在区块加载时自动进入 `ChunkLoadedServerEvent.blockEntities`）及水平朝向状态。
+    """
+    mat = {
+        "texture": "endernet:" + short_name(spec.id) + "_all",
+        "render_method": spec.render_method,
+    }
+    if spec.render_method == "blend":
+        mat["ambient_occlusion"] = False
+    components = {
+        "minecraft:destructible_by_mining": {"seconds_to_destroy": spec.destroy_seconds},
+        "netease:tier": {"destroy_special": True, "digger": "pickaxe", "level": 2},
+        "minecraft:geometry": {"identifier": "minecraft:geometry.full_block"},
+        "minecraft:material_instances": {"*": mat},
+        "netease:listen_block_remove": {"value": True},
+        "netease:custom_tips": {"value": u"\n§7" + spec.tip},
+    }
+    description = {"identifier": spec.id, "category": CREATIVE_CATEGORY}
+    if spec.id in CORE_BLOCK_IDS:
+        components["netease:block_entity"] = {"tick": False}
+        description["traits"] = {
+            "minecraft:placement_direction": {
+                "enabled_states": ["minecraft:cardinal_direction"],
+                "y_rotation_offset": 180.0,
+            }
+        }
+    elif spec.id in NETWORK_MULTIBLOCK_PORT_IDS:
+        components["netease:block_entity"] = {"tick": False}
+    if spec.id in MULTIBLOCK_CONTAINERS:
+        screen_name, slot_count = MULTIBLOCK_CONTAINERS[spec.id]
+        description["base_block"] = "netease_container"
+        components["netease:block_entity"] = {"tick": False}
+        components["netease:block_container"] = {
+            "custom_description": spec.label,
+            "screen_name": screen_name,
+            "container_size": slot_count,
+        }
+    if spec.light_dampening is not None:
+        components["minecraft:light_dampening"] = spec.light_dampening
+    return {
+        "format_version": FORMAT_VERSION,
+        "minecraft:block": {
+            "description": description,
+            "components": components,
+        },
+    }
 
 
 def container_size_of(device_id):
@@ -1123,7 +1205,7 @@ def build_terrain_texture(existing, definitions):
 
     面板底座不新增条目：它用的是 `HOLDER_LOOKS_LIKE` 那种光缆的键，已在光缆一节登记。
     """
-    prefixes = (DEVICE_TEXTURE_DIR + "/", MODEL_TEXTURE_DIR + "/")
+    prefixes = (DEVICE_TEXTURE_DIR + "/", MODEL_TEXTURE_DIR + "/", MULTIBLOCK_TEXTURE_DIR + "/")
     texture_data = dict(
         (key, entry)
         for key, entry in existing.get("texture_data", {}).items()
@@ -1246,6 +1328,10 @@ def main(argv=None):
         path = os.path.join(BP_BLOCKS, block_file_name(block_id))
         if write_json(path, build_ore_json(block_id), args.check):
             changed.append(os.path.relpath(path, REPO))
+    for spec in MULTIBLOCK_BLOCKS:
+        path = os.path.join(BP_BLOCKS, block_file_name(spec.id))
+        if write_json(path, build_multiblock_block_json(spec), args.check):
+            changed.append(os.path.relpath(path, REPO))
 
     if write_json(RP_BLOCKS, build_blocks_json(definitions), args.check):
         changed.append(os.path.relpath(RP_BLOCKS, REPO))
@@ -1259,6 +1345,7 @@ def main(argv=None):
         len(definitions.devices) + len(definitions.cables) + len(definitions.part_holders)
         + len(definitions.parts)
         + sum(1 for spec in MACHINE_BLOCKS if not definitions.has(spec.id)) + len(ORE_BLOCKS)
+        + len(MULTIBLOCK_BLOCKS)
     )
 
     if args.check:

@@ -1,0 +1,21 @@
+// __multiversion__
+precision highp float;
+#include "vertexVersionCentroidUV.h"
+#include "uniformWorldConstants.h"
+#include "uniformExtraVectorConstants.h"
+
+attribute POS4 POSITION;
+attribute vec2 TEXCOORD_0;
+
+varying vec3 vLocalPos;
+
+// EXTRA_VECTOR1: (bhRadius, strength, tier, pulse)
+// EXTRA_VECTOR2: (camRelX, camRelY, camRelZ, 0.0)
+void main() {
+    float bhRadius = max(EXTRA_VECTOR1.x, 0.6);
+    float boxHalf = bhRadius * 2.15;
+    vec3 localPos = POSITION.xyz * boxHalf;
+    vLocalPos = localPos;
+    uv = TEXCOORD_0;
+    gl_Position = WORLDVIEWPROJ * vec4(localPos, 1.0);
+}

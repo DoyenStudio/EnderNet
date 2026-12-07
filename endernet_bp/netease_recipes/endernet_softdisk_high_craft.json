@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:softdisk_high_craft"
         },
@@ -10,28 +10,29 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:softdisk_housing",
-                "data": 0
-            },
-            {
-                "item": "endernet:magnetic_disc",
-                "data": 0
-            },
-            {
-                "item": "endernet:magnetic_disc",
-                "data": 0
-            },
-            {
+        "pattern": [
+            " A ",
+            "DCD",
+            " H "
+        ],
+        "key": {
+            "A": {
                 "item": "endernet:calculation_chip",
                 "data": 0
             },
-            {
+            "C": {
                 "item": "endernet:charged_resonance_crystal",
                 "data": 0
+            },
+            "D": {
+                "item": "endernet:magnetic_disc",
+                "data": 0
+            },
+            "H": {
+                "item": "endernet:softdisk_housing",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:softdisk_high",
             "data": 0,

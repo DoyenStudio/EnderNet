@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:network_visualizer_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " G ",
+            "LDC",
+            " I "
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "D": {
+                "item": "endernet:display_component",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
+            },
+            "L": {
+                "item": "endernet:logic_chip",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:network_visualizer",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

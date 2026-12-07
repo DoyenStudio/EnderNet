@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:hdd_mk3_craft"
         },
@@ -10,44 +10,29 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "PRP",
+            "HXH",
+            "PRP"
+        ],
+        "key": {
+            "H": {
                 "item": "endernet:hdd_housing",
                 "data": 0
             },
-            {
-                "item": "endernet:hdd_housing",
-                "data": 0
-            },
-            {
+            "P": {
                 "item": "endernet:ender_steel_platter",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_steel_platter",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_steel_platter",
-                "data": 0
-            },
-            {
-                "item": "endernet:ender_steel_platter",
-                "data": 0
-            },
-            {
+            "R": {
                 "item": "endernet:precision_read_head",
                 "data": 0
             },
-            {
-                "item": "endernet:precision_read_head",
-                "data": 0
-            },
-            {
+            "X": {
                 "item": "endernet:resonance_matrix",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:hdd_mk3",
             "data": 0,

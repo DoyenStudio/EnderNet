@@ -11,25 +11,25 @@
             "context": "AlwaysUnlocked"
         },
         "pattern": [
-            "EME",
-            "BXB",
-            "EME"
+            "ECE",
+            "BAB",
+            "ECE"
         ],
         "key": {
+            "A": {
+                "item": "endernet:calculation_chip",
+                "data": 0
+            },
             "B": {
                 "item": "endernet:magnetic_strip",
                 "data": 0
             },
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
             "E": {
                 "item": "endernet:ender_steel_ingot",
-                "data": 0
-            },
-            "M": {
-                "item": "endernet:engineering_chip",
-                "data": 0
-            },
-            "X": {
-                "item": "endernet:resonance_matrix",
                 "data": 0
             }
         },
