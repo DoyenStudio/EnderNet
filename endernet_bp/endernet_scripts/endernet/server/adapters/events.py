@@ -25,6 +25,7 @@ from ...common.definitions import (
     SIX_WAY_ITEM_PORTS,
     TERMINAL_OPEN_LIMIT_SECONDS,
     TERMINAL_SCREENS,
+    WIRELESS_TERMINAL_IDS,
     WRENCH_ID,
 )
 from ...common.channels import identity_payload
@@ -166,6 +167,8 @@ class ToolDeltaEventApi(object):
         # 被放下、物品会被用掉（做法同蔚蓝科技的 `BaseClicker`）；伪原版交互的
         # 其余拦截也在这里（`use_guard`）。
         self.ServerItemUseOnEvent = events_module.ServerItemUseOnEvent
+        # 手持便携无线终端右键空气打开终端
+        self.ServerItemTryUseEvent = events_module.ServerItemTryUseEvent
 
         # --- 容器变更（任务 07 的样板槽发现）---------------------------
         #
@@ -254,6 +257,7 @@ class ServerEventBinder(object):
         open_multiblock_port_ui=None,
         open_multiblock_container_ui=None,
         on_multiblock_container_changed=None,
+        on_wireless_terminal_use=None,
     ):
         self.queue = queue
         self.world = world
@@ -294,6 +298,7 @@ class ServerEventBinder(object):
         self.open_multiblock_port_ui = open_multiblock_port_ui
         self.open_multiblock_container_ui = open_multiblock_container_ui
         self.on_multiblock_container_changed = on_multiblock_container_changed
+        self.on_wireless_terminal_use = on_wireless_terminal_use
         #: 玩家维度解析。默认是引擎实现；注入替身即可在离线测试里走通
         #: 「自定义容器事件没有维度」那条路径——而插槽拒收正挂在它上面。
         self.player_dimension = (
@@ -462,6 +467,10 @@ class ServerEventBinder(object):
         @self.listen(api.ServerItemUseOnEvent)
         def on_item_use_on(event):
             self._on_item_use_on(event)
+
+        @self.listen(api.ServerItemTryUseEvent)
+        def on_item_try_use(event):
+            self._on_item_try_use(event)
 
         # --- 容器变更（07）--------------------------------------------
         # 四条都只做一件事：**把位置标脏**。顺序不定、一条动作可能派发多条，
@@ -956,6 +965,18 @@ class ServerEventBinder(object):
             return
         if self.multiblocks is not None and block_name in CORE_BLOCK_IDS:
             held_item = self._held_item_id(use.player_id, use.item_id)
+            if held_item in WIRELESS_TERMINAL_IDS and self.on_wireless_terminal_use is not None:
+                event.cancel()
+                self._count("wireless_terminal_block_use")
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=self._is_sneaking(use.player_id),
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=block_name,
+                )
+                return
             if held_item == CONFIG_CARD_ID:
                 event.cancel()
                 return
@@ -1064,11 +1085,57 @@ class ServerEventBinder(object):
         其余条件都对上时才读。
         """
         use = self._use_of(event, getattr(event, "entityId", ""))
+        held_item = use.item_id or self._held_item_id(use.player_id)
+        if held_item in WIRELESS_TERMINAL_IDS and self.on_wireless_terminal_use is not None:
+            sneaking = self._is_sneaking(use.player_id)
+            if sneaking and (use.block in CORE_BLOCK_IDS or use.block in INFO_SCREENS):
+                self._count("wireless_terminal_item_use_on")
+                event.cancel()
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=True,
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=use.block,
+                )
+                return
+            if (not sneaking
+                    and use.block not in CORE_BLOCK_IDS
+                    and use.block not in CONTAINER_SCREENS
+                    and use.block not in MULTIBLOCK_PORT_UI_SCREENS
+                    and self.openers.claim(use) is None):
+                self._count("wireless_terminal_item_use_on")
+                event.cancel()
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=False,
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=use.block,
+                )
+                return
         rule = self.use_guard.check(use, lambda: self._is_sneaking(use.player_id))
         if rule is None:
             return
         self._count("item_use_on_" + rule)
         event.cancel()
+
+    def _on_item_try_use(self, event):
+        if self.on_wireless_terminal_use is None:
+            return
+        player_id = getattr(event, "playerId", "")
+        item_id = _item_name(getattr(event, "item", None)) or self._held_item_id(player_id)
+        if item_id not in WIRELESS_TERMINAL_IDS:
+            return
+        self._count("wireless_terminal_try_use")
+        event.cancel()
+        self.on_wireless_terminal_use(
+            player_id,
+            item_id,
+            sneaking=self._is_sneaking(player_id),
+        )
 
     def _use_of(self, event, player_id):
         # type: (object, str) -> BlockUse

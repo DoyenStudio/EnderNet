@@ -561,6 +561,19 @@ CRAFT_RECIPES = (
             {"A": "endernet:ender_alloy_ingot", "D": "endernet:dense_mass_cube",
              "H": "minecraft:hopper", "F": "endernet:ender_alloy_frame",
              "I": "endernet:interface_core"}),
+    # -- 便携无线终端（绑定 4 级终界骨干主控，信号覆盖范围内随时随地打开对应终端）--
+    _shaped('wireless_terminal_craft', 'endernet:wireless_terminal', 1, (" E ", "QDQ", "ACA"),
+            {"E": "endernet:ender_wave_emitter", "D": "endernet:display_component",
+             "Q": "endernet:quantum_lattice", "A": "endernet:ender_alloy_ingot",
+             "C": "endernet:charged_resonance_crystal"}),
+    _shaped('wireless_crafting_terminal_craft', 'endernet:wireless_crafting_terminal', 1, (" E ", "QWQ", "ADA"),
+            {"E": "endernet:ender_wave_emitter", "W": "minecraft:crafting_table",
+             "D": "endernet:display_component", "Q": "endernet:quantum_lattice",
+             "A": "endernet:ender_alloy_ingot"}),
+    _shaped('wireless_template_terminal_craft', 'endernet:wireless_template_terminal', 1, (" E ", "QHQ", "ADA"),
+            {"E": "endernet:ender_wave_emitter", "H": "endernet:holographic_prism",
+             "D": "endernet:display_component", "Q": "endernet:quantum_lattice",
+             "A": "endernet:ender_alloy_ingot"}),
 )
 
 #: 装配仓专用配方：不生成进行为包（工作台做不出来），只有样板终端的合成模式认它，编进样板后

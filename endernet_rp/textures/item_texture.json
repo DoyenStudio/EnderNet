@@ -230,11 +230,20 @@
         "endernet:tape_housing": {
             "textures": "textures/endernet/items/tape_housing"
         },
+        "endernet:wireless_crafting_terminal": {
+            "textures": "textures/endernet/items/wireless_crafting_terminal"
+        },
         "endernet:wireless_link_tool": {
             "textures": "textures/endernet/items/wireless_link_tool"
         },
         "endernet:wireless_resonance_core": {
             "textures": "textures/endernet/items/wireless_resonance_core"
+        },
+        "endernet:wireless_template_terminal": {
+            "textures": "textures/endernet/items/wireless_template_terminal"
+        },
+        "endernet:wireless_terminal": {
+            "textures": "textures/endernet/items/wireless_terminal"
         }
     }
 }

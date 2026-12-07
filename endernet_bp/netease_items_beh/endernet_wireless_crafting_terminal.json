@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 1,
+            "netease:customtips": {
+                "value": "\n§7仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开合成终端"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:wireless_crafting_terminal"
+        }
+    }
+}

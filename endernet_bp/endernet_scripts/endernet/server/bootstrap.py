@@ -97,6 +97,12 @@ from .adapters import ToolDeltaWorldAdapter
 from .application import ApplicationService
 from .devices import CableIntentService, CableStateKeeper, DeviceCatalog, PanelService
 from .devices import StatusLooks, TunnelService, WirelessService
+from .devices.wireless_terminals import (
+    WIRELESS_DATA_KEY,
+    WIRELESS_TITLE,
+    WirelessTerminalService,
+    parse_binding_data,
+)
 from .interaction import ItemExchange, PlaceFeedback
 from .crafting.orders import OrderPolicy
 from .crafting.orders import AbsentReturns, FactoryService
@@ -666,6 +672,11 @@ class ServerBootstrap(object):
             keepalive=multiblock_keepalive,
             state_store=multiblock_state_store,
         )
+        self.wireless_terminals = WirelessTerminalService(
+            self.definitions, self.multiblocks
+        )
+        self._wireless_use_limiter = PlayerRateLimiter(0.25)
+        self._wireless_return_seq = 0
         self._mb_coupler_masters = {}
         self._mb_port_demands = {}
         self._mb_energy_comps = set()
@@ -1059,6 +1070,7 @@ class ServerBootstrap(object):
             registry=SessionRegistry(self.session_policy),
             storage_of=self._sync_storage_of,
             return_cursor=self._return_player_cursor,
+            on_session_closed=self._on_terminal_session_closed,
             context_of=self._sync_context_of,
             # 手动存取命令的出口（11-03）。`submit_command` 只是
             # `application.submit` 的转发，注释写明**永不抛异常**——
@@ -1117,6 +1129,7 @@ class ServerBootstrap(object):
             scheduler_policy=self.scheduler_policy,
             recovery_gate=self.recovery,
             status_postprocess=self._refine_multiblock_port_status,
+            wireless_resolver=self._resolve_wireless_ref,
         )
         self.application = ApplicationService(
             self.runtimes,
@@ -1164,6 +1177,7 @@ class ServerBootstrap(object):
             open_multiblock_port_ui=self._open_multiblock_port_ui,
             open_multiblock_container_ui=self._open_multiblock_container_ui,
             on_multiblock_container_changed=self._on_multiblock_container_changed,
+            on_wireless_terminal_use=self._handle_wireless_terminal_use,
             patterns=self.patterns,
             memory_slots=self.memory_slots,
             # 驱动器槽位的容器事件（2026-10-04）：玩家往驱动器里放/取介质物品时
@@ -1204,6 +1218,7 @@ class ServerBootstrap(object):
         #: 面板共用一份；服务端再拦一道原版物品使用的规则表挂在 `event_binder.use_guard`。
         #: 音效走引擎出口（`adapters.engine_play_sound`），测试替换 `place_feedback.play_sound`。
         self.item_exchange = ItemExchange(self.cable_intent_port, self.world)
+        self.wireless_terminals.items = self.item_exchange
         self.place_feedback = PlaceFeedback(play_sound=engine_play_sound)
         self.cable_intents = CableIntentService(
             self.definitions,
@@ -3209,6 +3224,11 @@ class ServerBootstrap(object):
         玩家——那正是 11-02 要防的「无人订阅时的空转」。
         """
         closed = len(self.sync.close_for_player(player_id, "player_left"))
+        wt = getattr(self, "wireless_terminals", None)
+        if wt is not None:
+            for wref in wt.refs_of_player(player_id):
+                self._return_wireless_items(player_id, wref)
+            wt.forget_player(player_id)
         viewer = getattr(self, "network_viewer", None)
         if viewer is not None:
             if hasattr(viewer, "forget_player"):
@@ -3393,6 +3413,9 @@ class ServerBootstrap(object):
         """
         if device_ref is None:
             return None
+        wt_kind = self.wireless_terminals.kind_of(device_ref)
+        if wt_kind is not None:
+            return wt_kind
         record, device_id = self.catalog.resolve(self.registry, device_ref)
         if record is None:
             return None
@@ -3626,6 +3649,30 @@ class ServerBootstrap(object):
         `sync/device_status.read_status` 里做，这里只负责把设备身份换成
         结论。
         """
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            resolved = self._resolve_wireless_ref(device_ref)
+            if resolved is not None:
+                from .network.controller import DeviceNetworkStatus
+
+                proxy_ref, terminal_kind = resolved
+                base = self.runtimes.device_status(proxy_ref)
+                return DeviceNetworkStatus(
+                    device_ref.node_key,
+                    device_ref.generation,
+                    terminal_kind,
+                    bool(base.is_online),
+                    base.validity,
+                    base.master_instance_id,
+                    base.run_state,
+                    True,
+                    base.power_ok,
+                    base.bandwidth_domain_id,
+                    base.domain_ids,
+                    ui_applicable=True,
+                    version=base.version,
+                    reasons=base.reasons,
+                    notes=base.notes,
+                )
         return self.runtimes.device_status(device_ref)
 
     def _sync_info_of(self, device_ref):
@@ -3635,6 +3682,8 @@ class ServerBootstrap(object):
         能量取所在网络能源服务的合计：需求、本刻实供、本机耗能，加上网络里接入口与
         发电机存着的 EN。数据行按设备类别写，写法在 `sync/device_info.py`。
         """
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            return self._wireless_sync_info_of(device_ref)
         record = self.registry.get(device_ref.node_key)
         if record is None or record.ref.generation != device_ref.generation:
             return None
@@ -3748,6 +3797,8 @@ class ServerBootstrap(object):
         """
         if device_ref is None:
             return None
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            return self._wireless_sync_context_of(player_id, device_ref)
         blocker = self._part_blocker(device_ref)
         runtime = self.runtimes.runtime_of(device_ref.node_key)
         if runtime is None and blocker is None:
@@ -3790,6 +3841,264 @@ class ServerBootstrap(object):
             player_position=position,
             blocker=blocker,
         )
+
+    # -- 便携无线终端（绑定 4 级主骨干 + 信号覆盖范围）-------------------------
+
+    def _resolve_wireless_ref(self, device_ref):
+        # type: (object) -> object
+        """将便携无线终端虚拟引用解析为 `(主骨干耦合口 DeviceRef, 等效终端方块 ID)`。"""
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None:
+            return None
+        master = self.multiblocks.machine_at(binding.master_key)
+        if master is None or not master.formed or not master.is_master_controller():
+            return None
+        comp_id = master.connected_component_id
+        if not comp_id:
+            return None
+        runtime = self.runtimes.runtime(comp_id)
+        if runtime is None or runtime.master is None:
+            return None
+        return (runtime.master.ref, binding.terminal_kind)
+
+    def _wireless_sync_context_of(self, player_id, device_ref):
+        # type: (str, object) -> object
+        """构建便携无线终端的 `SessionContext`：实时校验主骨干在线与信号覆盖范围。"""
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None or binding.player_id != str(player_id):
+            return None
+        dimension = None
+        position = None
+        if self.sync_port is not None:
+            dimension = self.sync_port.dimension_of(player_id)
+            position = self.sync_port.position_of(player_id)
+        cov = self.wireless_terminals.evaluate_coverage(
+            binding.master_key, dimension, position
+        )
+        master = self.multiblocks.machine_at(binding.master_key)
+        runtime = (
+            self.runtimes.runtime(master.connected_component_id)
+            if (master is not None and master.connected_component_id)
+            else None
+        )
+        if not cov.ok:
+            return SessionContext(
+                player_id,
+                binding.ref,
+                TerminalSyncHub.network_id_of(runtime.component_id) if runtime is not None else None,
+                self._epoch_of(runtime.component_id) if runtime is not None else None,
+                runtime.master.instance_id if (runtime is not None and runtime.master is not None) else None,
+                network_workable=False,
+                player_dimension=dimension,
+                player_position=position,
+                blocker=(cov.reason or Reason.OUT_OF_RANGE, cov.detail or u"超出信号覆盖范围"),
+                max_distance=cov.max_range if cov.max_range > 0 else None,
+                anchor_position=cov.anchor_pos,
+                allow_cross_dimension=cov.via_relay,
+            )
+        if runtime is None:
+            return SessionContext(
+                player_id,
+                binding.ref,
+                None,
+                None,
+                None,
+                network_workable=False,
+                player_dimension=dimension,
+                player_position=position,
+                blocker=(Reason.MASTER_ABSENT, u"绑定的 4 级终界骨干未接入网络"),
+                max_distance=cov.max_range,
+                anchor_position=cov.anchor_pos,
+                allow_cross_dimension=cov.via_relay,
+            )
+        master_ctrl = runtime.master
+        blocker = None
+        if master_ctrl is None or not runtime.is_open():
+            component = self.topology.snapshot().components.get(runtime.component_id)
+            if component is not None:
+                comp_reasons = component.reason_list()
+                if comp_reasons:
+                    blocker = (comp_reasons[0].code, comp_reasons[0].detail)
+        return SessionContext(
+            player_id,
+            binding.ref,
+            TerminalSyncHub.network_id_of(runtime.component_id),
+            self._epoch_of(runtime.component_id),
+            master_ctrl.instance_id if master_ctrl is not None else None,
+            network_workable=runtime.is_open(),
+            player_dimension=dimension,
+            player_position=position,
+            blocker=blocker,
+            max_distance=cov.max_range,
+            anchor_position=cov.anchor_pos,
+            allow_cross_dimension=cov.via_relay,
+        )
+
+    def _wireless_sync_info_of(self, device_ref):
+        # type: (object) -> object
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None:
+            return None
+        resolved = self._resolve_wireless_ref(device_ref)
+        energy = None
+        if resolved is not None:
+            proxy_ref = resolved[0]
+            runtime = self.runtimes.runtime_for(proxy_ref)
+            energy_service = runtime.services.get(ServiceId.ENERGY) if runtime is not None else None
+            if isinstance(energy_service, EnergyService):
+                stored = None
+                if self.energy_inputs is not None:
+                    stored = self.energy_inputs.stored_en(
+                        [key for key in self._energy_nodes if runtime.contains_node(key)]
+                    )
+                reactor_stored = self._reactor_stored_en(runtime.component_id)
+                if reactor_stored > 0:
+                    stored = (stored or 0) + reactor_stored
+                energy = device_info.energy_part(
+                    energy_service.totals(),
+                    0,
+                    energy_service.power_ok(proxy_ref.node_key),
+                    stored,
+                )
+        return {
+            "device_id": binding.terminal_kind,
+            "generation": device_ref.generation,
+            "energy": energy,
+            "rows": [],
+            "progress": None,
+        }
+
+    def _on_terminal_session_closed(self, session):
+        # type: (object) -> None
+        if self.wireless_terminals.is_wireless_ref(session.device_ref):
+            self._return_wireless_items(session.player_id, session.device_ref)
+
+    def _return_wireless_items(self, player_id, ref):
+        # type: (str, object) -> int
+        """回收便携合成/样板终端真实槽位里的物品，先还背包、溢出掉脚下，避免零散丢物。"""
+        items = []
+        grid = self.workbench.get(ref)
+        if grid is not None:
+            grid_items = []
+            for index in range(SLOT_COUNT):
+                entry = grid.entry(index)
+                if entry is not None:
+                    grid_items.append(entry)
+            if grid_items:
+                grid.clear()
+                items.extend(grid_items)
+        state = self.templates.get(ref)
+        if state is not None:
+            for slot in (INPUT_SLOT, RESULT_SLOT):
+                entry = state.slots.entry(slot)
+                if entry is not None:
+                    taken = state.slots.take_at(slot, entry[1])
+                    if taken > 0:
+                        items.append((entry[0], taken))
+        if not items:
+            return 0
+        remainders = []
+        returned = 0
+        endpoint = None
+        bag = None
+        if self.inventories is not None:
+            ep_fn = getattr(self.inventories, "endpoint_of", None)
+            if callable(ep_fn):
+                endpoint = ep_fn(player_id)
+            if endpoint is None:
+                inv_fn = getattr(self.inventories, "inventory_of", None)
+                if callable(inv_fn):
+                    bag = inv_fn(player_id)
+        for key, count in items:
+            moved = 0
+            if endpoint is not None or bag is not None:
+                self._wireless_return_seq += 1
+                op_id = "wt_ret:%d" % self._wireless_return_seq
+                try:
+                    if endpoint is not None:
+                        receipt = endpoint.commit_insert(op_id, key, count)
+                    else:
+                        receipt = bag.insert(op_id, key, count)
+                    moved = int(getattr(receipt, "moved", 0) or 0)
+                except Exception:
+                    moved = 0
+            returned += moved
+            if count > moved:
+                remainders.append((key, count - moved))
+        if remainders:
+            dim = self.sync_port.dimension_of(player_id) if self.sync_port is not None else None
+            pos = self.sync_port.position_of(player_id) if self.sync_port is not None else None
+            if dim is not None and pos is not None:
+                drop_key = NodeKey(int(dim), int(pos[0]), int(pos[1]), int(pos[2]))
+            else:
+                drop_key = ref.node_key
+            try:
+                returned += int(self.world.drop_items_at(drop_key, remainders) or 0)
+            except Exception:
+                pass
+        return returned
+
+    def _send_wireless_tip(self, player_id, message):
+        # type: (str, object) -> None
+        if not player_id or not message:
+            return
+        try:
+            self.cable_intent_port.notify(player_id, message, WIRELESS_TITLE)
+        except Exception:
+            pass
+
+    def _handle_wireless_terminal_use(
+        self,
+        player_id,
+        item_id,
+        sneaking=False,
+        target_dim=None,
+        target_pos=None,
+        target_block=None,
+    ):
+        # type: (str, str, bool, object, object, object) -> bool
+        """处理便携无线终端的绑定与远程打开交互。"""
+        if not player_id or not self.wireless_terminals.is_wireless_item(item_id):
+            return False
+        if not self._wireless_use_limiter.allow(player_id):
+            return False
+
+        from ..common.multiblock_palette import CORE_BLOCK_IDS
+
+        if target_block == "endernet:backbone_matrix_core" and target_pos is not None:
+            raw = self.item_exchange.held_data(player_id, item_id, WIRELESS_DATA_KEY)
+            if sneaking or parse_binding_data(raw) is None:
+                ok, msg = self.wireless_terminals.bind_to_core(
+                    player_id, item_id, target_dim if target_dim is not None else 0, target_pos
+                )
+                self._send_wireless_tip(player_id, msg)
+                return ok
+
+        if sneaking:
+            if target_block and (
+                self.definitions.category_of(target_block) == CATEGORY_CONTROLLER
+                or target_block in CORE_BLOCK_IDS
+            ):
+                self._send_wireless_tip(
+                    player_id,
+                    u"§c便携无线终端只能绑定到已成型的 4 级终界骨干主控核心",
+                )
+            return False
+
+        pdim = self.sync_port.dimension_of(player_id) if self.sync_port is not None else None
+        ppos = self.sync_port.position_of(player_id) if self.sync_port is not None else None
+        if pdim is None:
+            pdim = target_dim
+        if ppos is None:
+            ppos = target_pos
+        ok, ui_key, params, msg = self.wireless_terminals.prepare_open(
+            player_id, item_id, pdim, ppos
+        )
+        if not ok:
+            self._send_wireless_tip(player_id, msg)
+            return False
+        push_screen(player_id, ui_key, params)
+        return True
 
     def _part_blocker(self, device_ref):
         # type: (object) -> object

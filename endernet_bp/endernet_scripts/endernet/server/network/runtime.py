@@ -160,8 +160,9 @@ class NetworkRuntime(object):
         repository=None,
         emit=None,
         recovery_gate=None,
+        wireless_resolver=None,
     ):
-        # type: (str, object, object, object, object, object, ServiceFactory, str, object, object, object, object, object, object) -> None
+        # type: (str, object, object, object, object, object, ServiceFactory, str, object, object, object, object, object, object, object) -> None
         self.component_id = component_id
         self.definitions = definitions
         self.registry = registry
@@ -174,6 +175,7 @@ class NetworkRuntime(object):
         self.session_check = session_check
         self.repository = repository
         self.recovery_gate = recovery_gate
+        self._wireless_resolver = wireless_resolver
 
         #: **本运行时私有**的服务集合。工厂为每次创建调用一次，
         #: 因此两个独立网络绝不共享服务实例（验收 #4）。
@@ -352,6 +354,7 @@ class NetworkRuntime(object):
             policy=self.policy,
             ledger=RequestLedger(self.ledger_policy),
             session_check=self.session_check,
+            wireless_resolver=self._wireless_resolver,
         )
         # 新绑定的主控先进入恢复中：它的存档还没读回来（12 落地后由恢复
         # 流程结束这一步）。本次没有存档可读，因此在开放业务时立即完成。
@@ -738,6 +741,7 @@ class RuntimeManager(object):
         scheduler_policy=None,
         recovery_gate=None,
         status_postprocess=None,
+        wireless_resolver=None,
     ):
         # type: (...) -> None
         self.definitions = definitions
@@ -754,6 +758,7 @@ class RuntimeManager(object):
         self.recovery_gate = recovery_gate
         #: 可选设备状态后处理钩子（用于把多方块网络端口的真实归属/成型/在线态同步进通用设备状态）。
         self.status_postprocess = status_postprocess
+        self._wireless_resolver = wireless_resolver
 
         self._runtimes = {}
         self._listeners = []
@@ -877,6 +882,7 @@ class RuntimeManager(object):
             repository=self.repository,
             emit=self._buffer_change,
             recovery_gate=self.recovery_gate,
+            wireless_resolver=self._wireless_resolver,
         )
         runtime._notify(RuntimeChange.CREATED)
         return runtime
@@ -913,6 +919,10 @@ class RuntimeManager(object):
         """
         if ref is None:
             return None
+        if self._wireless_resolver is not None:
+            resolved = self._wireless_resolver(ref)
+            if resolved is not None:
+                return self.runtime_of(resolved[0].node_key)
         return self.runtime_of(ref.node_key)
 
     def device_status(self, ref):

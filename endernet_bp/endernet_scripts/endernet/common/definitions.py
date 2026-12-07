@@ -1774,6 +1774,16 @@ CONFIG_CARD_ID = "endernet:config_card"
 #: 潜行右键连接器解除配对，潜行右键别处清空待配对的那一台。
 WIRELESS_LINK_TOOL_ID = "endernet:wireless_link_tool"
 NETWORK_VISUALIZER_ID = "endernet:network_visualizer"
+#: 便携无线终端三件套（仅可绑定 4 级终界骨干主控，受主骨干/已配对中继信号覆盖范围约束）
+WIRELESS_TERMINAL_ID = "endernet:wireless_terminal"
+WIRELESS_CRAFTING_TERMINAL_ID = "endernet:wireless_crafting_terminal"
+WIRELESS_TEMPLATE_TERMINAL_ID = "endernet:wireless_template_terminal"
+WIRELESS_TERMINAL_KINDS = {
+    WIRELESS_TERMINAL_ID: "endernet:common_terminal",
+    WIRELESS_CRAFTING_TERMINAL_ID: "endernet:crafting_terminal",
+    WIRELESS_TEMPLATE_TERMINAL_ID: "endernet:template_terminal",
+}
+WIRELESS_TERMINAL_IDS = frozenset(WIRELESS_TERMINAL_KINDS.keys())
 
 #: 工具物品规格。网络扳手：切断光缆的某一面、拆单块面板、潜行拆卸（13 §6）；配置卡与
 #: 无线连接工具见上。贴图为占位，作者后补。
@@ -1794,11 +1804,34 @@ TOOLS = (
         "网络可视化查看器",
         "右键查看带宽线路（绿在线/红超载/橙离线），切手关闭",
     ),
+    ToolSpec(
+        WIRELESS_TERMINAL_ID,
+        "便携无线终端",
+        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开通用终端",
+    ),
+    ToolSpec(
+        WIRELESS_CRAFTING_TERMINAL_ID,
+        "便携无线合成终端",
+        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开合成终端",
+    ),
+    ToolSpec(
+        WIRELESS_TEMPLATE_TERMINAL_ID,
+        "便携无线样板终端",
+        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开样板终端",
+    ),
 )
 
 #: **已注册为游戏物品**的工具。与 `ITEM_MEDIUMS` 同一地位、同一理由：规格表与
 #: 「已经做成了物品」是两件事。物品 JSON、图标与语言条目由 `scripts/gen_items.py` 生成。
-ITEM_TOOLS = (WRENCH_ID, CONFIG_CARD_ID, WIRELESS_LINK_TOOL_ID, NETWORK_VISUALIZER_ID)
+ITEM_TOOLS = (
+    WRENCH_ID,
+    CONFIG_CARD_ID,
+    WIRELESS_LINK_TOOL_ID,
+    NETWORK_VISUALIZER_ID,
+    WIRELESS_TERMINAL_ID,
+    WIRELESS_CRAFTING_TERMINAL_ID,
+    WIRELESS_TEMPLATE_TERMINAL_ID,
+)
 
 
 class DefinitionSet(object):

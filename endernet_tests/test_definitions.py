@@ -932,12 +932,17 @@ class TestNetworkRedesignDefinitions(unittest.TestCase):
                 ("endernet:config_card", "配置卡"),
                 ("endernet:wireless_link_tool", "无线连接工具"),
                 ("endernet:network_visualizer", "网络可视化查看器"),
+                ("endernet:wireless_terminal", "便携无线终端"),
+                ("endernet:wireless_crafting_terminal", "便携无线合成终端"),
+                ("endernet:wireless_template_terminal", "便携无线样板终端"),
             ],
         )
         self.assertEqual(
             ITEM_TOOLS,
             ("endernet:network_wrench", "endernet:config_card", "endernet:wireless_link_tool",
-             "endernet:network_visualizer"),
+             "endernet:network_visualizer",
+             "endernet:wireless_terminal", "endernet:wireless_crafting_terminal",
+             "endernet:wireless_template_terminal"),
         )
         self.assertTrue(self.defs.has_tool("endernet:network_wrench"))
         self.assertIsInstance(self.defs.get_tool("endernet:network_wrench"), ToolSpec)
