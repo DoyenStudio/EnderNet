@@ -47,6 +47,7 @@ class ClientBootstrap(object):
         from .channels import get_slot_display
         from .channels.network_view import get_network_view
         from .channels.multiblock_vfx import get_multiblock_vfx
+        from .channels.multiblock_hologram import get_multiblock_hologram
 
         service = get_device_identity()
         slots = get_slot_display()
@@ -70,6 +71,9 @@ class ClientBootstrap(object):
             "cable_intent": cables.diagnostics() if cables is not None else None,
             "network_view": get_network_view().diagnostics() if get_network_view() else None,
             "multiblock_vfx": get_multiblock_vfx().diagnostics() if get_multiblock_vfx() else None,
+            "multiblock_hologram": (
+                get_multiblock_hologram().diagnostics() if get_multiblock_hologram() else None
+            ),
             "scope_note": "客户端不持有权威状态；界面与订阅属于任务 11。",
         }
 
@@ -88,6 +92,7 @@ def start_client():
     from .channels import start_slot_display
     from .channels.network_view import start_network_view
     from .channels.multiblock_vfx import start_multiblock_vfx
+    from .channels.multiblock_hologram import start_multiblock_hologram
     from .channels.multiblock_ui import start_multiblock_ui_client
     from .ui import register_screens
     from .channels.production import start_production_client
@@ -109,6 +114,7 @@ def start_client():
     start_cable_intent()
     start_network_view()
     start_multiblock_vfx()
+    start_multiblock_hologram()
     start_multiblock_ui_client()
     if _CLIENT is not None:
         _CLIENT.stop()
@@ -125,6 +131,7 @@ def stop_client():
     from .channels import stop_slot_display
     from .channels.network_view import stop_network_view
     from .channels.multiblock_vfx import stop_multiblock_vfx
+    from .channels.multiblock_hologram import stop_multiblock_hologram
     from .channels.multiblock_ui import stop_multiblock_ui_client
     from .ui.universal_importer.screen import close_universal_importer
     from .channels.production import stop_production_client
@@ -136,6 +143,7 @@ def stop_client():
     stop_cable_intent()
     stop_network_view()
     stop_multiblock_vfx()
+    stop_multiblock_hologram()
     stop_multiblock_ui_client()
     stop_slot_display()
     stop_device_identity()

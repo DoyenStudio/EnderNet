@@ -97,6 +97,7 @@ from ..definitions import (
     WRENCH_ID,
 )
 from ..identity import FACING_NAMES
+from ..multiblock_palette import CORE_BLOCK_IDS
 from ..protocol import _require_fields
 
 #: 事件名
@@ -114,6 +115,8 @@ ACTION_TUNNEL_INPUT = "tunnel_input"
 ACTION_TUNNEL_OUTPUT = "tunnel_output"
 ACTION_WIRELESS_LINK = "wireless_link"
 ACTION_WIRELESS_UNLINK = "wireless_unlink"
+#: 多方块核心全息投影切档（网络扳手非潜行点击核心）
+ACTION_HOLOGRAM = "multiblock_hologram"
 
 #: 引擎 `Facing` 枚举（Down 0、Up 1、North 2、South 3、West 4、East 5）→ 面名。
 #: `ClientItemUseOnEvent.face` 是这个枚举，线上一律传面名。
@@ -194,6 +197,8 @@ def action_for(item_id, sneaking, block=None):
             if block is not None and block not in WRENCH_DISMANTLE_IDS:
                 return None
             return ACTION_DISMANTLE
+        if block is not None and block in CORE_BLOCK_IDS:
+            return ACTION_HOLOGRAM
         if block is not None and block not in FACED_BLOCK_IDS:
             return None
         return ACTION_CUT

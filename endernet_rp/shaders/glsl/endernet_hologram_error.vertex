@@ -1,0 +1,22 @@
+// __multiversion__
+precision highp float;
+#include "vertexVersionCentroidUV.h"
+#include "uniformWorldConstants.h"
+#include "uniformExtraVectorConstants.h"
+
+attribute POS4 POSITION;
+attribute vec2 TEXCOORD_0;
+
+varying vec4 vColor;
+varying vec4 vParams;
+
+// EXTRA_VECTOR1: (r, g, b, alpha)
+// EXTRA_VECTOR2: (halfExtent, borderWidth, fillAlpha, 0.0)
+void main() {
+    float halfExtent = EXTRA_VECTOR2.x > 0.01 ? EXTRA_VECTOR2.x : 0.512;
+    vec3 localPos = POSITION.xyz * halfExtent;
+    uv = TEXCOORD_0;
+    vColor = EXTRA_VECTOR1;
+    vParams = EXTRA_VECTOR2;
+    gl_Position = WORLDVIEWPROJ * vec4(localPos, 1.0);
+}

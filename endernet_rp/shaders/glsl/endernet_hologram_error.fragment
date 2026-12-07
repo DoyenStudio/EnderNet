@@ -1,0 +1,18 @@
+// __multiversion__
+precision highp float;
+#include "fragmentVersionCentroidUV.h"
+
+varying vec4 vColor;
+varying vec4 vParams;
+
+void main() {
+    float bw = vParams.y > 0.001 ? vParams.y : 0.085;
+    float fillAlpha = vParams.z > 0.001 ? vParams.z : 0.24;
+    vec2 edge2 = min(uv, 1.0 - uv);
+    float d = min(edge2.x, edge2.y);
+    float border = 1.0 - smoothstep(bw * 0.72, bw, d);
+    float a = mix(fillAlpha, 0.92, border) * vColor.a;
+    if (a < 0.01) discard;
+    vec3 col = mix(vColor.rgb, vec3(1.0, 0.72, 0.72), border * 0.35);
+    gl_FragColor = vec4(col, a);
+}

@@ -25,6 +25,15 @@
       "blendSrc": "SourceAlpha",
       "blendDst": "OneMinusSrcAlpha",
       "msaaSupport": "Both"
+    },
+    "endernet_hologram_error:entity_for_skeleton": {
+      "vertexShader": "shaders/endernet_hologram_error.vertex",
+      "fragmentShader": "shaders/endernet_hologram_error.fragment",
+      "+states": ["DisableDepthTest", "DisableDepthWrite", "DisableCulling", "Blending"],
+      "depthFunc": "Always",
+      "blendSrc": "SourceAlpha",
+      "blendDst": "OneMinusSrcAlpha",
+      "msaaSupport": "Both"
     }
   }
 }

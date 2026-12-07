@@ -1257,6 +1257,8 @@ class ServerBootstrap(object):
         self.admission.set_tunnels(self.tunnels)
         self.wireless.items = self.item_exchange
         self.wireless.register(self.cable_intents)
+        from .adapters.channels.multiblock_hologram import register_multiblock_hologram
+        register_multiblock_hologram(self)
         from .network.view_graph import ViewGraph
         from .network.viewer import NetworkViewer
         from ..common.definitions import NETWORK_VISUALIZER_ID
@@ -1357,6 +1359,8 @@ class ServerBootstrap(object):
             bind_viewer(self.event_binder, self.network_viewer, self.sync_events)
             from .adapters.channels.multiblock_vfx import bind_multiblock_vfx
             bind_multiblock_vfx(self.event_binder, self, self.sync_events)
+            from .adapters.channels.multiblock_hologram import bind_multiblock_hologram
+            bind_multiblock_hologram(self.event_binder, self, self.sync_events)
             from .adapters.channels.multiblock_ui import bind_multiblock_ui
             bind_multiblock_ui(self.event_binder, self, self.sync_events)
             from .adapters.channels.item_catalog import bind_catalog
@@ -3223,6 +3227,9 @@ class ServerBootstrap(object):
         vfx_cd = getattr(self, "_multiblock_vfx_cooldowns", None)
         if isinstance(vfx_cd, dict):
             vfx_cd.pop(player_id, None)
+        holo_tracker = getattr(self, "_hologram_tracker", None)
+        if holo_tracker is not None and hasattr(holo_tracker, "clear_player"):
+            holo_tracker.clear_player(player_id)
         cat_srv = getattr(self, "_catalog_service", None)
         if cat_srv is not None and hasattr(cat_srv, "on_player_leave"):
             cat_srv.on_player_leave(player_id)

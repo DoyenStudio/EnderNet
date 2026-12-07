@@ -1,0 +1,20 @@
+{
+    "format_version": "1.10.0",
+    "minecraft:client_entity": {
+        "description": {
+            "identifier": "endernet:hologram_anchor",
+            "materials": {
+                "default": "armor_stand"
+            },
+            "textures": {
+                "default": "textures/endernet/visualizer/white"
+            },
+            "geometry": {
+                "default": "geometry.endernet.hologram_anchor"
+            },
+            "render_controllers": [
+                "controller.render.endernet.hologram_anchor"
+            ]
+        }
+    }
+}
