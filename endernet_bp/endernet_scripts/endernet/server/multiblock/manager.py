@@ -44,6 +44,8 @@ class MultiblockManager(object):
         self.detector = AreaDetector(world_reader, on_status_changed=self._on_area_status_changed)
         #: {NodeKey: MultiblockMachine}
         self.machines = {}
+        #: 多方块结构/成型态单调修订号（核心增删或任意检测区状态改变时递增）
+        self.structure_revision = 0
         #: 用于把核心与结构方块 ID 映射到中文可读名称（供诊断提示）
         self.block_labels = dict((spec.id, spec.label) for spec in MULTIBLOCK_BLOCKS)
 
@@ -67,6 +69,7 @@ class MultiblockManager(object):
                     machine.load_state(saved)
             self.machines[core_key] = machine
         self.detector.register(core_key, bp, facing=facing)
+        self.structure_revision += 1
         return machine
 
     def unregister_core(self, core_key, persist=True):
@@ -77,6 +80,7 @@ class MultiblockManager(object):
             if isinstance(machine, ChunkAnchorMachine):
                 machine.release_all_areas()
         self.detector.unregister(core_key)
+        self.structure_revision += 1
         return machine
 
     def machine_at(self, core_key):
@@ -257,6 +261,7 @@ class MultiblockManager(object):
     # -- 内部回调 --------------------------------------------------------
 
     def _on_area_status_changed(self, area, _prev_status):
+        self.structure_revision += 1
         machine = self.machines.get(area.core_key)
         if machine is None:
             return

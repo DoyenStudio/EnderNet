@@ -745,7 +745,9 @@ class ServerBootstrap(object):
         self._persist_tick = None
         #: 上次写进存档的网络台账 / 终端库存载荷：没变就不重写。
         self._persisted_networks = {}
+        self._persisted_network_sigs = {}
         self._persisted_terminals = None
+        self._persisted_terminal_sig = None
         if repository is None and persistence_backend is not None:
             repository = ExtraDataRepository(persistence_backend)
         self.repository = repository
@@ -1163,6 +1165,18 @@ class ServerBootstrap(object):
         self._mb_nano_providers = {}
         #: {core_key: port_key}
         self._mb_industrial_providers = {}
+        #: 多方块桥接/端口选路/基带面/邻居缓存与脏容器集（零开销跳过无变化帧）
+        self._mb_nano_bridge_sig = {}
+        self._mb_industrial_bridge_sig = {}
+        self._mb_port_select_key = None
+        self._mb_port_select_cache = {}
+        self._mb_baseband_faces_key = None
+        self._mb_baseband_faces_cache = {}
+        self._mb_link_cache_key = None
+        self._mb_link_cache = {}
+        self._mb_topology_sync_key = None
+        self._dirty_mb_containers = set()
+        self._mb_initial_drain_done = False
         self.event_binder = ServerEventBinder(
             self.queue,
             self.world,
@@ -1302,6 +1316,7 @@ class ServerBootstrap(object):
             status_of=self.runtimes.device_status,
             conflict_of=self._controller_conflict,
             mark_panels=self.slot_displays.mark_panels,
+            sweep=2,
         )
         self.panels.offline_of = self.status_looks.panel_offline
         self.topology.add_listener(self.status_looks.mark_all)
@@ -1386,6 +1401,7 @@ class ServerBootstrap(object):
             )
             self._mb_ui_bound = True
             self._engine_bound = True
+            self.transcribers.idle_refresh_interval = 15
             if self.template_recipes is not None:
                 self.patterns.assembly.verify_recipe = self._verify_crafting_pattern
             bind_production(self.event_binder, self.production, self.sync_events)
@@ -1536,11 +1552,25 @@ class ServerBootstrap(object):
         self._finish_recovery()
         # 事件消费完再刷新多方块脏区并把端口主控/动态带宽同步进注册表，再由拓扑统一重建，
         # 保证光缆连接臂、主控冲突、旧控制器红灯与普通设备在线态在同一帧全部收敛。
-        self.multiblocks.detector.flush_dirty()
-        self._sync_multiblock_ports_to_topology()
+        mb_scanned = self.multiblocks.detector.flush_dirty()
+        topo_ver_before = self.topology.version
+        topo_sync_key = (
+            topo_ver_before,
+            self.multiblocks.structure_revision,
+            len(self.registry._by_node),
+        )
+        if mb_scanned > 0 or topo_sync_key != self._mb_topology_sync_key:
+            self._sync_multiblock_ports_to_topology()
+            self._mb_topology_sync_key = topo_sync_key
         rebuild = self.topology.advance(self.rebuild_steps_per_tick)
         # 拓扑推进后立即按最新连通分量重选多方块主网络端口并同步动态带宽，消除同帧 0u 旁路与跨帧漂移。
-        self._sync_multiblock_port_demands()
+        if getattr(rebuild, "published", False) or mb_scanned > 0 or self.topology.version != topo_ver_before:
+            self._sync_multiblock_port_demands()
+            self._mb_topology_sync_key = (
+                self.topology.version,
+                self.multiblocks.structure_revision,
+                len(self.registry._by_node),
+            )
         # 光缆的方块状态紧跟拓扑发布（13 §5「拓扑重建发布后」）：事实来源是拓扑，
         # 方块状态只是外观；按帧限量，只在变了时写。
         cable_cells = self.cables.advance(self.clock.current_tick())
@@ -1561,7 +1591,22 @@ class ServerBootstrap(object):
         self._multiblock_ctx_cache = self._settle_multiblock_networks(
             settle_inputs=self._settle_input_power
         )
-        if (self._engine_bound or self._mb_port_slot_factory is not None) and (self.tick_count % 5 == 0):
+        if self._engine_bound:
+            from .adapters.multiblock import drain_port_containers
+            if not self._mb_initial_drain_done:
+                self._mb_initial_drain_done = True
+                drain_port_containers(self.multiblocks, slot_factory=self._mb_port_slot_factory)
+                self._dirty_mb_containers.clear()
+            else:
+                dirty_mb = self._dirty_mb_containers
+                self._dirty_mb_containers = set()
+                drain_port_containers(
+                    self.multiblocks,
+                    slot_factory=self._mb_port_slot_factory,
+                    dirty_cores=dirty_mb,
+                    sweep_tick=self.tick_count,
+                )
+        elif self._mb_port_slot_factory is not None and (self.tick_count % 5 == 0):
             from .adapters.multiblock import drain_port_containers
             drain_port_containers(self.multiblocks, slot_factory=self._mb_port_slot_factory)
         multiblock_tick = self.multiblocks.tick(
@@ -1843,12 +1888,50 @@ class ServerBootstrap(object):
     def _write_terminal_inventories(self, changed_only=False):
         # type: (bool) -> int
         """终端格子里的实物（合成格、样板终端的真实槽）。`changed_only` 时与上次写的相同就跳过。"""
+        sig = (
+            tuple(sorted((str(k), g.revision) for k, g in self.workbench._grids.items())),
+            tuple(sorted((str(k), s.revision) for k, s in self.templates._states.items())),
+        )
+        if changed_only and self._persisted_terminal_sig is not None and sig == self._persisted_terminal_sig:
+            return 0
         text = dumps_payload(self.terminal_archive.snapshot())
         if changed_only and text == self._persisted_terminals:
+            self._persisted_terminal_sig = sig
             return 0
         written = self.terminal_archive.save(self.repository)
         self._persisted_terminals = text
+        self._persisted_terminal_sig = sig
         return written
+
+    def _network_state_fast_sig(self, storage, factory):
+        # type: (object, object) -> tuple
+        """构建网络台账的无损快速变更签名，避免无变化帧执行高耗时 export_order_book + JSON 序列化。"""
+        s_sig = None
+        if isinstance(storage, StorageService):
+            transfer = getattr(storage, "_transfer", None)
+            pending_n = len(getattr(transfer, "_pending", ())) if transfer is not None else 0
+            s_sig = (
+                storage._network_id(),
+                storage._reservation_seq,
+                tuple((r.reservation_id, r.count) for r in storage._ordered_reservations() if r.active),
+                pending_n,
+            )
+        f_sig = None
+        if isinstance(factory, FactoryService):
+            orders = factory.orders
+            o_sig = (
+                orders._seq if orders is not None else 0,
+                tuple(
+                    (o.order_id, o.status, sum(st.completed for st in o.steps), sum(st.created for st in o.steps))
+                    for o in (orders.orders() if orders is not None else ())
+                ),
+            )
+            waiting = factory.waiting
+            w_sig = (len(waiting._op_order), len(getattr(waiting, "_waiting", ())))
+            returns = getattr(factory.returns, "service", None)
+            r_sig = (len(returns._op_order),) if returns is not None else ()
+            f_sig = (factory._master_instance_id(), o_sig, w_sig, r_sig)
+        return (s_sig, f_sig)
 
     def write_network_states(self, changed_only=False):
         # type: (bool) -> int
@@ -1874,6 +1957,11 @@ class ServerBootstrap(object):
                 continue
             storage = runtime.services.get(ServiceId.STORAGE)
             factory = runtime.services.get(ServiceId.FACTORY)
+            fast_sig = self._network_state_fast_sig(storage, factory)
+            if (changed_only
+                    and record_id in self._persisted_networks
+                    and self._persisted_network_sigs.get(record_id) == fast_sig):
+                continue
             payload = {
                 "schema_version": NETWORK_STATE_SCHEMA_VERSION,
                 "kind": "network_state",
@@ -1889,11 +1977,13 @@ class ServerBootstrap(object):
             # 比较编码后的文本：载荷里可能挂着活对象的引用，存字典会跟着变。
             text = dumps_payload(payload)
             if changed_only and self._persisted_networks.get(record_id) == text:
+                self._persisted_network_sigs[record_id] = fast_sig
                 continue
             self.repository.write(
                 Record(NETWORK_RECORD_KIND, record_id, payload)
             )
             self._persisted_networks[record_id] = text
+            self._persisted_network_sigs[record_id] = fast_sig
             written += 1
         return written
 
@@ -1909,6 +1999,19 @@ class ServerBootstrap(object):
         if device_id == "endernet:network_baseband_16":
             return 16
         return 8
+
+    def _mb_linked_neighbors(self, node_key):
+        # type: (object) -> tuple
+        """按当前拓扑版本与注册表规模缓存多方块端口的已连邻居元组，避免每帧重复 _probe_neighbors。"""
+        cache_key = (self.topology.version, len(self.registry._by_node))
+        if self._mb_link_cache_key != cache_key:
+            self._mb_link_cache_key = cache_key
+            self._mb_link_cache = {}
+        cached = self._mb_link_cache.get(node_key)
+        if cached is None:
+            cached = tuple(self.topology.link_state(node_key).linked)
+            self._mb_link_cache[node_key] = cached
+        return cached
 
     def _select_multiblock_network_port(self, machine, snap=None):
         # type: (object, object) -> object
@@ -1931,12 +2034,18 @@ class ServerBootstrap(object):
             return None
         if snap is None:
             snap = self.topology.snapshot()
+        cache_key = (snap.version, self.multiblocks.structure_revision, len(self.registry._by_node))
+        if self._mb_port_select_key != cache_key:
+            self._mb_port_select_key = cache_key
+            self._mb_port_select_cache = {}
+        elif machine.core_key in self._mb_port_select_cache:
+            return self._mb_port_select_cache[machine.core_key]
         best_score = None
         best_port = None
         for pkey in net_ports:
             if self.registry.get(pkey) is None:
                 continue
-            linked = bool(self.topology.link_state(pkey).linked)
+            linked = bool(self._mb_linked_neighbors(pkey))
             comp_id = snap.component_id_of(pkey) if linked else None
             comp_info = snap.components.get(comp_id) if comp_id is not None else None
             runnable = bool(comp_info is not None and comp_info.is_runnable())
@@ -1948,6 +2057,7 @@ class ServerBootstrap(object):
             if best_score is None or score > best_score:
                 best_score = score
                 best_port = pkey
+        self._mb_port_select_cache[machine.core_key] = best_port
         return best_port
 
     def _sync_multiblock_port_demands(self):
@@ -2020,13 +2130,25 @@ class ServerBootstrap(object):
     def _coupled_baseband_faces(self, coupler_keys):
         # type: (list) -> tuple
         """从基带耦合端口紧贴的基带核心统计未占外露面 `(faces_8u, faces_16u, faces_32u)`。"""
+        cache_key = (
+            self.topology.version,
+            self.multiblocks.structure_revision,
+            len(self.registry._by_node),
+        )
+        ck_tuple = tuple(coupler_keys)
+        if self._mb_baseband_faces_key != cache_key:
+            self._mb_baseband_faces_key = cache_key
+            self._mb_baseband_faces_cache = {}
+        elif ck_tuple in self._mb_baseband_faces_cache:
+            return self._mb_baseband_faces_cache[ck_tuple]
         seeds = []
         for pkey in coupler_keys:
-            for nkey in self.topology.link_state(pkey).linked:
+            for nkey in self._mb_linked_neighbors(pkey):
                 nrec = self.registry.get(nkey)
                 if nrec is not None and self.definitions.category_of(nrec.device_id) == CATEGORY_BASEBAND:
                     seeds.append(nkey)
         if not seeds:
+            self._mb_baseband_faces_cache[ck_tuple] = (0, 0, 0)
             return 0, 0, 0
         visited = set(seeds)
         queue = list(seeds)
@@ -2034,7 +2156,7 @@ class ServerBootstrap(object):
         while head < len(queue):
             cur = queue[head]
             head += 1
-            for nkey in self.topology.link_state(cur).linked:
+            for nkey in self._mb_linked_neighbors(cur):
                 if nkey in visited:
                     continue
                 nrec = self.registry.get(nkey)
@@ -2046,7 +2168,7 @@ class ServerBootstrap(object):
             brec = self.registry.get(bkey)
             if brec is None:
                 continue
-            linked = set(self.topology.link_state(bkey).linked)
+            linked = set(self._mb_linked_neighbors(bkey))
             free_faces = 0
             for nkey in bkey.neighbors():
                 if nkey not in linked:
@@ -2057,7 +2179,9 @@ class ServerBootstrap(object):
                 f16 += free_faces
             elif brec.device_id == "endernet:network_baseband_8":
                 f8 += free_faces
-        return f8, f16, f32
+        res = (f8, f16, f32)
+        self._mb_baseband_faces_cache[ck_tuple] = res
+        return res
 
     def _multiblock_factory_capacity(self, component_id):
         # type: (str) -> tuple
@@ -2259,7 +2383,7 @@ class ServerBootstrap(object):
                     rec = self.registry.get(pkey)
                     if rec is None:
                         continue
-                    linked = self.topology.link_state(pkey).linked
+                    linked = self._mb_linked_neighbors(pkey)
                     if any(
                         self.registry.get(nk) is not None
                         and self.definitions.category_of(self.registry.get(nk).device_id) == CATEGORY_BASEBAND
@@ -2282,7 +2406,7 @@ class ServerBootstrap(object):
             if pkey is None:
                 continue
             rec = self.registry.get(pkey)
-            if rec is None or not self.topology.link_state(pkey).linked:
+            if rec is None or not self._mb_linked_neighbors(pkey):
                 continue
             comp_id = snap.component_id_of(pkey)
             if comp_id is None:
@@ -2654,6 +2778,10 @@ class ServerBootstrap(object):
         return self.multiblock_ui.open_container_core_for_player(player_id, core_key, block_name)
 
     def _on_multiblock_container_changed(self, node_key):
+        self._dirty_mb_containers.add(node_key)
+        owner = self.multiblocks.owner_of_port(node_key.dimension, node_key.as_tuple())
+        if owner is not None:
+            self._dirty_mb_containers.add(owner)
         if self.multiblock_ui is None:
             return False
         return self.multiblock_ui.on_container_changed(node_key)
@@ -2765,17 +2893,24 @@ class ServerBootstrap(object):
             if cur is None or cur[0].node_key != old_pk:
                 self.patterns.drop_virtual_provider(old_pk)
                 del self._mb_nano_providers[old_ck]
+                self._mb_nano_bridge_sig.pop(old_ck, None)
 
         for ck, (port_rec, machine) in wanted_nm.items():
+            slot_cap = max(24, machine.pattern_slots)
+            is_online = (machine.state == MachineState.ONLINE)
+            sig = (port_rec.ref, getattr(machine, "pattern_revision", 0), slot_cap, is_online)
+            if self._mb_nano_bridge_sig.get(ck) == sig and self._mb_nano_providers.get(ck) == port_rec.node_key:
+                continue
             entries = decode_nano_matrix_entries(machine)
             self.patterns.sync_virtual_provider(
                 port_rec.ref,
                 "endernet:nano_matrix_core",
                 entries,
-                slot_count=max(24, machine.pattern_slots),
-                loaded=(machine.state == MachineState.ONLINE),
+                slot_count=slot_cap,
+                loaded=is_online,
             )
             self._mb_nano_providers[ck] = port_rec.node_key
+            self._mb_nano_bridge_sig[ck] = sig
 
         # 3. 谐振工业加工矩阵 -> PatternStore 虚拟样板提供者
         wanted_im = {}
@@ -2807,18 +2942,24 @@ class ServerBootstrap(object):
             if cur is None or cur[0].node_key != old_pk:
                 self.patterns.drop_virtual_provider(old_pk)
                 del self._mb_industrial_providers[old_ck]
+                self._mb_industrial_bridge_sig.pop(old_ck, None)
 
         for ck, (port_rec, machine) in wanted_im.items():
+            total_slots = max(24, sum(machine.tab_slots_cap(m) for m in machine.MACHINE_TAB_IDS))
+            is_online = (machine.state == MachineState.ONLINE)
+            sig = (port_rec.ref, getattr(machine, "pattern_revision", 0), total_slots, is_online)
+            if self._mb_industrial_bridge_sig.get(ck) == sig and self._mb_industrial_providers.get(ck) == port_rec.node_key:
+                continue
             entries = decode_industrial_matrix_entries(machine)
-            total_slots = sum(machine.tab_slots_cap(m) for m in machine.MACHINE_TAB_IDS)
             self.patterns.sync_virtual_provider(
                 port_rec.ref,
                 "endernet:industrial_matrix_core",
                 entries,
-                slot_count=max(24, total_slots),
-                loaded=(machine.state == MachineState.ONLINE),
+                slot_count=total_slots,
+                loaded=is_online,
             )
             self._mb_industrial_providers[ck] = port_rec.node_key
+            self._mb_industrial_bridge_sig[ck] = sig
 
     def _publish_multiblock_vfx(self):
         """当奇点/纳米矩阵特效快照变化时，推送给在线客户端。"""

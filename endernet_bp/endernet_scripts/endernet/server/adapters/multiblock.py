@@ -813,13 +813,16 @@ def drop_industrial_matrix_overflow_items(machine, drop_fn=None):
     return drop_nano_matrix_overflow_items(machine, drop_fn=drop_fn)
 
 
-def drain_port_containers(manager, slot_factory=None):
-    # type: (object, object) -> int
+def drain_port_containers(manager, slot_factory=None, dirty_cores=None, sweep_tick=None):
+    # type: (object, object, object, object) -> int
     """从已成型多方块的原生容器端口及交互型核心自动同步/吸入合法物品。
 
     - 奇点稳定器：`mass_intake_port` / `multiblock_io_port`（9 格）+ 核心自身（2 格）
     - 终界熵能反应堆：`multiblock_io_port`（9 格）+ 核心自身（2 格）
     - 纳米装配矩阵 / 工业加工矩阵：核心自身 24 格样板容器实时同步到持久化页表
+    当传入 `dirty_cores` 与 `sweep_tick` 时：
+    - 样板矩阵（24 格）仅在脏标或每 40 帧错峰兜底巡检时扫描，消除空闲 5 帧尖峰；
+    - 奇点/反应堆/锚定塔端口在脏标时立即吸入，未标脏时按机器序号 5 帧错峰轮询。
     返回本次实际消耗或同步变动的计数。
     """
     if manager is None:
@@ -835,16 +838,22 @@ def drain_port_containers(manager, slot_factory=None):
 
     factory = slot_factory if slot_factory is not None else _default_slot_factory
     consumed_total = 0
-    for machine in manager.formed_machines():
+    formed = manager.formed_machines()
+    for m_idx, machine in enumerate(formed):
         bp_id = machine.blueprint.blueprint_id
         ck = machine.core_key
+        is_dirty = (dirty_cores is None) or (ck in dirty_cores)
         if bp_id == "nano_matrix" and isinstance(machine, NanoMatrixMachine):
+            if not is_dirty and (sweep_tick is None or ((m_idx + sweep_tick) % 40) != 0):
+                continue
             if sync_nano_matrix_container(machine, slot_factory=factory):
                 if manager.state_store is not None:
                     manager.state_store.save(ck, machine.save_state())
                 consumed_total += 1
             continue
         if bp_id == "industrial_matrix" and isinstance(machine, IndustrialMatrixMachine):
+            if not is_dirty and (sweep_tick is None or ((m_idx + sweep_tick) % 40) != 0):
+                continue
             if sync_industrial_matrix_container(machine, slot_factory=factory):
                 if manager.state_store is not None:
                     manager.state_store.save(ck, machine.save_state())
@@ -867,6 +876,11 @@ def drain_port_containers(manager, slot_factory=None):
                 targets.append((NodeKey.from_tuple(ck.dimension, coord), 9))
         else:
             continue
+
+        if dirty_cores is not None and not is_dirty:
+            port_dirty = any(pkey in dirty_cores for pkey, _ in targets)
+            if not port_dirty and (sweep_tick is None or ((m_idx + sweep_tick) % 20) != 0):
+                continue
 
         machine_changed = False
         for pkey, slot_count in targets:

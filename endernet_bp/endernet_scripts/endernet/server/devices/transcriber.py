@@ -30,6 +30,9 @@ class TranscriberService(object):
         self._prepared = {}
         self._cursors = {}
         self._last_tick = None
+        #: 空载转录器重扫间隔（帧）；引擎事件绑定时设为 15，离线测试保持 1。
+        self.idle_refresh_interval = 1
+        self._last_idle_refresh = {}
 
     def _identity(self, state):
         return (state.node_key.as_key(), state.ref.generation)
@@ -101,8 +104,23 @@ class TranscriberService(object):
             identity = self._identity(state)
             live.add(identity)
             cursor = self._cursors.get(identity, 0)
-            # 真实槽位复核先于任何介质操作；读失败时不使用旧的挂载读数。
-            readable = state.loaded and self.bays.refresh(state.ref)
+            # 真实槽位复核先于任何介质操作；空载且未标脏的转录器在引擎事件就绪时退避重扫。
+            skip_refresh = (
+                self.idle_refresh_interval > 1
+                and state.loaded
+                and getattr(state, "dirty_tick", None) is None
+                and not state.occupied()
+                and identity in self._last_idle_refresh
+                and (tick - self._last_idle_refresh[identity]) < self.idle_refresh_interval
+            )
+            if skip_refresh:
+                readable = True
+            else:
+                readable = state.loaded and self.bays.refresh(state.ref)
+                if readable and not state.occupied():
+                    self._last_idle_refresh[identity] = tick
+                else:
+                    self._last_idle_refresh.pop(identity, None)
             media = self._media(state) if readable else {}
             clones = dict((slot, simulate_second(medium)) for slot, medium in media.items())
             rate = self._move(clones, 0, cursor)

@@ -223,6 +223,32 @@ def _read_engine_items():
     return GetLocalPlayerHotbarAndInvItems(get_user_data=True)
 
 
+from ....common.resources.key import _fast_copy
+
+
+def _raw_item_sig(raw):
+    # type: (object) -> object
+    """提取引擎槽位物品的完整比对签名（含 `_orig` 原始字典）；用于未变槽位跳过 ResourceKey 重建。"""
+    if raw is None:
+        return None
+    if isinstance(raw, dict):
+        return raw
+    orig = getattr(raw, "_orig", None)
+    if isinstance(orig, dict):
+        return orig
+    return (
+        getattr(raw, "newItemName", None),
+        getattr(raw, "newAuxValue", 0),
+        getattr(raw, "count", 0),
+        getattr(raw, "enchantData", None),
+        getattr(raw, "modEnchantData", None),
+        getattr(raw, "customTips", None),
+        getattr(raw, "extraId", None),
+        getattr(raw, "userData", None),
+        getattr(raw, "durability", None),
+    )
+
+
 class BackpackModel(object):
     """36 个界面槽的**虚拟背包空间** + 一个选中槽号。
 
@@ -238,6 +264,8 @@ class BackpackModel(object):
         self._slots = [None] * SLOT_COUNT
         #: 上一次引擎读数，即真值。
         self._base = [None] * SLOT_COUNT
+        #: 每界面槽上次读到的引擎物品签名，未变槽直接复用 BackpackEntry 避免每 10 帧重建 36 个 ResourceKey。
+        self._raw_sigs = [None] * SLOT_COUNT
         #: 还没被真值兑现的本地操作，**按发生顺序**（`_PendingOp`）。
         self._pending = []
         #: 选中的槽号。**只由 `_set_selected` 改**——它同时记修订号。
@@ -328,6 +356,7 @@ class BackpackModel(object):
             self.errors += 1
             return []
         base = [None] * SLOT_COUNT
+        sigs = self._raw_sigs
         for ui_index in range(SLOT_COUNT):
             # **这里必须换算**：`read` 是引擎给的，顺序是快捷栏在前；而
             # `#collection_index` 一样是界面序。少这一步——或者写反——的表现
@@ -336,18 +365,25 @@ class BackpackModel(object):
             raw = read[engine_slot_of(ui_index)]
             if raw is None:
                 entry = None
+                sigs[ui_index] = None
             else:
-                try:
-                    key = engine_item_key(raw)
-                except Exception:
-                    self.errors += 1
-                    entry = self._base[ui_index]
+                sig = _raw_item_sig(raw)
+                prev_entry = self._base[ui_index]
+                if prev_entry is not None and sigs[ui_index] == sig:
+                    entry = prev_entry
                 else:
-                    # `item_key_from_dict` 返回 `None` 就是**这一格是空的**
-                    # （空气、或 count≤0）。留着这个 entry 下去，`key` 为
-                    # `None` 会变成一颗地雷：`pending_take` 里那句
-                    # `entry.key.name` 谁也看不出它会炸。
-                    entry = None if key is None else BackpackEntry(raw, key)
+                    try:
+                        key = engine_item_key(raw)
+                    except Exception:
+                        self.errors += 1
+                        entry = prev_entry
+                    else:
+                        # `item_key_from_dict` 返回 `None` 就是**这一格是空的**
+                        # （空气、或 count≤0）。留着这个 entry 下去，`key` 为
+                        # `None` 会变成一颗地雷：`pending_take` 里那句
+                        # `entry.key.name` 谁也看不出它会炸。
+                        entry = None if key is None else BackpackEntry(raw, key)
+                        sigs[ui_index] = _fast_copy(sig) if entry is not None else None
             base[ui_index] = entry
         # **写的是 `_base`，不是 `_slots`。** 引擎读数只更新真值；画面上那一份
         # 要由 `_replay` 在真值之上重放还没兑现的本地操作才算得出来——直接

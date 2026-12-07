@@ -677,6 +677,7 @@ class TerminalSyncHub(object):
         self._on_session_closed = on_session_closed
         self._subs = {}
         self._inventory_sent = {}
+        self._inventory_fast_sig = {}
         #: 每会话上一次发出去的工作台状态，用来做变化去重。与
         #: `_inventory_sent` 一样在 `_forget` 里清。
         self._craft_sent = {}
@@ -1260,7 +1261,17 @@ class TerminalSyncHub(object):
             cursor_of = getattr(provider, "cursor_of", None)
             adapter = cursor_of(session.player_id) if cursor_of is not None else None
             cursor = adapter.snapshot(endpoint.adapter) if adapter is not None else None
-            view = endpoint.inventory_view()
+            try:
+                view = endpoint.inventory_view(include_keys=False)
+            except TypeError:
+                view = endpoint.inventory_view()
+            fast_sig = (
+                view["revision"],
+                tuple((r["slot"], r["count"], r["version"]) for r in view["slots"]),
+                cursor,
+            )
+            if self._inventory_fast_sig.get(session.session_id) == fast_sig:
+                return
             rows = [dict(slot=row["slot"], canonical=row["canonical"],
                          count=row["count"], slot_version=row["version"])
                     for row in view["slots"]]
@@ -1270,9 +1281,11 @@ class TerminalSyncHub(object):
             return
         payload = message.to_dict()
         if self._inventory_sent.get(session.session_id) == payload:
+            self._inventory_fast_sig[session.session_id] = fast_sig
             return
         if self._send(session, message):
             self._inventory_sent[session.session_id] = payload
+            self._inventory_fast_sig[session.session_id] = fast_sig
 
     def _publish_craft_state(self, session):
         # type: (object) -> None
@@ -1891,6 +1904,7 @@ class TerminalSyncHub(object):
     def _forget(self, session):
         # type: (object) -> None
         sent = self._inventory_sent.pop(session.session_id, None)
+        self._inventory_fast_sig.pop(session.session_id, None)
         if (sent and "cursor" in sent and self._return_cursor is not None
                 and session.close_reason not in ("player_left", "player_died")):
             self._return_cursor(session.player_id)

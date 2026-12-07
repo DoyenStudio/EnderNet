@@ -550,6 +550,8 @@ class NanoMatrixMachine(MultiblockMachine):
         self._container_mutating = False
         #: 持久化扁平样板表（由 page_items 派生，供 PatternStore 索引）
         self.patterns = []
+        #: 样板内容单调修订号（仅在样板表真实变更时递增，供桥接层跳过无变化帧的重复解码）
+        self.pattern_revision = 0
 
     def _recompute_structure_metrics(self):
         vaults = len(self.functional_poses.get("endernet:holographic_pattern_vault", ()))
@@ -580,6 +582,7 @@ class NanoMatrixMachine(MultiblockMachine):
             for slot_idx in sorted(slots.keys()):
                 flat.append(slots[slot_idx])
         self.patterns = flat
+        self.pattern_revision += 1
 
     def get_page_slots(self, page_idx):
         return dict(self.page_items.get(int(page_idx), {}))
@@ -618,6 +621,7 @@ class NanoMatrixMachine(MultiblockMachine):
         """核心破坏完成溢出掉落后清空页表，防止重复掉落。"""
         self.page_items = {}
         self.patterns = []
+        self.pattern_revision += 1
 
     def unlocks_nano_assembly(self):
         return self.state == MachineState.ONLINE and self.concurrent_channels > 0
@@ -1290,6 +1294,8 @@ class IndustrialMatrixMachine(MultiblockMachine):
         self._container_mutating = False
         #: 持久化扁平样板表（由 tab_pages 派生，供 PatternStore 索引）
         self.patterns = []
+        #: 样板内容单调修订号（仅在样板表真实变更时递增，供桥接层跳过无变化帧的重复解码）
+        self.pattern_revision = 0
 
     def _recompute_structure_metrics(self):
         cores = {}
@@ -1344,6 +1350,7 @@ class IndustrialMatrixMachine(MultiblockMachine):
                         tagged["machine_id"] = mid
                         flat.append(tagged)
         self.patterns = flat
+        self.pattern_revision += 1
 
     def get_tab_page_slots(self, machine_id, page_idx):
         pages = self.tab_pages.get(machine_id) or {}
@@ -1394,6 +1401,7 @@ class IndustrialMatrixMachine(MultiblockMachine):
         """核心破坏完成溢出掉落后清空页表，防止重复掉落。"""
         self.tab_pages = {}
         self.patterns = []
+        self.pattern_revision += 1
 
     def parallel_lanes_for(self, machine_id):
         if self.state != MachineState.ONLINE:
