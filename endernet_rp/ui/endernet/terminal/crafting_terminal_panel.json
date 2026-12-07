@@ -222,6 +222,9 @@
                 }
             },
             {
+                "pattern_preview_btn@endernet_ui_common.terminal_pattern_preview_button": {}
+            },
+            {
                 "load_recipe_btn@endernet_ui_common.endernet_button": {
                     "type": "button",
                     "$control_alpha": 1.0,
@@ -497,6 +500,7 @@
         "$item_count_binding": "#EnderNetCraft.output_item_count",
         "$item_hover_text_binding": "#EnderNetCraft.output_hover_text",
         "$item_id_aux_binding": "#EnderNetCraft.output_item_id_aux",
+        "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",
         "$item_select_button": "#EnderNetCraft.take",
         "$item_selected_binding": "#EnderNetCraft.output_selected",
         "$item_visible_binding": "#EnderNetCraft.output_visible",
@@ -523,6 +527,7 @@
         "$item_count_binding": "#EnderNetCraft.grid_item_count",
         "$item_hover_text_binding": "#EnderNetCraft.grid_hover_text",
         "$item_id_aux_binding": "#EnderNetCraft.grid_item_id_aux",
+        "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",
         "$item_select_button": "#EnderNetCraft.grid_click",
         "$item_selected_binding": "#EnderNetCraft.grid_selected",
         "$item_visible_binding": "#EnderNetCraft.grid_visible",

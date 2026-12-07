@@ -836,6 +836,7 @@ class MediumBayStore(object):
 
         self._states = {}
         self._mediums = {}
+        self._virtual_mediums = {}
         self._id_counter = 0
         self._orphans = []
         #: 还没写进存档的**介质 ID**。**谁改内容谁标脏**，不由扫描兜底——
@@ -1076,7 +1077,22 @@ class MediumBayStore(object):
 
     def medium(self, medium_id):
         # type: (str) -> Medium
-        return self._mediums.get(medium_id)
+        found = self._mediums.get(medium_id)
+        if found is not None:
+            return found
+        return self._virtual_mediums.get(medium_id)
+
+    def register_virtual_medium(self, medium_id, medium):
+        # type: (str, object) -> None
+        self._virtual_mediums[str(medium_id)] = medium
+
+    def unregister_virtual_medium(self, medium_id):
+        # type: (str) -> object
+        return self._virtual_mediums.pop(str(medium_id), None)
+
+    def is_virtual_medium(self, medium_id):
+        # type: (str) -> bool
+        return str(medium_id) in self._virtual_mediums
 
     def create_medium(self, model_id, tick=0):
         # type: (str, int) -> tuple

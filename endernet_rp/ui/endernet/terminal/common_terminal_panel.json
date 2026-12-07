@@ -114,6 +114,9 @@
                 }
             },
             {
+                "pattern_preview_btn@endernet_ui_common.terminal_pattern_preview_button": {}
+            },
+            {
                 "flying_items": {
                     "type": "panel",
                     "anchor_from": "top_left",

@@ -38,7 +38,7 @@ from .....tooldelta.ui import Binder, RegistToolDeltaScreen, ToolDeltaScreen
 from ..shared.keys import ESCAPE_KEY, OnKeyPressInGame, listen_key_event as _listen_key_event
 from ..windows.lifecycle import close_windows
 from ..shared.item_count import format_item_count
-from ..shared import flying_item, slot_layout, stack_size
+from ..shared import flying_item, pattern_preview, slot_layout, stack_size
 from ..shared.button_utils import button_content_paths
 from ..order_preview import window as order_preview_window
 from .hover import slot_durability
@@ -197,6 +197,14 @@ def _listen_wheel(func):
     except ImportError:
         return func
     return ToolDeltaScreen.Listen(MouseWheelClientEvent, 0)(func)
+
+
+def _touch_moved(start, end):
+    if not isinstance(start, (tuple, list)) or not isinstance(end, (tuple, list)):
+        return False
+    if len(start) < 2 or len(end) < 2:
+        return False
+    return max(abs(start[0] - end[0]), abs(start[1] - end[1])) > 5
 
 
 def _text(value):
@@ -420,6 +428,38 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
         return self.list_view.get_item_id_aux(index)
 
     @Binder.binding_collection(
+        Binder.BF_BindBool, COLLECTION, BINDING_PREFIX + "pattern_badge")
+    def terminal_pattern_badge(self, index):
+        # type: (object) -> bool
+        if self.list_view is None:
+            return False
+        return self.list_view.is_pattern_previewed(index)
+
+    @Binder.binding(Binder.BF_ButtonClickUp, pattern_preview.TOGGLE_BINDING)
+    def on_pattern_preview_toggle(self, params):
+        # type: (object) -> None
+        pattern_preview.get_pattern_preview_state().toggle_lock()
+        self._refresh_pattern_preview()
+
+    @Binder.binding(Binder.BF_BindBool, pattern_preview.ACTIVE_BINDING)
+    def bind_pattern_preview_active(self):
+        # type: () -> bool
+        return self.pattern_preview_active()
+
+    def pattern_preview_active(self):
+        # type: () -> bool
+        shift = bool(getattr(getattr(self, "slot_input", None), "shift", False))
+        return pattern_preview.get_pattern_preview_state().is_active(shift)
+
+    def _refresh_pattern_preview(self):
+        node = getattr(self, "_screen_node", None)
+        if node is not None:
+            try:
+                node.UpdateScreen(True)
+            except Exception:
+                pass
+
+    @Binder.binding_collection(
         Binder.BF_BindBool, COLLECTION, BINDING_PREFIX + "selected")
     def terminal_selected(self, index):
         # type: (object) -> bool
@@ -455,6 +495,12 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
         return self._slot_item_id_aux(BACKPACK_SEGMENT, index)
 
     @Binder.binding_collection(
+        Binder.BF_BindBool, BACKPACK_COLLECTION, slot_binding("backpack", "pattern_badge"))
+    def backpack_pattern_badge(self, index):
+        # type: (object) -> bool
+        return self._slot_pattern_badge(BACKPACK_SEGMENT, index)
+
+    @Binder.binding_collection(
         Binder.BF_BindBool, BACKPACK_COLLECTION, slot_binding("backpack", "selected"))
     def backpack_selected(self, index):
         # type: (object) -> bool
@@ -477,6 +523,12 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
     def hotbar_item_id_aux(self, index):
         # type: (object) -> int
         return self._slot_item_id_aux(HOTBAR_SEGMENT, index)
+
+    @Binder.binding_collection(
+        Binder.BF_BindBool, HOTBAR_COLLECTION, slot_binding("hotbar", "pattern_badge"))
+    def hotbar_pattern_badge(self, index):
+        # type: (object) -> bool
+        return self._slot_pattern_badge(HOTBAR_SEGMENT, index)
 
     @Binder.binding_collection(
         Binder.BF_BindBool, HOTBAR_COLLECTION, slot_binding("hotbar", "selected"))
@@ -537,7 +589,18 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
         entry = self._slot_entry(segment, index)
         if entry is None:
             return 0
-        return stack_size.id_aux(entry.key.name, entry.key.aux)
+        return pattern_preview.resolve_key_preview_id_aux(
+            entry.key, self.pattern_preview_active()
+        )[0]
+
+    def _slot_pattern_badge(self, segment, index):
+        # type: (tuple, object) -> bool
+        if self.slot_input.preview_cell("bag", self._slot_index(segment, index)):
+            return False
+        entry = self._slot_entry(segment, index)
+        if entry is None:
+            return False
+        return pattern_preview.is_key_previewed(entry.key, self.pattern_preview_active())
 
     def _slot_selected(self, segment, index):
         # type: (tuple, object) -> bool
@@ -787,10 +850,12 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
         if board is not None and self.slot_input.desktop:
             editing = self.slot_input.editing
             # 编辑搜索框时只忽略按下；松开照常记，否则在框里松开的 Shift 会一直卡着。
-            if key == getattr(board, "KEY_LSHIFT", None):
+            if key == getattr(board, "KEY_LSHIFT", None) or pattern_preview.is_shift_key(key):
                 if not (down and editing):
                     was_shift = self.slot_input.shift
                     self.slot_input.shift = down
+                    if was_shift != down:
+                        self._refresh_pattern_preview()
                     if was_shift and not down and self.list_view is not None:
                         self.list_view.refresh()
             elif key == getattr(board, "KEY_SPACE", None) and not (down and editing):
@@ -1086,7 +1151,16 @@ class TerminalListView(object):
         if not self.has_item(index):
             return 0
         key = self.rows[index].key
-        return stack_size.id_aux(key.name, key.aux)
+        active = bool(getattr(self.screen, "pattern_preview_active", lambda: False)())
+        return pattern_preview.resolve_key_preview_id_aux(key, active)[0]
+
+    def is_pattern_previewed(self, index):
+        # type: (object) -> bool
+        if not self.has_item(index):
+            return False
+        key = self.rows[index].key
+        active = bool(getattr(self.screen, "pattern_preview_active", lambda: False)())
+        return pattern_preview.is_key_previewed(key, active)
 
     def is_selected(self, index):
         # type: (object) -> bool
@@ -1326,8 +1400,8 @@ class TerminalListView(object):
         start = getattr(self, "_row_touch", None)
         end = slot_layout.click_rect(params)
         scroll = getattr(self, "_row_scroll", None)
-        if press and ((start and end and max(abs(start[i] - end[i]) for i in (0, 1)) > 5)
-                      or (scroll is not None and self._scroll_position() != scroll)):
+        moved = _touch_moved(start, end)
+        if press and (moved or (scroll is not None and self._scroll_position() != scroll)):
             self._row_press = None
             return
         long_key = self._take_long_press()

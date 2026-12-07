@@ -433,6 +433,7 @@ class CommandSource(object):
         "distance_ok",
         "session_id",
         "received_tick",
+        "client_origin",
     )
 
     def __init__(
@@ -443,6 +444,7 @@ class CommandSource(object):
         distance_ok=True,
         session_id="",
         received_tick=0,
+        client_origin=False,
     ):
         self.player_id = player_id
         self.device_ref = device_ref
@@ -450,6 +452,7 @@ class CommandSource(object):
         self.distance_ok = distance_ok
         self.session_id = session_id
         self.received_tick = received_tick
+        self.client_origin = bool(client_origin)
 
     def to_dict(self):
         # type: () -> dict
@@ -3405,16 +3408,24 @@ class DeviceInfoMessage(SyncMessage):
     """
 
     kind = MSG_DEVICE_INFO
-    __slots__ = ("device_id", "generation", "energy", "rows", "progress")
+    __slots__ = ("device_id", "generation", "energy", "rows", "progress", "pattern_outputs")
 
     FIELDS = ("kind", "device_id", "generation", "energy", "rows", "progress")
+    OPTIONAL_FIELDS = ("pattern_outputs",)
 
-    def __init__(self, device_id, generation, energy=None, rows=(), progress=None):
+    def __init__(self, device_id, generation, energy=None, rows=(), progress=None, pattern_outputs=None):
         self.device_id = device_id
         self.generation = generation
         self.energy = dict(energy) if energy is not None else None
         self.rows = [list(row) for row in rows]
         self.progress = progress
+        if pattern_outputs is not None:
+            self.pattern_outputs = dict(
+                (str(k), [str(v[0]), int(v[1]) if len(v) > 1 else 0])
+                for k, v in pattern_outputs.items()
+            )
+        else:
+            self.pattern_outputs = None
         if settings.DEBUG:
             self._validate(self.to_dict())
 
@@ -3444,10 +3455,19 @@ class DeviceInfoMessage(SyncMessage):
         if progress is not None and (isinstance(progress, bool) or not isinstance(progress, (int, float))
                                      or not 0 <= progress <= 1):
             raise ValueError("device_info.progress 必须是 0～1 或 None")
+        pat = data.get("pattern_outputs")
+        if pat is not None:
+            if not isinstance(pat, dict):
+                raise TypeError("device_info.pattern_outputs 必须是字典或 None")
+            for k, v in pat.items():
+                if not isinstance(k, _TEXT_TYPES) or not isinstance(v, (list, tuple)) or len(v) != 2:
+                    raise TypeError("device_info.pattern_outputs 条目必须是 str -> [item_id, aux]")
+                require_text(v[0], "device_info.pattern_outputs.item_id")
+                _require_count(v[1], "device_info.pattern_outputs.aux")
 
     def to_dict(self, descriptions=None):
         # type: (object) -> dict
-        return {
+        out = {
             "kind": self.kind,
             "device_id": self.device_id,
             "generation": self.generation,
@@ -3455,14 +3475,21 @@ class DeviceInfoMessage(SyncMessage):
             "rows": [list(row) for row in self.rows],
             "progress": self.progress,
         }
+        if self.pattern_outputs is not None:
+            out["pattern_outputs"] = dict((k, list(v)) for k, v in self.pattern_outputs.items())
+        return out
 
     @classmethod
     def from_dict(cls, data, descriptions=None):
         # type: (dict, object) -> DeviceInfoMessage
-        _require_fields(data, cls.FIELDS, "device_info")
+        if not isinstance(data, dict):
+            raise TypeError("device_info 必须是字典，得到 %r" % (type(data),))
+        allowed = cls.FIELDS + (cls.OPTIONAL_FIELDS if "pattern_outputs" in data else ())
+        _require_fields(data, allowed, "device_info")
         cls._validate(data)
         return cls(data["device_id"], data["generation"], energy=data["energy"],
-                   rows=data["rows"], progress=data["progress"])
+                   rows=data["rows"], progress=data["progress"],
+                   pattern_outputs=data.get("pattern_outputs"))
 
 
 def _build_sync_message_types(classes):

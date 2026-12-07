@@ -32,6 +32,9 @@ class NativeSlots(object):
         self.key = key
         self.primitives = primitives if primitives is not None else EngineItemPrimitives()
 
+    def size(self):
+        return int(self.primitives.container_size(self.key.dimension, self.key.as_tuple()) or 0)
+
     def read(self, slot):
         return self.primitives.container_item(self.key.dimension, self.key.as_tuple(), slot)
 
@@ -39,8 +42,14 @@ class NativeSlots(object):
         # 机器自己记了流水账的写入，不能当成外部漏斗塞进成品格再广播一遍。
         comp = self.primitives._container_comp()
         from ...common.resources.item_codec import with_engine_empty_values
+        payload = with_engine_empty_values(item)
+        if payload.get("enchantData") is None:
+            payload["enchantData"] = []
+        if payload.get("modEnchantData") is None:
+            payload["modEnchantData"] = []
+        payload.setdefault("showInHand", True)
         return bool(comp.SpawnItemToContainer(
-            engine_item_data(with_engine_empty_values(item)), slot,
+            engine_item_data(payload), slot,
             self.key.as_tuple(), self.key.dimension))
 
 
@@ -64,11 +73,22 @@ def shared_event_classes(events):
 
 def bind_production(binder, service, events=None):
     """界面通道接进 `ServerEventBinder` 的注册账：停机时随其余监听器一并注销。"""
+    import time
+
     if events is None:
         from ....tooldelta import events
     request, update = shared_event_classes(events)
     service.publish = lambda player, payload: update(payload).send(player)
-    binder.register(request, lambda event: service.receive(event.player_id, event.payload))
+    if getattr(service, "_clock", None) is None:
+        service._clock = time.time
+
+    def on_request(event):
+        try:
+            service.receive(getattr(event, "player_id", ""), getattr(event, "payload", None))
+        except Exception:
+            pass
+
+    binder.register(request, on_request)
 
 
 def _unknown_power(key):
@@ -108,6 +128,13 @@ class ProductionService(object):
         #: 玩家 -> 他开着界面的那台机器的位置。关界面、走远、拆机时清掉。
         self.watchers = {}
         self.publish = None
+        self._clock = None
+        self._last_request_at = {}
+
+    def on_player_leave(self, player_id):
+        if player_id:
+            self.watchers.pop(player_id, None)
+            self._last_request_at.pop(player_id, None)
 
     # -- 加载 ----------------------------------------------------------
 
@@ -256,7 +283,7 @@ class ProductionService(object):
         身份必须是注册表里那台设备的当前代次，玩家必须在交互距离内；对不上就不回。
         `watch` 是界面打开时登记，之后每 `PUSH_EVERY_TICKS` 推一次；按一次模式按钮就切一次。
         """
-        if not isinstance(payload, dict):
+        if not player or not isinstance(payload, dict):
             return
         action = payload.get("action")
         if action == "close":
@@ -264,6 +291,12 @@ class ProductionService(object):
             return
         if action not in ("watch", "mode"):
             return
+        if self._clock is not None:
+            now = float(self._clock())
+            prev = self._last_request_at.get(player)
+            if prev is not None and (now - prev) < 0.05:
+                return
+            self._last_request_at[player] = now
         try:
             ref = DeviceRef.from_dict(payload.get("device_ref"))
         except (KeyError, TypeError, ValueError, AttributeError):
@@ -282,10 +315,16 @@ class ProductionService(object):
         self._push(player, ref.node_key, status)
 
     def _near(self, player, key):
-        if engine_player_dimension(player) != key.dimension:
+        try:
+            if engine_player_dimension(player) != key.dimension:
+                return False
+            pos = engine_player_position(player)
+            if pos is None:
+                return False
+            center = tuple(value + 0.5 for value in key.as_tuple())
+            return bool(self.reach(center, pos))
+        except Exception:
             return False
-        center = tuple(value + 0.5 for value in key.as_tuple())
-        return bool(self.reach(center, engine_player_position(player)))
 
     def _push(self, player, key, status=""):
         machine = self.machines.get(key)

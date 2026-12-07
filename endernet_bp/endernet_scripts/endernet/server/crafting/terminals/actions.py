@@ -1423,7 +1423,8 @@ class TerminalActions(object):
             return error
         config = payload.get("config") or {}
         cell = payload.get("cell")
-        if (not isinstance(cell, INTEGER_TYPES) or not 0 <= cell < 9
+        if (isinstance(cell, bool) or not isinstance(cell, INTEGER_TYPES)
+                or not 0 <= cell < 9
                 or config.get("grid_revision") != grid.revision):
             return self._reject(command, Reason.STALE_VERSION, "原料格已变化")
         inventory, error = self.storage.inventory_endpoint_for(command, payload)
@@ -1438,7 +1439,7 @@ class TerminalActions(object):
             return self._reject(command, Reason.BAD_PARAMETER, "需要物品")
         if area == "bag":
             slot = payload.get("slot")
-            if not isinstance(slot, INTEGER_TYPES) or not 0 <= slot < 36:
+            if isinstance(slot, bool) or not isinstance(slot, INTEGER_TYPES) or not 0 <= slot < 36:
                 return self._reject(command, Reason.BAD_PARAMETER, "背包槽号无效")
             view = inventory.slot_view(slot)
             if view["version"] != payload.get("slot_version") or view["canonical"] != config.get("fingerprint"):
@@ -1448,7 +1449,7 @@ class TerminalActions(object):
             other = self.storage.network_endpoint()
         elif area == "grid":
             into = payload.get("into_slot")
-            if not isinstance(into, INTEGER_TYPES) or not 0 <= into < 9 or cell == into:
+            if isinstance(into, bool) or not isinstance(into, INTEGER_TYPES) or not 0 <= into < 9 or cell == into:
                 return self._reject(command, Reason.BAD_PARAMETER, "目标格无效")
             other = SlotView(adapter, into, "workbench:%s" % command.device_ref)
         else:
@@ -1867,8 +1868,15 @@ class TerminalActions(object):
             return self._receipt_result(command, taken)
         placed = endpoint.anchored_insert(op_id + ":in", target_anchor, taken.moved)
         if placed.moved < taken.moved:
+            # 源槽在 anchored_extract 取空时版本号会自增，回滚必须用最新槽版本锚，
+            # 否则会以 STALE_VERSION 拒绝退回而吞掉未放入目标槽的物品。
+            undo_anchor = SlotAnchor(
+                source_anchor.slot,
+                source_anchor.expected_key,
+                endpoint.slot_view(source_anchor.slot)["version"],
+            )
             undo = endpoint.anchored_insert(
-                op_id + ":undo", source_anchor, taken.moved - placed.moved
+                op_id + ":undo", undo_anchor, taken.moved - placed.moved
             )
             if undo.moved < taken.moved - placed.moved:
                 return CommandResult.blocked(

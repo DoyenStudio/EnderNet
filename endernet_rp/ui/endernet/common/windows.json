@@ -722,6 +722,7 @@
         "$item_count_binding|default": "#EnderNetItemList.item_count",
         "$item_hover_text_binding|default": "#EnderNetItemList.hover_text",
         "$item_id_aux_binding|default": "#EnderNetItemList.item_id_aux",
+        "$item_pattern_badge_binding|default": "#EnderNetPatternPreview.none",
         "$item_select_button|default": "#EnderNetItemList.select",
         "$item_selected_binding|default": "#EnderNetItemList.selected",
         "$item_visible_binding|default": "#EnderNetItemList.has_item",
@@ -772,6 +773,33 @@
                             "binding_condition": "always",
                             "binding_type": "collection",
                             "binding_name": "$item_id_aux_binding"
+                        }
+                    ]
+                }
+            },
+            {
+                "pattern_badge": {
+                    "type": "image",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        1,
+                        1
+                    ],
+                    "size": [
+                        7,
+                        7
+                    ],
+                    "layer": 3,
+                    "visible": false,
+                    "texture": "textures/endernet/items/encoded_template",
+                    "bindings": [
+                        {
+                            "binding_name_override": "#visible",
+                            "binding_collection_name": "$item_collection_name",
+                            "binding_condition": "always",
+                            "binding_type": "collection",
+                            "binding_name": "$item_pattern_badge_binding"
                         }
                     ]
                 }

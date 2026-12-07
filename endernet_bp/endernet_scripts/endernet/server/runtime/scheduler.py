@@ -60,14 +60,12 @@ def default_timer():
     """
     if _perf_counter is not None:
         return _perf_counter()
-    try:
-        import timeit
+    import time
 
-        return timeit.default_timer()
-    except ImportError:  # pragma: no cover - 网易沙箱走这条
-        import time
-
-        return time.time()
+    clock_fn = getattr(time, "clock", None)
+    if callable(clock_fn):
+        return clock_fn()
+    return time.time()
 
 
 class TaskKind(object):

@@ -178,7 +178,10 @@ class ProductionScreenTests(unittest.TestCase):
             bus_data = json.load(source)
         items_panel = main_controls(bus_data)["items"]
         children = dict((k.split("@", 1)[0], v) for entry in items_panel["controls"] for k, v in entry.items())
-        self.assertEqual(children["template_slots"]["$cell_overlay_ref"], "endernet_container_common.slot_hint_overlay")
+        self.assertIn(
+            children["template_slots"]["$cell_overlay_ref"],
+            ("endernet_container_common.slot_hint_overlay", "endernet_container_common.pattern_preview_slot_overlay"),
+        )
         self.assertEqual(children["template_slots"]["$slot_hint_texture"], "textures/endernet/ui/slot_hint_template")
         self.assertNotIn("$slot_hint_texture", children["return_slots"])
         tpl_indices = [node["$container_slot_index"] for node in all_controls(children["template_slots"])
@@ -192,7 +195,10 @@ class ProductionScreenTests(unittest.TestCase):
                   encoding="utf-8") as source:
             asm_data = json.load(source)
         templates = main_controls(asm_data)["templates"]
-        self.assertEqual(templates["$cell_overlay_ref"], "endernet_container_common.slot_hint_overlay")
+        self.assertIn(
+            templates["$cell_overlay_ref"],
+            ("endernet_container_common.slot_hint_overlay", "endernet_container_common.pattern_preview_slot_overlay"),
+        )
         self.assertEqual(templates["$slot_hint_texture"], "textures/endernet/ui/slot_hint_template")
 
 

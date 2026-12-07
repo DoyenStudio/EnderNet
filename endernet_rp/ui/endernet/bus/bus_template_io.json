@@ -5,7 +5,7 @@
         "controls": [
             {
                 "flying_item_renderer@common.flying_item_renderer": {
-                    "layer": 11,
+                    "layer": 30,
                     "size": [
                         0,
                         0
@@ -119,6 +119,9 @@
                                                     }
                                                 },
                                                 {
+                                                    "pattern_preview_btn@endernet_ui_common.container_pattern_preview_button": {}
+                                                },
+                                                {
                                                     "items": {
                                                         "type": "panel",
                                                         "offset": [
@@ -134,7 +137,7 @@
                                                             {
                                                                 "template_slots": {
                                                                     "type": "panel",
-                                                                    "$cell_overlay_ref": "endernet_container_common.slot_hint_overlay",
+                                                                    "$cell_overlay_ref": "endernet_container_common.pattern_preview_slot_overlay",
                                                                     "$slot_hint_texture": "textures/endernet/ui/slot_hint_template",
                                                                     "anchor_from": "top_middle",
                                                                     "anchor_to": "top_middle",
@@ -326,7 +329,7 @@
                                                                         162.0,
                                                                         18.0
                                                                     ],
-                                                                    "layer": 10,
+                                                                    "layer": 20,
                                                                     "texture": "textures/endernet/ui/slots_frame"
                                                                 }
                                                             },
@@ -339,7 +342,7 @@
                                                                         162.0,
                                                                         18.0
                                                                     ],
-                                                                    "layer": 10,
+                                                                    "layer": 20,
                                                                     "texture": "textures/endernet/ui/slots_frame"
                                                                 }
                                                             }

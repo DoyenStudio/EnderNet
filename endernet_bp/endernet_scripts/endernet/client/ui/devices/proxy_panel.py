@@ -36,6 +36,7 @@ from ...network_client import NetworkClient
 from ....common.protocol import MSG_DEVICE_INFO, MSG_ERROR, VIEW_DEVICE
 from ..device_status import model as device_status
 from ..device_status.bindings import DeviceStatusBindingsMixin
+from ..shared.pattern_preview import NativeBackpackPatternPreviewMixin
 from .info_gauges import DeviceInfoGauges
 
 #: 保活间隔：每这么多帧发一条 `keepalive`。
@@ -71,7 +72,7 @@ KEEPALIVE_FRAMES = 100
 SESSION_OPEN_GRACE_FRAMES = 60
 
 
-class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
+class ProxyPanelBase(NativeBackpackPatternPreviewMixin, DeviceStatusBindingsMixin, ToolDeltaScreen):
     """容器类设备屏的公共半边：认领身份、开会话、保活、收尾。
 
     `client` 与 `status` 必须是**类属性**：绑定写在类体里、跟着界面走，
@@ -121,6 +122,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
     def OnTicking(self):
         self._ticks += 1
+        self.tick_pattern_preview_backpack()
         self._tick_always()
         if self.client is None:
             # 身份还没到（或推送丢了）。**每帧只做一次字典查询**，很便宜；
@@ -137,6 +139,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         self._tick_extra()
 
     def OnDestroy(self):
+        self.reset_pattern_preview_shift()
         self._release()
 
     # -- 认领身份与会话 ------------------------------------------------
@@ -219,14 +222,16 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
             self._flush_screen()
 
     def _render_offline_info(self, reasons):
-        # type: (tuple) -> None
+        # type: (tuple) -> bool
         if not (self.INFO_POWER or self.INFO_PROGRESS or self.INFO_SUMMARY or self.INFO_ROWS):
-            return
+            return False
         self._info = None
         if not hasattr(self, "GetElement"):
-            return
+            return False
         if self._ensure_gauges().update(None):
             self._flush_screen()
+            return True
+        return False
 
     def _session_lost(self):
         # type: () -> bool
@@ -288,7 +293,8 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         if status is not None:
             status.mark_offline(reasons)
             self.status = status
-        self._render_offline_info(reasons)
+        if not self._render_offline_info(reasons):
+            self._notify_status_changed()
 
     def _keepalive(self):
         # type: () -> None

@@ -429,6 +429,7 @@ class DeviceLifecycle(object):
                         ChangeKind.LOADED, record.node_key, record.device_id, record.ref
                     )
                 )
+                changes.extend(self._neighbor_changes(record.node_key))
         for entry in block_entities or ():
             changes.extend(self._backfill_entry(chunk_key, entry))
         return changes

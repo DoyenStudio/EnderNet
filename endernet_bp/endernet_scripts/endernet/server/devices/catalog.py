@@ -292,7 +292,7 @@ class DeviceCatalog(object):
             return ConnectionVerdict(False, "unknown_device", device_id)
 
         definition = self.definitions.get(controller_device_id)
-        if definition.category != "controller":
+        if definition.controller_tier is None:
             return ConnectionVerdict(
                 False,
                 "not_a_controller",

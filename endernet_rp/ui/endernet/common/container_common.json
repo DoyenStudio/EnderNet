@@ -320,6 +320,92 @@
         "layer": 3,
         "texture": "$slot_hint_texture"
     },
+    "pattern_preview_slot_overlay": {
+        "type": "panel",
+        "$preview_collection_name|default": "netease_container",
+        "$preview_visible_binding|default": "#EnderNetPatternPreview.slot_visible",
+        "$preview_id_aux_binding|default": "#EnderNetPatternPreview.slot_id_aux",
+        "size": [18, 18],
+        "layer": 12,
+        "controls": [
+            {
+                "hint@endernet_container_common.slot_hint_overlay": {}
+            },
+            {
+                "cover": {
+                    "type": "panel",
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "size": [16, 16],
+                    "layer": 12,
+                    "bindings": [
+                        {
+                            "binding_type": "collection",
+                            "binding_collection_name": "$preview_collection_name",
+                            "binding_condition": "always",
+                            "binding_name": "$preview_visible_binding",
+                            "binding_name_override": "#visible"
+                        }
+                    ],
+                    "controls": [
+                        {
+                            "bg": {
+                                "type": "image",
+                                "anchor_from": "center",
+                                "anchor_to": "center",
+                                "size": [16, 16],
+                                "layer": 1,
+                                "texture": "textures/endernet/ui/container_item_slot_inner"
+                            }
+                        },
+                        {
+                            "item": {
+                                "type": "custom",
+                                "renderer": "inventory_item_renderer",
+                                "size": [16, 16],
+                                "layer": 2,
+                                "property_bag": {
+                                    "#item_id_aux": 0
+                                },
+                                "bindings": [
+                                    {
+                                        "binding_type": "collection",
+                                        "binding_collection_name": "$preview_collection_name",
+                                        "binding_condition": "always",
+                                        "binding_name": "$preview_id_aux_binding",
+                                        "binding_name_override": "#item_id_aux"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "badge": {
+                                "type": "image",
+                                "anchor_from": "top_left",
+                                "anchor_to": "top_left",
+                                "offset": [0, 0],
+                                "size": [7, 7],
+                                "layer": 3,
+                                "texture": "textures/endernet/items/encoded_template"
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "pattern_preview_inv_overlay@endernet_container_common.pattern_preview_slot_overlay": {
+        "$slot_hint_texture": "",
+        "$preview_collection_name": "inventory_items",
+        "$preview_visible_binding": "#EnderNetPatternPreview.inv_visible",
+        "$preview_id_aux_binding": "#EnderNetPatternPreview.inv_id_aux"
+    },
+    "pattern_preview_hotbar_overlay@endernet_container_common.pattern_preview_slot_overlay": {
+        "$slot_hint_texture": "",
+        "$preview_collection_name": "hotbar_items",
+        "$preview_visible_binding": "#EnderNetPatternPreview.hotbar_visible",
+        "$preview_id_aux_binding": "#EnderNetPatternPreview.hotbar_id_aux"
+    },
     "custom_slot": {
         "type": "panel",
         "$cell_overlay_image": "",
@@ -663,10 +749,12 @@
         }
     },
     "grid_item_for_hotbar@endernet_container_common.container_item": {
-        "$item_collection_name": "hotbar_items"
+        "$item_collection_name": "hotbar_items",
+        "$cell_overlay_ref": "endernet_container_common.pattern_preview_hotbar_overlay"
     },
     "grid_item_for_inventory@endernet_container_common.container_item": {
-        "$item_collection_name": "inventory_items"
+        "$item_collection_name": "inventory_items",
+        "$cell_overlay_ref": "endernet_container_common.pattern_preview_inv_overlay"
     },
     "hotbar_grid_template": {
         "type": "grid",
@@ -738,7 +826,7 @@
                         162.0,
                         18.0
                     ],
-                    "layer": 10,
+                    "layer": 20,
                     "texture": "textures/endernet/ui/slots_frame"
                 }
             }
@@ -787,7 +875,7 @@
                         "100%sm+0px",
                         "100%sm+0px"
                     ],
-                    "layer": 10,
+                    "layer": 20,
                     "texture": "textures/endernet/ui/slots_frame"
                 }
             }

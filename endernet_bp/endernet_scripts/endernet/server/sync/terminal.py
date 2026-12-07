@@ -73,6 +73,7 @@ from ...common.protocol import (
     MSG_SESSION_CLOSE,
     MSG_SESSION_OPEN,
     MSG_SNAPSHOT_REQUEST,
+    VIEW_DEVICE,
     VIEW_ITEM,
     VIEW_ORDER,
 )
@@ -145,6 +146,32 @@ ORDER_ACTIONS = {
     # （网络未获准时预览会被拒）——那是记录在案的后果，不是意外。
     "preview_request": ("preview_request", (("key", "target"), ("count", "amount"))),
     "preview_cancel": ("preview_cancel", ()),
+}
+
+#: 客户端允许通过 `MSG_COMMAND` 发起的动作白名单（按 `session.view_kind` 严格隔离）。
+#: 内部存储原语（`insert` / `extract` / `reserve` / `release` / `mount` / `unmount` /
+#: `port_stage` / `port_dispatch` / `port_clear` / `snapshot` 等）**永远不得出现在此表**。
+_VIEW_ITEM_ACTIONS = frozenset((
+    "inv_take", "inv_put", "inv_split", "inv_merge", "inv_swap", "inv_quick_move",
+    "slot_click", "slot_batch", "grid_move", "cursor_return", "cursor_drop",
+    "craft_import", "craft_take", "craft_clear", "craft_fill",
+    "template_mode", "template_cell_put", "template_import",
+    "template_universal_import", "template_mei_import",
+    "template_cell_clear", "template_clear", "template_cell_count",
+    "template_encode", "template_input_put", "template_input_take",
+    "template_output_take",
+    "order_submit", "preview_request", "preview_cancel",
+))
+_VIEW_ORDER_ACTIONS = frozenset((
+    "order_cancel", "order_submit", "preview_request", "preview_cancel",
+))
+_VIEW_DEVICE_ACTIONS = frozenset((
+    "port_configure",
+))
+CLIENT_ACTIONS_BY_VIEW = {
+    VIEW_ITEM: _VIEW_ITEM_ACTIONS,
+    VIEW_ORDER: _VIEW_ORDER_ACTIONS,
+    VIEW_DEVICE: _VIEW_DEVICE_ACTIONS,
 }
 
 # -- 运行时变化导致的注销原因 ----------------------------------------------
@@ -1047,6 +1074,17 @@ class TerminalSyncHub(object):
         表现为「按了一次之后这个界面再也发不出命令」。
         """
         self.stats["commands"] += 1
+        allowed_actions = CLIENT_ACTIONS_BY_VIEW.get(session.view_kind, frozenset())
+        if message.action not in allowed_actions:
+            self.stats["command_rejected"] += 1
+            refused = CommandResult.rejected(
+                message.request_id,
+                [BlockReason(Reason.UNSUPPORTED, u"当前视图不支持动作 %r" % (message.action,))],
+            )
+            self._send(
+                session, CommandResultMessage(message.request_id, refused.to_dict())
+            )
+            return None
         payload = dict(message.payload())
         # **`port_configure` 有意留在 `STORAGE`，不改成 `CONFIGURE`。**
         # 两张表的分工是「按内容归属路由」：只有工厂那几条要换服务。
@@ -1077,6 +1115,7 @@ class TerminalSyncHub(object):
                 distance_ok=True,
                 session_id=session.session_id,
                 received_tick=frame or 0,
+                client_origin=True,
             ),
             payload=payload,
             topology_version=None,

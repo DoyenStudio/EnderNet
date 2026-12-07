@@ -9,8 +9,6 @@ from collections import deque
 from copy import deepcopy
 from functools import partial
 
-import mod.client.extraClientApi as clientApi
-
 from .....tooldelta.api.client.tips import SetPopupNotice
 from .....tooldelta.api.common import ExecLater
 from .....tooldelta.events.basic import ClientEvent
@@ -19,6 +17,11 @@ from .....tooldelta.ui import RegistToolDeltaScreen, SCREEN_BASE_PATH, ToolDelta
 from ..shared import slot_layout
 from ..shared.button_utils import button_content_paths
 from .config import save_config
+
+
+def _client_api():
+    import mod.client.extraClientApi as clientApi
+    return clientApi
 
 
 UI_DEFINITION = "endernet_universal_importer.main"
@@ -51,26 +54,47 @@ class ImporterPopScreenAfterEvent(ClientEvent):
     name = "PopScreenAfterClientEvent"
 
 
+_SCREEN_CHANGE_EVENTS = (
+    ImporterPushScreenEvent,
+    ImporterPopScreenAfterEvent,
+    ScreenSizeChangedClientEvent,
+)
+_BOUND_LISTENERS = []
+
+
 def _on_screen_changed(event):
-    # type: (ImporterPushScreenEvent | ImporterPopScreenAfterEvent | ScreenSizeChangedClientEvent) -> None
-    # 静态监听不随 ToolDeltaScreen.OnDeactive 暂停；仅维护悬浮层，不遍历控件。
     if _OPEN_SCREEN is not None and not _OPEN_SCREEN.closed:
         _OPEN_SCREEN._on_screen_changed()
 
 
-@ImporterPushScreenEvent.Listen()
-def _on_push_screen(event):
-    _on_screen_changed(event)
+def _bind_screen_listeners():
+    if _BOUND_LISTENERS:
+        return
+    try:
+        from .....tooldelta.events.event_bus import GetMCClientEventBus
+        bus = GetMCClientEventBus()
+    except Exception:
+        return
+    for evt_cls in _SCREEN_CHANGE_EVENTS:
+        bus.ListenEvent(evt_cls, 0)(_on_screen_changed)
+        _BOUND_LISTENERS.append((evt_cls, _on_screen_changed))
 
 
-@ImporterPopScreenAfterEvent.Listen()
-def _on_pop_screen(event):
-    _on_screen_changed(event)
-
-
-@ScreenSizeChangedClientEvent.Listen()
-def _on_screen_size_changed(event):
-    _on_screen_changed(event)
+def _unbind_screen_listeners():
+    if not _BOUND_LISTENERS:
+        return
+    try:
+        from .....tooldelta.events.event_bus import GetMCClientEventBus
+        bus = GetMCClientEventBus()
+    except Exception:
+        _BOUND_LISTENERS[:] = []
+        return
+    for evt_cls, cb in list(_BOUND_LISTENERS):
+        try:
+            bus._dyn_unlisten(evt_cls, cb, 0)
+        except Exception:
+            pass
+    _BOUND_LISTENERS[:] = []
 
 
 def open_universal_importer():
@@ -121,6 +145,7 @@ class UniversalImporterScreen(ToolDeltaScreen):
     def OnCreate(self):
         global _OPEN_SCREEN
         _OPEN_SCREEN = self
+        _bind_screen_listeners()
         self.base.SetIsHud(1)
         # CreateUI 挂在 HUD 下，推入普通屏后可能不绘制；实际面板挂到栈顶屏。
         self.base.SetScreenVisible(False)
@@ -167,7 +192,7 @@ class UniversalImporterScreen(ToolDeltaScreen):
             ExecLater(0.05, self._raise_after_screen_change)
 
     def _raise_overlay(self):
-        source = clientApi.GetTopUINode()
+        source = _client_api().GetTopUINode()
         if source is None or source is self.base:
             return False
         if self._view_host is not None and self._view_host.base is source and self._view_alive():
@@ -275,8 +300,8 @@ class UniversalImporterScreen(ToolDeltaScreen):
         if self.closed or not self.selecting or not self._view_alive():
             return
         self._clear_sections()
-        source = clientApi.GetTopUINode()
-        source_name = clientApi.GetTopUI()
+        source = _client_api().GetTopUINode()
+        source_name = _client_api().GetTopUI()
         if source is self.base:
             source = None
         if source is not None:
@@ -319,7 +344,7 @@ class UniversalImporterScreen(ToolDeltaScreen):
     def _create_section_batch(self, generation):
         if generation != self._section_generation or self.closed or not self.selecting:
             return
-        if clientApi.GetTopUINode() is not self._source or not self._view_alive():
+        if _client_api().GetTopUINode() is not self._source or not self._view_alive():
             self._on_screen_changed()
             return
         origin = self._view_root.GetRootPos()
@@ -364,7 +389,7 @@ class UniversalImporterScreen(ToolDeltaScreen):
         if self.closed or not self.selecting:
             return
         # 点击只复核对应的单个控件，不重新遍历整屏。
-        if clientApi.GetTopUINode() is not self._source:
+        if _client_api().GetTopUINode() is not self._source:
             self._on_screen_changed()
             return
         entry = self._sections.get(path)
@@ -428,6 +453,7 @@ class UniversalImporterScreen(ToolDeltaScreen):
         self._cancel_section_batches()
         if _OPEN_SCREEN is self:
             _OPEN_SCREEN = None
+            _unbind_screen_listeners()
         self._draft.clear()
         self._selection_order = []
         self._source = None

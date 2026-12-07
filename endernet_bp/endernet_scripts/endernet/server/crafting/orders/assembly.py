@@ -15,11 +15,13 @@ from .jobs import StepStatus
 
 
 class AssemblyChamberExecution(object):
-    def __init__(self, on_changed=None):
-        # type: (object) -> None
+    def __init__(self, on_changed=None, verify_recipe=None):
+        # type: (object, object) -> None
         # 跨网络共用 PatternStore 上的这份所有权，防止拓扑迁移后混用槽位。
         self.leases = {}
         self.on_changed = on_changed
+        #: `(PatternDefinition) -> BlockReason | None`：按服务端配方源复核合成样板。
+        self.verify_recipe = verify_recipe
 
     def is_working(self, ref):
         # type: (object) -> bool
@@ -43,10 +45,11 @@ class AssemblyChamberExecution(object):
     def release(self, instance):
         # type: (object) -> None
         state = instance.assembly
-        if state and self.leases.get(state["holder"]) == instance.execution_id:
-            self.leases.pop(state["holder"], None)
+        holder = state.get("holder") if isinstance(state, dict) else None
+        if holder and self.leases.get(holder) == instance.execution_id:
+            self.leases.pop(holder, None)
             if self.on_changed is not None:
-                self.on_changed(state["holder"])
+                self.on_changed(holder)
 
     def advance(self, executor, order, instance, tick):
         # type: (object, object, object, int) -> tuple
@@ -112,6 +115,10 @@ class AssemblyChamberExecution(object):
 
     def _prepare(self, adapter, definition, holder):
         # type: (object, object, str) -> tuple
+        if self.verify_recipe is not None:
+            recipe_blocker = self.verify_recipe(definition)
+            if recipe_blocker is not None:
+                return None, recipe_blocker
         rows = []
         ordered = definition.is_ordered()
         for item in definition.inputs:

@@ -5,7 +5,7 @@
         "controls": [
             {
                 "flying_item_renderer@common.flying_item_renderer": {
-                    "layer": 11,
+                    "layer": 30,
                     "size": [
                         0,
                         0
@@ -104,12 +104,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                          62,
-                                                          22
+                                                            62,
+                                                            22
                                                         ],
                                                         "size": [
-                                                          13,
-                                                          84
+                                                            13,
+                                                            84
                                                         ],
                                                         "layer": 2,
                                                         "color": [
@@ -126,21 +126,21 @@
                                                                     "anchor_from": "top_left",
                                                                     "anchor_to": "top_left",
                                                                     "offset": [
-                                                                      3,
-                                                                      16
+                                                                        3,
+                                                                        16
                                                                     ],
                                                                     "size": [
-                                                                      7,
-                                                                      8
+                                                                        7,
+                                                                        8
                                                                     ],
                                                                     "clip_direction": "left",
                                                                     "clip_ratio": 0.0,
                                                                     "texture": "textures/ui/arrow_left_white",
                                                                     "tiled": false,
                                                                     "color": [
-                                                                      0.271,
-                                                                      0.282,
-                                                                      0.353
+                                                                        0.271,
+                                                                        0.282,
+                                                                        0.353
                                                                     ],
                                                                     "fill": true,
                                                                     "layer": 3
@@ -152,151 +152,151 @@
                                                                     "anchor_from": "top_left",
                                                                     "anchor_to": "top_left",
                                                                     "offset": [
-                                                                      3,
-                                                                      67
+                                                                        3,
+                                                                        67
                                                                     ],
                                                                     "size": [
-                                                                      7,
-                                                                      8
+                                                                        7,
+                                                                        8
                                                                     ],
                                                                     "clip_direction": "left",
                                                                     "clip_ratio": 0.0,
                                                                     "texture": "textures/ui/arrow_right_white",
                                                                     "tiled": false,
                                                                     "color": [
-                                                                      0.212,
-                                                                      0.384,
-                                                                      0.447
+                                                                        0.212,
+                                                                        0.384,
+                                                                        0.447
                                                                     ],
                                                                     "fill": true,
                                                                     "layer": 3
                                                                 }
                                                             },
                                                             {
-                                                              "pipe_in_bg": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.624,
-                                                                  0.643,
-                                                                  0.698
-                                                                ],
-                                                                "controls": [
-                                                                  {
-                                                                    "rail_t": {
-                                                                      "anchor_from": "top_left",
-                                                                      "anchor_to": "top_left",
-                                                                      "color": [
-                                                                        0.431,
-                                                                        0.451,
-                                                                        0.51
-                                                                      ],
-                                                                      "layer": 1,
-                                                                      "size": [
-                                                                        "100%",
-                                                                        1
-                                                                      ],
-                                                                      "texture": "textures/ui/white_background",
-                                                                      "tiled": true,
-                                                                      "type": "image"
-                                                                    }
-                                                                  },
-                                                                  {
-                                                                    "rail_b": {
-                                                                      "anchor_from": "bottom_left",
-                                                                      "anchor_to": "bottom_left",
-                                                                      "color": [
-                                                                        0.431,
-                                                                        0.451,
-                                                                        0.51
-                                                                      ],
-                                                                      "layer": 1,
-                                                                      "size": [
-                                                                        "100%",
-                                                                        1
-                                                                      ],
-                                                                      "texture": "textures/ui/white_background",
-                                                                      "tiled": true,
-                                                                      "type": "image"
-                                                                    }
-                                                                  }
-                                                                ],
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  0,
-                                                                  14
-                                                                ],
-                                                                "size": [
-                                                                  13,
-                                                                  12
-                                                                ],
-                                                                "texture": "textures/ui/white_background",
-                                                                "tiled": true,
-                                                                "type": "image"
-                                                              }
+                                                                "pipe_in_bg": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.624,
+                                                                        0.643,
+                                                                        0.698
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "rail_t": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.431,
+                                                                                    0.451,
+                                                                                    0.51
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    1
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "rail_b": {
+                                                                                "anchor_from": "bottom_left",
+                                                                                "anchor_to": "bottom_left",
+                                                                                "color": [
+                                                                                    0.431,
+                                                                                    0.451,
+                                                                                    0.51
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    1
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        0,
+                                                                        14
+                                                                    ],
+                                                                    "size": [
+                                                                        13,
+                                                                        12
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
                                                             },
                                                             {
-                                                              "pipe_out_bg": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.624,
-                                                                  0.643,
-                                                                  0.698
-                                                                ],
-                                                                "controls": [
-                                                                  {
-                                                                    "rail_t": {
-                                                                      "anchor_from": "top_left",
-                                                                      "anchor_to": "top_left",
-                                                                      "color": [
-                                                                        0.431,
-                                                                        0.451,
-                                                                        0.51
-                                                                      ],
-                                                                      "layer": 1,
-                                                                      "size": [
-                                                                        "100%",
-                                                                        1
-                                                                      ],
-                                                                      "texture": "textures/ui/white_background",
-                                                                      "tiled": true,
-                                                                      "type": "image"
-                                                                    }
-                                                                  },
-                                                                  {
-                                                                    "rail_b": {
-                                                                      "anchor_from": "bottom_left",
-                                                                      "anchor_to": "bottom_left",
-                                                                      "color": [
-                                                                        0.431,
-                                                                        0.451,
-                                                                        0.51
-                                                                      ],
-                                                                      "layer": 1,
-                                                                      "size": [
-                                                                        "100%",
-                                                                        1
-                                                                      ],
-                                                                      "texture": "textures/ui/white_background",
-                                                                      "tiled": true,
-                                                                      "type": "image"
-                                                                    }
-                                                                  }
-                                                                ],
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  0,
-                                                                  65
-                                                                ],
-                                                                "size": [
-                                                                  13,
-                                                                  12
-                                                                ],
-                                                                "texture": "textures/ui/white_background",
-                                                                "tiled": true,
-                                                                "type": "image"
-                                                              }
+                                                                "pipe_out_bg": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.624,
+                                                                        0.643,
+                                                                        0.698
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "rail_t": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.431,
+                                                                                    0.451,
+                                                                                    0.51
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    1
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "rail_b": {
+                                                                                "anchor_from": "bottom_left",
+                                                                                "anchor_to": "bottom_left",
+                                                                                "color": [
+                                                                                    0.431,
+                                                                                    0.451,
+                                                                                    0.51
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    1
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        0,
+                                                                        65
+                                                                    ],
+                                                                    "size": [
+                                                                        13,
+                                                                        12
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
                                                             }
                                                         ],
                                                         "alpha": 0
@@ -307,12 +307,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                          13,
-                                                          39
+                                                            13,
+                                                            39
                                                         ],
                                                         "size": [
-                                                          44,
-                                                          54
+                                                            44,
+                                                            54
                                                         ],
                                                         "layer": 4
                                                     }
@@ -323,12 +323,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                          78,
-                                                          34
+                                                            78,
+                                                            34
                                                         ],
                                                         "size": [
-                                                          87,
-                                                          16
+                                                            87,
+                                                            16
                                                         ],
                                                         "layer": 4,
                                                         "controls": [
@@ -369,12 +369,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                          78,
-                                                          94
+                                                            78,
+                                                            94
                                                         ],
                                                         "size": [
-                                                          87,
-                                                          10
+                                                            87,
+                                                            10
                                                         ],
                                                         "layer": 4,
                                                         "controls": [
@@ -431,12 +431,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                          78,
-                                                          58
+                                                            78,
+                                                            58
                                                         ],
                                                         "size": [
-                                                          18,
-                                                          18
+                                                            18,
+                                                            18
                                                         ],
                                                         "button_mappings": [],
                                                         "default_control": "default",
@@ -455,657 +455,657 @@
                                                     }
                                                 },
                                                 {
-                                                  "workbay_frame": {
-                                                    "anchor_from": "top_left",
-                                                    "anchor_to": "top_left",
-                                                    "controls": [
-                                                      {
-                                                        "bg": {
-                                                          "color": [
-                                                            0.737,
-                                                            0.753,
-                                                            0.792
-                                                          ],
-                                                          "layer": 0,
-                                                          "size": [
-                                                            "100%",
-                                                            "100%"
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "edge_top": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            0.518,
-                                                            0.533,
-                                                            0.588
-                                                          ],
-                                                          "layer": 1,
-                                                          "size": [
-                                                            "100%",
-                                                            1
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "edge_left": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            0.549,
-                                                            0.565,
-                                                            0.62
-                                                          ],
-                                                          "layer": 1,
-                                                          "size": [
-                                                            1,
-                                                            "100%"
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "edge_bottom": {
-                                                          "anchor_from": "bottom_left",
-                                                          "anchor_to": "bottom_left",
-                                                          "color": [
-                                                            0.906,
-                                                            0.918,
-                                                            0.949
-                                                          ],
-                                                          "layer": 1,
-                                                          "size": [
-                                                            "100%",
-                                                            1
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "edge_right": {
-                                                          "anchor_from": "top_right",
-                                                          "anchor_to": "top_right",
-                                                          "color": [
-                                                            0.89,
-                                                            0.902,
-                                                            0.933
-                                                          ],
-                                                          "layer": 1,
-                                                          "size": [
-                                                            1,
-                                                            "100%"
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      }
-                                                    ],
-                                                    "layer": 1,
-                                                    "offset": [
-                                                      5,
-                                                      19
-                                                    ],
-                                                    "size": [
-                                                      166,
-                                                      90
-                                                    ],
-                                                    "type": "panel"
-                                                  }
-                                                },
-                                                {
-                                                  "tank_bay_panel": {
-                                                    "anchor_from": "top_left",
-                                                    "anchor_to": "top_left",
-                                                    "controls": [
-                                                      {
-                                                        "tank_card_bg": {
-                                                          "layer": 0,
-                                                          "size": [
-                                                            "100%",
-                                                            "100%"
-                                                          ],
-                                                          "texture": "textures/endernet/ui/background_panel_2_flat",
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "tank_header": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            0.282,
-                                                            0.278,
-                                                            0.353
-                                                          ],
-                                                          "controls": [
+                                                    "workbay_frame": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "controls": [
                                                             {
-                                                              "cache_tag": {
-                                                                "anchor_from": "left_middle",
-                                                                "anchor_to": "left_middle",
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  3,
-                                                                  0
-                                                                ],
-                                                                "size": [
-                                                                  25,
-                                                                  5
-                                                                ],
-                                                                "texture": "textures/endernet/ui/text_ps2_cache",
-                                                                "type": "image"
-                                                              }
+                                                                "bg": {
+                                                                    "color": [
+                                                                        0.737,
+                                                                        0.753,
+                                                                        0.792
+                                                                    ],
+                                                                    "layer": 0,
+                                                                    "size": [
+                                                                        "100%",
+                                                                        "100%"
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
                                                             },
                                                             {
-                                                              "port_icon": {
-                                                                "anchor_from": "right_middle",
-                                                                "anchor_to": "right_middle",
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  -3,
-                                                                  0
-                                                                ],
-                                                                "size": [
-                                                                  10,
-                                                                  10
-                                                                ],
-                                                                "texture": "textures/endernet/devices/bus_fluid_input_all",
-                                                                "type": "image"
-                                                              }
+                                                                "edge_top": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.518,
+                                                                        0.533,
+                                                                        0.588
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "size": [
+                                                                        "100%",
+                                                                        1
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "edge_left": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.549,
+                                                                        0.565,
+                                                                        0.62
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "size": [
+                                                                        1,
+                                                                        "100%"
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "edge_bottom": {
+                                                                    "anchor_from": "bottom_left",
+                                                                    "anchor_to": "bottom_left",
+                                                                    "color": [
+                                                                        0.906,
+                                                                        0.918,
+                                                                        0.949
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "size": [
+                                                                        "100%",
+                                                                        1
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "edge_right": {
+                                                                    "anchor_from": "top_right",
+                                                                    "anchor_to": "top_right",
+                                                                    "color": [
+                                                                        0.89,
+                                                                        0.902,
+                                                                        0.933
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "size": [
+                                                                        1,
+                                                                        "100%"
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
                                                             }
-                                                          ],
-                                                          "layer": 1,
-                                                          "offset": [
-                                                            1,
-                                                            1
-                                                          ],
-                                                          "size": [
-                                                            52,
-                                                            13
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "tank_slot_frame": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            0.322,
-                                                            0.329,
-                                                            0.408
-                                                          ],
-                                                          "layer": 1,
-                                                          "offset": [
-                                                            4,
-                                                            16
-                                                          ],
-                                                          "size": [
-                                                            46,
-                                                            56
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "tank_footer": {
-                                                          "anchor_from": "bottom_middle",
-                                                          "anchor_to": "bottom_middle",
-                                                          "color": [
-                                                            0.275,
-                                                            0.282,
-                                                            0.345
-                                                          ],
-                                                          "font_scale_factor": 0.8,
-                                                          "font_type": "default",
-                                                          "layer": 2,
-                                                          "offset": [
-                                                            0,
-                                                            -2
-                                                          ],
-                                                          "text": "流体缓存",
-                                                          "text_alignment": "center",
-                                                          "type": "label"
-                                                        }
-                                                      }
-                                                    ],
-                                                    "layer": 2,
-                                                    "offset": [
-                                                      8,
-                                                      22
-                                                    ],
-                                                    "size": [
-                                                      54,
-                                                      84
-                                                    ],
-                                                    "type": "panel"
-                                                  }
+                                                        ],
+                                                        "layer": 1,
+                                                        "offset": [
+                                                            5,
+                                                            19
+                                                        ],
+                                                        "size": [
+                                                            166,
+                                                            90
+                                                        ],
+                                                        "type": "panel"
+                                                    }
                                                 },
                                                 {
-                                                  "tank_ruler_overlay": {
-                                                    "anchor_from": "top_left",
-                                                    "anchor_to": "top_left",
-                                                    "controls": [
-                                                      {
-                                                        "tick_75": {
-                                                          "alpha": 0.6,
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            1,
-                                                            1,
-                                                            1
-                                                          ],
-                                                          "layer": 1,
-                                                          "offset": [
-                                                            3,
-                                                            12
-                                                          ],
-                                                          "size": [
-                                                            4,
-                                                            1
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "tick_50": {
-                                                          "alpha": 0.85,
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            1,
-                                                            1,
-                                                            1
-                                                          ],
-                                                          "layer": 1,
-                                                          "offset": [
-                                                            1,
-                                                            25
-                                                          ],
-                                                          "size": [
-                                                            6,
-                                                            1
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      },
-                                                      {
-                                                        "tick_25": {
-                                                          "alpha": 0.6,
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "color": [
-                                                            1,
-                                                            1,
-                                                            1
-                                                          ],
-                                                          "layer": 1,
-                                                          "offset": [
-                                                            3,
-                                                            38
-                                                          ],
-                                                          "size": [
-                                                            4,
-                                                            1
-                                                          ],
-                                                          "texture": "textures/ui/white_background",
-                                                          "tiled": true,
-                                                          "type": "image"
-                                                        }
-                                                      }
-                                                    ],
-                                                    "layer": 12,
-                                                    "offset": [
-                                                      49,
-                                                      41
-                                                    ],
-                                                    "size": [
-                                                      7,
-                                                      50
-                                                    ],
-                                                    "type": "panel"
-                                                  }
-                                                },
-                                                {
-                                                  "right_deck_cards": {
-                                                    "anchor_from": "top_left",
-                                                    "anchor_to": "top_left",
-                                                    "controls": [
-                                                      {
-                                                        "ext_card": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "controls": [
+                                                    "tank_bay_panel": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "controls": [
                                                             {
-                                                              "card_bg": {
-                                                                "layer": 0,
-                                                                "size": [
-                                                                  "100%",
-                                                                  "100%"
-                                                                ],
-                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
-                                                                "type": "image"
-                                                              }
+                                                                "tank_card_bg": {
+                                                                    "layer": 0,
+                                                                    "size": [
+                                                                        "100%",
+                                                                        "100%"
+                                                                    ],
+                                                                    "texture": "textures/endernet/ui/background_panel_2_flat",
+                                                                    "type": "image"
+                                                                }
                                                             },
                                                             {
-                                                              "hdr": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.282,
-                                                                  0.278,
-                                                                  0.353
-                                                                ],
-                                                                "controls": [
-                                                                  {
-                                                                    "ext_tag": {
-                                                                      "anchor_from": "left_middle",
-                                                                      "anchor_to": "left_middle",
-                                                                      "layer": 1,
-                                                                      "offset": [
+                                                                "tank_header": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.282,
+                                                                        0.278,
+                                                                        0.353
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "cache_tag": {
+                                                                                "anchor_from": "left_middle",
+                                                                                "anchor_to": "left_middle",
+                                                                                "layer": 1,
+                                                                                "offset": [
+                                                                                    3,
+                                                                                    0
+                                                                                ],
+                                                                                "size": [
+                                                                                    25,
+                                                                                    5
+                                                                                ],
+                                                                                "texture": "textures/endernet/ui/text_ps2_cache",
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "port_icon": {
+                                                                                "anchor_from": "right_middle",
+                                                                                "anchor_to": "right_middle",
+                                                                                "layer": 1,
+                                                                                "offset": [
+                                                                                    -3,
+                                                                                    0
+                                                                                ],
+                                                                                "size": [
+                                                                                    10,
+                                                                                    10
+                                                                                ],
+                                                                                "texture": "textures/endernet/devices/bus_fluid_input_all",
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        1,
+                                                                        1
+                                                                    ],
+                                                                    "size": [
+                                                                        52,
+                                                                        13
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "tank_slot_frame": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        0.322,
+                                                                        0.329,
+                                                                        0.408
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        4,
+                                                                        16
+                                                                    ],
+                                                                    "size": [
+                                                                        46,
+                                                                        56
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "tank_footer": {
+                                                                    "anchor_from": "bottom_middle",
+                                                                    "anchor_to": "bottom_middle",
+                                                                    "color": [
+                                                                        0.275,
+                                                                        0.282,
+                                                                        0.345
+                                                                    ],
+                                                                    "font_scale_factor": 0.8,
+                                                                    "font_type": "default",
+                                                                    "layer": 2,
+                                                                    "offset": [
+                                                                        0,
+                                                                        -2
+                                                                    ],
+                                                                    "text": "流体缓存",
+                                                                    "text_alignment": "center",
+                                                                    "type": "label"
+                                                                }
+                                                            }
+                                                        ],
+                                                        "layer": 2,
+                                                        "offset": [
+                                                            8,
+                                                            22
+                                                        ],
+                                                        "size": [
+                                                            54,
+                                                            84
+                                                        ],
+                                                        "type": "panel"
+                                                    }
+                                                },
+                                                {
+                                                    "tank_ruler_overlay": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "controls": [
+                                                            {
+                                                                "tick_75": {
+                                                                    "alpha": 0.6,
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        1,
+                                                                        1,
+                                                                        1
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
                                                                         3,
-                                                                        0
-                                                                      ],
-                                                                      "size": [
-                                                                        15,
-                                                                        5
-                                                                      ],
-                                                                      "texture": "textures/endernet/ui/text_ps2_ext",
-                                                                      "type": "image"
-                                                                    }
-                                                                  },
-                                                                  {
-                                                                    "ext_lbl": {
-                                                                      "anchor_from": "right_middle",
-                                                                      "anchor_to": "right_middle",
-                                                                      "color": [
-                                                                        0.82,
-                                                                        0.84,
-                                                                        0.91
-                                                                      ],
-                                                                      "font_scale_factor": 0.7,
-                                                                      "font_type": "default",
-                                                                      "layer": 1,
-                                                                      "offset": [
-                                                                        -3,
-                                                                        0
-                                                                      ],
-                                                                      "text": "外部来源",
-                                                                      "text_alignment": "right",
-                                                                      "type": "label"
-                                                                    }
-                                                                  }
-                                                                ],
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  1,
-                                                                  1
-                                                                ],
-                                                                "size": [
-                                                                  91,
-                                                                  10
-                                                                ],
-                                                                "texture": "textures/ui/white_background",
-                                                                "tiled": true,
-                                                                "type": "image"
-                                                              }
+                                                                        12
+                                                                    ],
+                                                                    "size": [
+                                                                        4,
+                                                                        1
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "tick_50": {
+                                                                    "alpha": 0.85,
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        1,
+                                                                        1,
+                                                                        1
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        1,
+                                                                        25
+                                                                    ],
+                                                                    "size": [
+                                                                        6,
+                                                                        1
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
+                                                            },
+                                                            {
+                                                                "tick_25": {
+                                                                    "alpha": 0.6,
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "color": [
+                                                                        1,
+                                                                        1,
+                                                                        1
+                                                                    ],
+                                                                    "layer": 1,
+                                                                    "offset": [
+                                                                        3,
+                                                                        38
+                                                                    ],
+                                                                    "size": [
+                                                                        4,
+                                                                        1
+                                                                    ],
+                                                                    "texture": "textures/ui/white_background",
+                                                                    "tiled": true,
+                                                                    "type": "image"
+                                                                }
                                                             }
-                                                          ],
-                                                          "layer": 0,
-                                                          "offset": [
-                                                            0,
-                                                            0
-                                                          ],
-                                                          "size": [
-                                                            93,
-                                                            30
-                                                          ],
-                                                          "type": "panel"
-                                                        }
-                                                      },
-                                                      {
-                                                        "ctrl_card": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "controls": [
+                                                        ],
+                                                        "layer": 12,
+                                                        "offset": [
+                                                            49,
+                                                            41
+                                                        ],
+                                                        "size": [
+                                                            7,
+                                                            50
+                                                        ],
+                                                        "type": "panel"
+                                                    }
+                                                },
+                                                {
+                                                    "right_deck_cards": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "controls": [
                                                             {
-                                                              "card_bg": {
-                                                                "layer": 0,
-                                                                "size": [
-                                                                  "100%",
-                                                                  "100%"
-                                                                ],
-                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
-                                                                "type": "image"
-                                                              }
-                                                            },
-                                                            {
-                                                              "ctrl_title": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.212,
-                                                                  0.22,
-                                                                  0.282
-                                                                ],
-                                                                "font_scale_factor": 0.8,
-                                                                "font_type": "default",
-                                                                "layer": 2,
-                                                                "offset": [
-                                                                  24,
-                                                                  3
-                                                                ],
-                                                                "text": "端口设置",
-                                                                "text_alignment": "left",
-                                                                "type": "label"
-                                                              }
-                                                            },
-                                                            {
-                                                              "ctrl_sub": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.329,
-                                                                  0.341,
-                                                                  0.416
-                                                                ],
-                                                                "font_scale_factor": 0.65,
-                                                                "font_type": "default",
-                                                                "layer": 2,
-                                                                "offset": [
-                                                                  24,
-                                                                  13
-                                                                ],
-                                                                "text": "过滤/名单配置",
-                                                                "text_alignment": "left",
-                                                                "type": "label"
-                                                              }
-                                                            },
-                                                            {
-                                                              "filter_emblem": {
-                                                                "anchor_from": "right_middle",
-                                                                "anchor_to": "right_middle",
-                                                                "color": [
-                                                                  0.282,
-                                                                  0.278,
-                                                                  0.353
-                                                                ],
-                                                                "controls": [
-                                                                  {
-                                                                    "filter_icon": {
-                                                                      "anchor_from": "center",
-                                                                      "anchor_to": "center",
-                                                                      "fill": true,
-                                                                      "layer": 1,
-                                                                      "size": [
-                                                                        10,
-                                                                        10
-                                                                      ],
-                                                                      "texture": "textures/endernet/ui/whitelist_or_blacklist_icon",
-                                                                      "type": "image",
-                                                                      "uv": [
+                                                                "ext_card": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "controls": [
+                                                                        {
+                                                                            "card_bg": {
+                                                                                "layer": 0,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    "100%"
+                                                                                ],
+                                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "hdr": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.282,
+                                                                                    0.278,
+                                                                                    0.353
+                                                                                ],
+                                                                                "controls": [
+                                                                                    {
+                                                                                        "ext_tag": {
+                                                                                            "anchor_from": "left_middle",
+                                                                                            "anchor_to": "left_middle",
+                                                                                            "layer": 1,
+                                                                                            "offset": [
+                                                                                                3,
+                                                                                                0
+                                                                                            ],
+                                                                                            "size": [
+                                                                                                15,
+                                                                                                5
+                                                                                            ],
+                                                                                            "texture": "textures/endernet/ui/text_ps2_ext",
+                                                                                            "type": "image"
+                                                                                        }
+                                                                                    },
+                                                                                    {
+                                                                                        "ext_lbl": {
+                                                                                            "anchor_from": "right_middle",
+                                                                                            "anchor_to": "right_middle",
+                                                                                            "color": [
+                                                                                                0.82,
+                                                                                                0.84,
+                                                                                                0.91
+                                                                                            ],
+                                                                                            "font_scale_factor": 0.7,
+                                                                                            "font_type": "default",
+                                                                                            "layer": 1,
+                                                                                            "offset": [
+                                                                                                -3,
+                                                                                                0
+                                                                                            ],
+                                                                                            "text": "外部来源",
+                                                                                            "text_alignment": "right",
+                                                                                            "type": "label"
+                                                                                        }
+                                                                                    }
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "offset": [
+                                                                                    1,
+                                                                                    1
+                                                                                ],
+                                                                                "size": [
+                                                                                    91,
+                                                                                    10
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 0,
+                                                                    "offset": [
                                                                         0,
                                                                         0
-                                                                      ],
-                                                                      "uv_size": [
-                                                                        16,
-                                                                        16
-                                                                      ]
-                                                                    }
-                                                                  }
-                                                                ],
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  -3,
-                                                                  0
-                                                                ],
-                                                                "size": [
-                                                                  14,
-                                                                  14
-                                                                ],
-                                                                "texture": "textures/ui/white_background",
-                                                                "tiled": true,
-                                                                "type": "image"
-                                                              }
-                                                            }
-                                                          ],
-                                                          "layer": 0,
-                                                          "offset": [
-                                                            0,
-                                                            33
-                                                          ],
-                                                          "size": [
-                                                            93,
-                                                            24
-                                                          ],
-                                                          "type": "panel"
-                                                        }
-                                                      },
-                                                      {
-                                                        "band_card": {
-                                                          "anchor_from": "top_left",
-                                                          "anchor_to": "top_left",
-                                                          "controls": [
-                                                            {
-                                                              "card_bg": {
-                                                                "layer": 0,
-                                                                "size": [
-                                                                  "100%",
-                                                                  "100%"
-                                                                ],
-                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
-                                                                "type": "image"
-                                                              }
+                                                                    ],
+                                                                    "size": [
+                                                                        93,
+                                                                        30
+                                                                    ],
+                                                                    "type": "panel"
+                                                                }
                                                             },
                                                             {
-                                                              "hdr": {
-                                                                "anchor_from": "top_left",
-                                                                "anchor_to": "top_left",
-                                                                "color": [
-                                                                  0.282,
-                                                                  0.278,
-                                                                  0.353
-                                                                ],
-                                                                "controls": [
-                                                                  {
-                                                                    "band_tag": {
-                                                                      "anchor_from": "left_middle",
-                                                                      "anchor_to": "left_middle",
-                                                                      "layer": 1,
-                                                                      "offset": [
-                                                                        3,
-                                                                        0
-                                                                      ],
-                                                                      "size": [
-                                                                        20,
-                                                                        5
-                                                                      ],
-                                                                      "texture": "textures/endernet/ui/text_ps2_band",
-                                                                      "type": "image"
-                                                                    }
-                                                                  },
-                                                                  {
-                                                                    "band_lbl": {
-                                                                      "anchor_from": "right_middle",
-                                                                      "anchor_to": "right_middle",
-                                                                      "color": [
-                                                                        0.82,
-                                                                        0.84,
-                                                                        0.91
-                                                                      ],
-                                                                      "font_scale_factor": 0.7,
-                                                                      "font_type": "default",
-                                                                      "layer": 1,
-                                                                      "offset": [
-                                                                        -3,
-                                                                        0
-                                                                      ],
-                                                                      "text": "网络总线",
-                                                                      "text_alignment": "right",
-                                                                      "type": "label"
-                                                                    }
-                                                                  }
-                                                                ],
-                                                                "layer": 1,
-                                                                "offset": [
-                                                                  1,
-                                                                  1
-                                                                ],
-                                                                "size": [
-                                                                  91,
-                                                                  10
-                                                                ],
-                                                                "texture": "textures/ui/white_background",
-                                                                "tiled": true,
-                                                                "type": "image"
-                                                              }
+                                                                "ctrl_card": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "controls": [
+                                                                        {
+                                                                            "card_bg": {
+                                                                                "layer": 0,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    "100%"
+                                                                                ],
+                                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "ctrl_title": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.212,
+                                                                                    0.22,
+                                                                                    0.282
+                                                                                ],
+                                                                                "font_scale_factor": 0.8,
+                                                                                "font_type": "default",
+                                                                                "layer": 2,
+                                                                                "offset": [
+                                                                                    24,
+                                                                                    3
+                                                                                ],
+                                                                                "text": "端口设置",
+                                                                                "text_alignment": "left",
+                                                                                "type": "label"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "ctrl_sub": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.329,
+                                                                                    0.341,
+                                                                                    0.416
+                                                                                ],
+                                                                                "font_scale_factor": 0.65,
+                                                                                "font_type": "default",
+                                                                                "layer": 2,
+                                                                                "offset": [
+                                                                                    24,
+                                                                                    13
+                                                                                ],
+                                                                                "text": "过滤/名单配置",
+                                                                                "text_alignment": "left",
+                                                                                "type": "label"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "filter_emblem": {
+                                                                                "anchor_from": "right_middle",
+                                                                                "anchor_to": "right_middle",
+                                                                                "color": [
+                                                                                    0.282,
+                                                                                    0.278,
+                                                                                    0.353
+                                                                                ],
+                                                                                "controls": [
+                                                                                    {
+                                                                                        "filter_icon": {
+                                                                                            "anchor_from": "center",
+                                                                                            "anchor_to": "center",
+                                                                                            "fill": true,
+                                                                                            "layer": 1,
+                                                                                            "size": [
+                                                                                                10,
+                                                                                                10
+                                                                                            ],
+                                                                                            "texture": "textures/endernet/ui/whitelist_or_blacklist_icon",
+                                                                                            "type": "image",
+                                                                                            "uv": [
+                                                                                                0,
+                                                                                                0
+                                                                                            ],
+                                                                                            "uv_size": [
+                                                                                                16,
+                                                                                                16
+                                                                                            ]
+                                                                                        }
+                                                                                    }
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "offset": [
+                                                                                    -3,
+                                                                                    0
+                                                                                ],
+                                                                                "size": [
+                                                                                    14,
+                                                                                    14
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 0,
+                                                                    "offset": [
+                                                                        0,
+                                                                        33
+                                                                    ],
+                                                                    "size": [
+                                                                        93,
+                                                                        24
+                                                                    ],
+                                                                    "type": "panel"
+                                                                }
+                                                            },
+                                                            {
+                                                                "band_card": {
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "controls": [
+                                                                        {
+                                                                            "card_bg": {
+                                                                                "layer": 0,
+                                                                                "size": [
+                                                                                    "100%",
+                                                                                    "100%"
+                                                                                ],
+                                                                                "texture": "textures/endernet/ui/background_panel_2_flat",
+                                                                                "type": "image"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "hdr": {
+                                                                                "anchor_from": "top_left",
+                                                                                "anchor_to": "top_left",
+                                                                                "color": [
+                                                                                    0.282,
+                                                                                    0.278,
+                                                                                    0.353
+                                                                                ],
+                                                                                "controls": [
+                                                                                    {
+                                                                                        "band_tag": {
+                                                                                            "anchor_from": "left_middle",
+                                                                                            "anchor_to": "left_middle",
+                                                                                            "layer": 1,
+                                                                                            "offset": [
+                                                                                                3,
+                                                                                                0
+                                                                                            ],
+                                                                                            "size": [
+                                                                                                20,
+                                                                                                5
+                                                                                            ],
+                                                                                            "texture": "textures/endernet/ui/text_ps2_band",
+                                                                                            "type": "image"
+                                                                                        }
+                                                                                    },
+                                                                                    {
+                                                                                        "band_lbl": {
+                                                                                            "anchor_from": "right_middle",
+                                                                                            "anchor_to": "right_middle",
+                                                                                            "color": [
+                                                                                                0.82,
+                                                                                                0.84,
+                                                                                                0.91
+                                                                                            ],
+                                                                                            "font_scale_factor": 0.7,
+                                                                                            "font_type": "default",
+                                                                                            "layer": 1,
+                                                                                            "offset": [
+                                                                                                -3,
+                                                                                                0
+                                                                                            ],
+                                                                                            "text": "网络总线",
+                                                                                            "text_alignment": "right",
+                                                                                            "type": "label"
+                                                                                        }
+                                                                                    }
+                                                                                ],
+                                                                                "layer": 1,
+                                                                                "offset": [
+                                                                                    1,
+                                                                                    1
+                                                                                ],
+                                                                                "size": [
+                                                                                    91,
+                                                                                    10
+                                                                                ],
+                                                                                "texture": "textures/ui/white_background",
+                                                                                "tiled": true,
+                                                                                "type": "image"
+                                                                            }
+                                                                        }
+                                                                    ],
+                                                                    "layer": 0,
+                                                                    "offset": [
+                                                                        0,
+                                                                        60
+                                                                    ],
+                                                                    "size": [
+                                                                        93,
+                                                                        24
+                                                                    ],
+                                                                    "type": "panel"
+                                                                }
                                                             }
-                                                          ],
-                                                          "layer": 0,
-                                                          "offset": [
-                                                            0,
-                                                            60
-                                                          ],
-                                                          "size": [
+                                                        ],
+                                                        "layer": 2,
+                                                        "offset": [
+                                                            75,
+                                                            22
+                                                        ],
+                                                        "size": [
                                                             93,
-                                                            24
-                                                          ],
-                                                          "type": "panel"
-                                                        }
-                                                      }
-                                                    ],
-                                                    "layer": 2,
-                                                    "offset": [
-                                                      75,
-                                                      22
-                                                    ],
-                                                    "size": [
-                                                      93,
-                                                      84
-                                                    ],
-                                                    "type": "panel"
-                                                  }
+                                                            84
+                                                        ],
+                                                        "type": "panel"
+                                                    }
                                                 }
                                             ]
                                         }
@@ -1128,8 +1128,8 @@
                     ],
                     "layer": 0,
                     "size": [
-                      176,
-                      206
+                        176,
+                        206
                     ]
                 }
             },

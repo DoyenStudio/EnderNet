@@ -23,11 +23,7 @@ def _on_server_uninit():
     销毁钩子是把「显式注销」真正兑现的那个环节。
     """
     from .endernet.server.bootstrap import stop_server
-    from .endernet.server.adapters.channels import stop_catalog
-    from .endernet.server.adapters.channels import stop_slot_display
 
-    stop_slot_display()
-    stop_catalog()
     stop_server()
 
 
@@ -47,14 +43,10 @@ class EnderNet(ToolDeltaMod):
 
     def OnServerInited(self):
         # 延迟导入：bootstrap 会拉起适配层，适配层依赖 mod.server.*，
-        # 只在服务端系统真正初始化后才可用。
+        # 只在服务端系统真正初始化后才可用；服务端全部通道生命周期统一由 ServerBootstrap 托管。
         from .endernet.server.bootstrap import start_server
-        from .endernet.server.adapters.channels import start_catalog
-        from .endernet.server.adapters.channels import start_slot_display
 
         start_server()
-        start_catalog()
-        start_slot_display()
 
     def OnClientInited(self):
         from .endernet.client.bootstrap import start_client

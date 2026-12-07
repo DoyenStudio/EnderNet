@@ -32,6 +32,7 @@ class OfflineInfo(object):
 class InfoPanelBase(ProxyPanelBase):
     """推开的信息屏。参数只认一次：认领过就清掉，会话没了不会拿旧身份重开。"""
 
+    HAS_BACKPACK_PREVIEW = False
     INFO_ROWS = 5
 
     def _take_identity(self):

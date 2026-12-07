@@ -1519,11 +1519,15 @@ class StorageService(NetworkService):
         record = self.mounted.get(medium_id)
         if record is None or self.drivers is None:
             return None
-        state = self.drivers.get_by_ref(record.device_ref)
-        if state is None or not state.loaded or not self._driver_admitted(record.device_ref):
-            return None
         medium = self.drivers.medium(medium_id)
         if medium is None or not medium.is_tradeable():
+            return None
+        if hasattr(self.drivers, "is_virtual_medium") and self.drivers.is_virtual_medium(medium_id):
+            if not self._driver_admitted(record.device_ref):
+                return None
+            return medium
+        state = self.drivers.get_by_ref(record.device_ref)
+        if state is None or not state.loaded or not self._driver_admitted(record.device_ref):
             return None
         return state.provider
 
@@ -1553,6 +1557,14 @@ class StorageService(NetworkService):
 
     # -- 命令 ----------------------------------------------------------
 
+    #: 仅允许服务端内部/设备驱动/测试调用的原语；任何携带玩家会话 ID 的外部请求一律拒收。
+    _INTERNAL_ONLY_ACTIONS = frozenset((
+        "mount", "unmount", "driver_status", "refresh_mounts",
+        "query", "snapshot", "medium",
+        "insert", "extract", "reserve", "release",
+        "port_status", "port_dispatch", "port_stage", "port_clear",
+    ))
+
     def handle(self, grant, command):
         # type: (object, object) -> CommandResult
         """受理一条已获准入的命令。
@@ -1570,6 +1582,14 @@ class StorageService(NetworkService):
         action = payload.get("action") or ""
         if not action:
             return self._reject(command, Reason.BAD_PARAMETER, "命令缺少 action")
+        if (
+            command.source is not None
+            and getattr(command.source, "client_origin", False)
+            and action in self._INTERNAL_ONLY_ACTIONS
+        ):
+            return self._reject(
+                command, Reason.UNSUPPORTED, u"终端会话不可调用内部存储原语 %r" % (action,)
+            )
 
         handlers = self._handler_table()
         handler = handlers.get(action)

@@ -18,11 +18,6 @@ from .names import (
     SELECT_ITEM_WINDOW_ATTRIBUTE as WINDOW_ATTRIBUTE,
 )
 
-if 0 > 1:
-    import typing
-
-    from .....tooldelta.ui import ToolDeltaScreen
-
 COLLECTION = "endernet_select_items"
 BINDING_PREFIX = "#EnderNetSelectItem."
 MAX_ITEMS = 40

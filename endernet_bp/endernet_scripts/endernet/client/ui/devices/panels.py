@@ -42,6 +42,7 @@ from .production_panel import (
 from .proxy_panel import ProxyPanelBase
 from ..windows.select_item import WINDOW_ATTRIBUTE, show_select_item_window
 from ..shared import id_aux
+from ..shared.pattern_preview import NativePatternPreviewMixin
 
 
 @RegistToolDeltaScreen("endernet_bus_item_output.main", is_proxy=True)
@@ -196,7 +197,7 @@ class BusItemInputPanel(ItemPortPanelBase):
 
 
 @RegistToolDeltaScreen("endernet_bus_template_io.main", is_proxy=True)
-class BusTemplatePanel(ProxyPanelBase):
+class BusTemplatePanel(NativePatternPreviewMixin, ProxyPanelBase):
     """总线样板接口（`endernet:bus_template_io`）。
 
     界面画了 9×2 的格，而方块容器是 9——这条差异记在该界面的 UI 文档里，
@@ -205,9 +206,17 @@ class BusTemplatePanel(ProxyPanelBase):
 
     INFO_POWER = False
 
+    def _pattern_preview_slots(self):
+        info = getattr(self, "_info", None)
+        return getattr(info, "pattern_outputs", None) or {}
+
+    def OnDestroy(self):
+        self.reset_pattern_preview_shift()
+        ProxyPanelBase.OnDestroy(self)
+
 
 @RegistToolDeltaScreen("endernet_assembly_chamber.main", is_proxy=True)
-class AssembleChamberPanel(ProxyPanelBase):
+class AssembleChamberPanel(NativePatternPreviewMixin, ProxyPanelBase):
     """装配仓（`endernet:assembly_chamber`）。
 
     原料 3×3 → 进度箭头 → 成品，下方一行样板。箭头在装配进行时亮（装配耗时 R10 未定，
@@ -215,6 +224,14 @@ class AssembleChamberPanel(ProxyPanelBase):
     """
 
     INFO_PROGRESS = True
+
+    def _pattern_preview_slots(self):
+        info = getattr(self, "_info", None)
+        return getattr(info, "pattern_outputs", None) or {}
+
+    def OnDestroy(self):
+        self.reset_pattern_preview_shift()
+        ProxyPanelBase.OnDestroy(self)
 
 
 @RegistToolDeltaScreen("endernet_transcriber.main", is_proxy=True)

@@ -23,6 +23,7 @@ def build_info_message(view):
         energy=view.get("energy"),
         rows=view.get("rows", ()),
         progress=view.get("progress"),
+        pattern_outputs=view.get("pattern_outputs"),
     )
 
 

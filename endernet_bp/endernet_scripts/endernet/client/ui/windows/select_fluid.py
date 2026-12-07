@@ -8,14 +8,9 @@ from .names import (
     SELECT_FLUID_WINDOW_ATTRIBUTE as WINDOW_ATTRIBUTE,
 )
 
-if 0 > 1:
-    import typing
-
-    from .....tooldelta.ui import ToolDeltaScreen
-
 
 def show_select_fluid_window(screen, network_fluid_ids, select_callback):
-    # type: (ToolDeltaScreen, list[str], typing.Callable[[str], None]) -> bool
+    # type: (object, list, object) -> bool
     """Open a fluid picker; return False if already open, otherwise True."""
     if WINDOW_ATTRIBUTE in screen._vars:
         return False
