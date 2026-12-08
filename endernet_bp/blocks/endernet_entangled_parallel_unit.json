@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7高配算力刀片：单块提供 64 个并行处理槽位"
+                "value": "\n§7提供 64 个并行处理槽位"
             }
         }
     }

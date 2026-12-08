@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7高密压缩的大宗物质载体，奇点与熵能燃料"
+                "value": "\n§7高密压缩质量块，奇点与熵能燃料"
             }
         },
         "description": {

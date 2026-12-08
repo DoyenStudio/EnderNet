@@ -447,7 +447,7 @@ class TunnelService(object):
         if freq is None:
             return IntentResult(
                 False, REASON_CARD_EMPTY,
-                "配置卡为空，请先潜行右键设输入", CARD_TITLE)
+                "卡为空，请潜行右键设输入", CARD_TITLE)
         if self._config_of(part_key) == (freq, ROLE_INPUT):
             return IntentResult(
                 False, REASON_ALREADY_INPUT, "已是频率 #%s 的输入端" % (freq,), CARD_TITLE)
@@ -455,12 +455,12 @@ class TunnelService(object):
             return IntentResult(
                 False, REASON_TUNNEL_WRITE_FAILED, "操作失败，请重试", CARD_TITLE)
         outputs = len([role for role in self._groups.get(freq, {}).values() if role == ROLE_OUTPUT])
-        message = "已设为输出（#%s，共 %d 个输出）" % (freq, outputs)
+        message = "已设为输出（#%s，%d路）" % (freq, outputs)
         state = self.group_state(freq)
         if state == GROUP_NO_INPUT:
-            message += "（输入端离线）"
+            message += "（输入离线）"
         elif state == GROUP_MULTIPLE_INPUTS:
-            message += "（输入端冲突，请重设）"
+            message += "（输入冲突，请重设）"
         return IntentResult(True, REASON_TUNNEL_OUTPUT, message, CARD_TITLE)
 
     def _card_copy_backbone(self, context):
@@ -470,11 +470,11 @@ class TunnelService(object):
         machine = self.multiblocks.machine_at(key)
         if not isinstance(machine, BackboneMatrixMachine) or not machine.formed:
             return IntentResult(
-                False, REASON_BACKBONE_INVALID, "该终界骨干尚未成型", CARD_TITLE)
+                False, REASON_BACKBONE_INVALID, "终界骨干未成型", CARD_TITLE)
         if not machine.is_master_controller():
             return IntentResult(
                 False, REASON_BACKBONE_INVALID,
-                "仅可从主控态 4 级终界骨干复制网码（中继塔请直接右键配对）", CARD_TITLE)
+                "主骨干核心才可复制网码（中继塔请直接右键配对）", CARD_TITLE)
         code = str(machine.network_code)
         value = {CARD_KIND: CARD_KIND_BACKBONE, "code": code}
         tip = instance_tips(
@@ -493,11 +493,11 @@ class TunnelService(object):
         machine = self.multiblocks.machine_at(key)
         if not isinstance(machine, BackboneMatrixMachine) or not machine.formed:
             return IntentResult(
-                False, REASON_BACKBONE_INVALID, "该终界骨干尚未成型", CARD_TITLE)
+                False, REASON_BACKBONE_INVALID, "终界骨干未成型", CARD_TITLE)
         if machine.mode != "relay":
             return IntentResult(
                 False, REASON_BACKBONE_INVALID,
-                "主控骨干请潜行右键复制网码，右键中继塔核心写入配对", CARD_TITLE)
+                "潜行右键主骨干复制，右键中继塔配对", CARD_TITLE)
         card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
         if card is None:
             return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
@@ -505,13 +505,13 @@ class TunnelService(object):
         if not code:
             return IntentResult(
                 False, REASON_CARD_EMPTY,
-                "配置卡未记录主骨干网码，请先潜行右键主控核心复制", CARD_TITLE)
+                "未记录网码，请先潜行右键主骨干复制", CARD_TITLE)
         machine.bind_to_master(code)
         if getattr(self.multiblocks, "state_store", None) is not None:
             self.multiblocks.state_store.save(machine.core_key, machine.save_state())
         return IntentResult(
             True, REASON_BACKBONE_PAIRED,
-            "星穹中继塔已配对至主骨干 %s（信号半径 %d 格）" % (code, machine.signal_range()),
+            "中继塔已配对 %s（信号 %d 格）" % (code, machine.signal_range()),
             CARD_TITLE,
         )
 
@@ -523,7 +523,7 @@ class TunnelService(object):
         if not code:
             return IntentResult(
                 False, REASON_CARD_EMPTY,
-                "配置卡未记录主骨干网码，请先潜行右键 4 级主控核心复制", CARD_TITLE)
+                "未记录网码，请先潜行右键主骨干复制", CARD_TITLE)
         key = NodeKey.from_tuple(context.dimension, context.intent.pos)
         ok, msg = self.remote_modems.bind_modem(key, code)
         return IntentResult(ok, REASON_BACKBONE_PAIRED if ok else REASON_BACKBONE_INVALID, msg, CARD_TITLE)

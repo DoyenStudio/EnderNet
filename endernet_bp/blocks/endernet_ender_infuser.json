@@ -80,7 +80,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7消耗末影粉注入材料，无需耗电"
+                "value": "\n§7消耗末影粉灌注材料，0 EN/t"
             }
         },
         "permutations": [

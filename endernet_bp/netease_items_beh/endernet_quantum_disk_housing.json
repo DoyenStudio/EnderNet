@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7G6 量子存储盘约束空壳"
+                "value": "\n§7量子盘空壳"
             }
         },
         "description": {

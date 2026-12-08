@@ -80,7 +80,7 @@
                 "container_size": 1
             },
             "netease:custom_tips": {
-                "value": "\n§7烧煤或木炭向网络供电（64 EN/t，0u）"
+                "value": "\n§7烧煤或木炭供电（64 EN/t，0u）"
             }
         },
         "permutations": [

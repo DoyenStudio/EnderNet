@@ -55,7 +55,7 @@
                 "container_size": 5
             },
             "netease:custom_tips": {
-                "value": "\n§7从网络输出指定物品到目标容器"
+                "value": "\n§7从网络输出物品到容器（1u）"
             }
         },
         "description": {

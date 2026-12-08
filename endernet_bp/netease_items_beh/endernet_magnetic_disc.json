@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7G2 软盘磁性圆片"
+                "value": "\n§7软盘磁性圆片"
             }
         },
         "description": {

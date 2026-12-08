@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7右键查看带宽线路（绿在线/红超载/橙离线），切手关闭"
+                "value": "\n§7右键查看线路负载，切手关闭"
             }
         },
         "description": {

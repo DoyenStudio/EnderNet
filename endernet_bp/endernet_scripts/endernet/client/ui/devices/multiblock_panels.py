@@ -346,7 +346,7 @@ class SingularityPanel(MultiblockContainerProxyBase):
         c_lim = d.get("cap_limit")
         perm = u"可读写" if d.get("can_insert") else (u"只读" if d.get("can_extract") else u"离线")
         return [
-            (u"视界", u"T%d %s" % (int(d.get("horizon_tier") or 1), perm)),
+            (u"视界", u"%d阶 %s" % (int(d.get("horizon_tier") or 1), perm)),
             (u"种类", u"%d / %s" % (int(d.get("stored_types") or 0), u"∞" if t_lim is None else str(t_lim))),
             (u"总量", u"%s / %s" % (_format_num(d.get("stored_total") or 0), u"∞" if c_lim is None else _format_num(c_lim))),
             (u"质量", u"%s (%d/m)" % (_format_num(int(d.get("mass_buffer") or 0)), int(d.get("mass_per_min") or 0))),
@@ -489,7 +489,7 @@ class BackboneMatrixPanel(MultiblockPanelBase):
     def _build_rows(self, snap):
         d = snap.get("data") or {}
         is_master = d.get("mode") == "master"
-        mode_str = u"主骨干 T4" if is_master else u"互联中继"
+        mode_str = u"主骨干(4级)" if is_master else u"互联中继"
         sig_range = int(d.get("signal_range") or 0)
         code_val = d.get("network_code") or u"-"
         if not is_master and d.get("paired_master_code"):

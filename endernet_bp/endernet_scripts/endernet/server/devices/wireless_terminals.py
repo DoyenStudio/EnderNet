@@ -160,9 +160,9 @@ class WirelessTerminalService(object):
         key = NodeKey.from_tuple(int(dim), core_pos)
         machine = self.multiblocks.machine_at(key) if self.multiblocks is not None else None
         if not isinstance(machine, BackboneMatrixMachine) or not machine.formed:
-            return False, u"§c便携无线终端只能绑定到已成型的 4 级终界骨干主控核心"
+            return False, u"§c需绑定已成型的 4 级终界骨干主控核心"
         if not machine.is_master_controller():
-            return False, u"§c只能绑定到主控态的 4 级终界骨干核心（中继塔不可直接绑定）"
+            return False, u"§c需绑定主控态核心（中继塔不可直接绑定）"
 
         payload = {
             "dim": str(int(dim)),
@@ -175,7 +175,7 @@ class WirelessTerminalService(object):
             tool = self.definitions.get_tool(item_id) if self.definitions.has_tool(item_id) else None
             base_tip = ("§7" + tool.tip) if tool is not None else ""
             dim_name = {0: "主世界", 1: "下界", 2: "末地"}.get(int(dim), "维度%d" % int(dim))
-            extra_tip = "§b已绑定主骨干: §f%s\n§7位置: %s (%d, %d, %d) | 信号半径: %d 格" % (
+            extra_tip = "§b主骨干: §f%s\n§7%s (%d,%d,%d) | 半径 %d 格" % (
                 str(machine.network_code),
                 dim_name,
                 int(core_pos[0]), int(core_pos[1]), int(core_pos[2]),
@@ -184,7 +184,7 @@ class WirelessTerminalService(object):
             tips = instance_tips(base_tip, extra_tip)
             if not self.items.set_held_data(player_id, item_id, WIRELESS_DATA_KEY, payload, tips):
                 return False, u"§c写入绑定信息失败，请重试"
-        return True, u"§a已绑定至 4 级主骨干 §f%s§a（信号覆盖半径 %d 格）" % (
+        return True, u"§a已绑定主骨干 §f%s§a（信号半径 %d 格）" % (
             machine.network_code, machine.signal_range()
         )
 
@@ -197,13 +197,13 @@ class WirelessTerminalService(object):
             return CoverageResult(False, Reason.MASTER_UNLOADED, u"多方块管理器未就绪")
         master = self.multiblocks.machine_at(master_key)
         if not isinstance(master, BackboneMatrixMachine) or not master.formed:
-            return CoverageResult(False, Reason.DEVICE_GONE, u"绑定的 4 级终界骨干已拆毁或未成型")
+            return CoverageResult(False, Reason.DEVICE_GONE, u"绑定的终界骨干已拆毁或未成型")
         if not master.is_master_controller():
-            return CoverageResult(False, Reason.WRONG_NETWORK, u"绑定的骨干已不再是主控模式")
+            return CoverageResult(False, Reason.WRONG_NETWORK, u"绑定的骨干已非主控模式")
         if master.state != MachineState.ONLINE:
-            return CoverageResult(False, Reason.WRONG_NETWORK, u"绑定的 4 级终界骨干当前离线，请检查基带与供电")
+            return CoverageResult(False, Reason.WRONG_NETWORK, u"绑定的主骨干离线，请查基带与供电")
         if player_dim is None or player_pos is None:
-            return CoverageResult(False, Reason.SESSION_INVALID, u"无法读取玩家位置，请重试")
+            return CoverageResult(False, Reason.SESSION_INVALID, u"无法读取玩家位置")
 
         pdim = int(player_dim)
         best_ok = None
@@ -250,14 +250,14 @@ class WirelessTerminalService(object):
             return CoverageResult(
                 False,
                 Reason.OUT_OF_RANGE,
-                u"超出终界骨干信号覆盖范围（当前 %.0f 格 / 覆盖 %d 格）" % (dist, int(max_r)),
+                u"超出信号范围（%.0f / %d 格）" % (dist, int(max_r)),
                 max_range=max_r,
                 distance=dist,
             )
         return CoverageResult(
             False,
             Reason.OUT_OF_RANGE,
-            u"当前维度未部署已配对至 %s 的在线星穹中继塔" % master.network_code,
+            u"当前维度无已配对 %s 的在线中继塔" % master.network_code,
         )
 
     # -- 打开入口 --------------------------------------------------------
@@ -271,7 +271,7 @@ class WirelessTerminalService(object):
             binding_raw = self.items.held_data(player_id, item_id, WIRELESS_DATA_KEY)
         parsed = parse_binding_data(binding_raw)
         if parsed is None:
-            return False, None, None, u"§e未绑定：请潜行右键已成型的 4 级终界骨干主控核心进行绑定"
+            return False, None, None, u"§e未绑定：潜行右键 4 级终界骨干主控核心绑定"
         master_key, saved_code = parsed
         cov = self.evaluate_coverage(master_key, player_dim, player_pos)
         if not cov.ok:

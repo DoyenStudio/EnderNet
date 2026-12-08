@@ -341,7 +341,7 @@ class MultiblockHologramClient(object):
             _GLOBAL_OWNER = None
 
         if not payload.get("active"):
-            self.clear(tip_text=u"§7[全息投影] 已关闭", notify_server=False)
+            self.clear(tip_text=u"§7[全息] 已关闭", notify_server=False)
             return
         bp_id = str(payload.get("blueprint_id") or "")
         var_id = str(payload.get("variant_id") or "")
@@ -466,26 +466,26 @@ class MultiblockHologramClient(object):
         # 3. 提示反馈
         if force_tip:
             parts = [
-                u"§b[全息投影] §f%s · %s (%d/%d)"
+                u"§b[全息] §f%s·%s (%d/%d)"
                 % (cfg["blueprint_label"], cfg["variant_label"], cfg["tier_index"], cfg["tier_count"])
             ]
             if not missing and not wrong and not lacked:
-                parts.append(u"§a · 已全部就位")
+                parts.append(u"§a · 已就位")
             else:
                 if missing:
-                    parts.append(u"§7 · 待放 %d 块" % len(missing))
+                    parts.append(u"§7 · 缺 %d 块" % len(missing))
                 if wrong:
-                    parts.append(u"§c · 错块 %d 处" % len(wrong))
+                    parts.append(u"§c · 错 %d 处" % len(wrong))
                 if not missing and not wrong and lacked:
                     parts.append(u"§e · 还需替换放入: %s" % _lacked_text(lacked))
             self.port.show_tip(u"".join(parts))
         elif not missing and not wrong and lacked and lacked != prev_lacked:
             self.port.show_tip(
-                u"§e[全息投影] 外壳已齐，还需替换放入: %s" % _lacked_text(lacked)
+                u"§e[全息] 外壳已齐，还需替换放入: %s" % _lacked_text(lacked)
             )
         elif self._had_pending and not missing and not wrong and not lacked:
             self.clear(
-                tip_text=u"§a[全息投影] %s · %s 已搭建完成！"
+                tip_text=u"§a[全息] %s·%s 已搭建完成！"
                 % (cfg["blueprint_label"], cfg["variant_label"]),
                 notify_server=True,
             )
@@ -504,7 +504,7 @@ class MultiblockHologramClient(object):
         if self._tick_count % SCAN_INTERVAL_TICKS != 0:
             return
         if not self._within_range():
-            self.clear(tip_text=u"§7[全息投影] 距离过远，已自动隐藏", notify_server=True)
+            self.clear(tip_text=u"§7[全息] 超出范围，已关闭", notify_server=True)
             return
         self._refresh_visuals(force_tip=False)
 

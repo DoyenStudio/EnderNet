@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§73级终界合金，由谐振热压机高温烧结"
+                "value": "\n§7热压机烧结，高级结构合金"
             }
         },
         "description": {

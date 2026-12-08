@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7仅限装配仓合成，3级与无线设备组件"
+                "value": "\n§7装配仓合成，无线与高级设备组件"
             }
         },
         "description": {

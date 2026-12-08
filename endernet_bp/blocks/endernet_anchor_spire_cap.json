@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7锚定塔顶部信标，维持跨区块量子相位锁定"
+                "value": "\n§7锚定塔顶信标：锁定跨区块相位"
             }
         }
     }

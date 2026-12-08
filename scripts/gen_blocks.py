@@ -60,17 +60,10 @@ from _console import use_utf8_stdout  # noqa: E402
 
 from endernet.common.definitions import (  # noqa: E402
     ASSEMBLE_CHAMBER_SLOT_COUNT,
-    CATEGORY_ASSEMBLY,
     CATEGORY_BASEBAND,
-    CATEGORY_BUS,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
-    CATEGORY_ENERGY_INPUT,
-    CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
-    CATEGORY_PROCESSOR_CONNECTOR,
-    CATEGORY_STORAGE,
-    CATEGORY_TERMINAL,
     FLUID_PORT_SLOT_COUNT,
     ITEM_INTAKE_PORT_SLOT_COUNT,
     ITEM_OUTPUT_PORT_SLOT_COUNT,
@@ -394,33 +387,33 @@ DEFAULT_TIER_LEVEL = 2
 
 #: 方块的简短说明，写进游戏内提示
 TIPS = {
-    "endernet:dos_network_controller": "1级控制器，仅支持基础仓储",
-    "endernet:tiny_network_controller": "2级控制器，支持总线与自动合成",
-    "endernet:ender_network_controller": "3级控制器，支持无线与P2P隧道",
-    "endernet:network_baseband_8": "网络基带，承载 8u 带宽",
-    "endernet:network_baseband_16": "网络基带，承载 16u 带宽",
-    "endernet:network_baseband_32": "网络基带，承载 32u 带宽",
-    "endernet:bus_item_io": "与外部物流交换物品",
-    "endernet:bus_fluid_io": "与外部物流交换流体",
-    "endernet:bus_item_output": "从网络输出指定物品到目标容器",
-    "endernet:bus_fluid_output": "从网络输出指定流体到目标容器",
-    "endernet:bus_item_input": "从目标容器吸入物品到网络",
-    "endernet:bus_fluid_input": "从目标容器吸入流体到网络",
-    "endernet:bus_template_io": "按样板向相邻容器发料",
-    "endernet:storage_driver": "放入存储介质以扩展网络容量",
+    "endernet:dos_network_controller": "基础控制器，支持仓储与终端（4 EN/t）",
+    "endernet:tiny_network_controller": "进阶控制器，支持总线与自动合成",
+    "endernet:ender_network_controller": "高级控制器，支持无线与P2P隧道",
+    "endernet:network_baseband_8": "网络基带，每面输出 8u 带宽",
+    "endernet:network_baseband_16": "网络基带，每面输出 16u 带宽",
+    "endernet:network_baseband_32": "网络基带，每面输出 32u 带宽",
+    "endernet:bus_item_io": "与外部物流交换物品（1u）",
+    "endernet:bus_fluid_io": "与外部物流交换流体（1u）",
+    "endernet:bus_item_output": "从网络输出物品到容器（1u）",
+    "endernet:bus_fluid_output": "从网络输出流体到容器（1u）",
+    "endernet:bus_item_input": "从容器吸入物品到网络（1u）",
+    "endernet:bus_fluid_input": "从容器吸入流体到网络（1u）",
+    "endernet:bus_template_io": "按样板向相邻容器发料（1u）",
+    "endernet:storage_driver": "插入介质扩展网络容量（10槽）",
     "endernet:transcriber": "将左侧介质数据转写至右侧（0u）",
     "endernet:storage_transfer": "将介质内物品转存至网络（1u）",
-    "endernet:common_terminal": "存取网络内的物品",
-    "endernet:crafting_terminal": "带合成台的网络终端",
-    "endernet:template_terminal": "用于编写工厂样板",
-    "endernet:factory_terminal": "查看与管理自动合成订单",
-    "endernet:parallel_processor_connector": "用于连接并行处理器",
-    "endernet:parallel_processor": "提供 1 个并行槽位（需经连接器接入）",
-    "endernet:memory_slot": "插入内存条以扩展合成内存",
-    "endernet:assembly_chamber": "执行网络内的自动合成",
-    "endernet:energy_input_interface": "将外部能量转为网络 EN",
+    "endernet:common_terminal": "存取网络内的物品（1u）",
+    "endernet:crafting_terminal": "带合成台的网络终端（1u）",
+    "endernet:template_terminal": "用于编写工厂样板（1u）",
+    "endernet:factory_terminal": "查看与管理合成订单（1u）",
+    "endernet:parallel_processor_connector": "连接并行处理器（0u）",
+    "endernet:parallel_processor": "提供 1 个并行槽位（4u）",
+    "endernet:memory_slot": "插内存条扩展合成内存（2u）",
+    "endernet:assembly_chamber": "执行网络自动合成（1u）",
+    "endernet:energy_input_interface": "将外部 FE 转为网络 EN（0u）",
     "endernet:creative_energy_source": "提供无限网络能源（0u）",
-    "endernet:wireless_connector": "成对使用以无线连网（同维度 256 格内）",
+    "endernet:wireless_connector": "无线连网，同维 256 格（32u）",
 }
 
 
@@ -948,10 +941,10 @@ def cable_material_instances(device_id):
 def cable_tip(definition, definitions):
     # type: (object, object) -> str
     """光缆的方块说明。带宽、能否挂面板与扳手的名字都取自定义表，不在这里另写一份。"""
-    units = definition.bandwidth.capacity_quarters / float(QUARTERS_PER_UNIT)
-    parts = "支持挂面板" if definition.accepts_parts else "不支持挂面板"
+    units = int(definition.bandwidth.capacity_quarters / QUARTERS_PER_UNIT)
+    parts = "可挂面板" if definition.accepts_parts else "不可挂面板"
     wrench = definitions.get_tool(WRENCH_ID).label
-    return "带宽 %gu，%s\n§7%s右键切断面连接，潜行右键拆除" % (
+    return "带宽 %du，%s\n§7%s右键断连，潜行拆除" % (
         units, parts, wrench)
 
 

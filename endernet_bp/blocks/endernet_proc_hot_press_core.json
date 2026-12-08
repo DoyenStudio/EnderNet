@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7加工矩阵内提供高并发烧结与质量压缩"
+                "value": "\n§7矩阵内提供 16 路烧结与压缩"
             }
         }
     }

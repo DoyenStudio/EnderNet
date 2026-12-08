@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7仅限装配仓合成，G6 量子盘与终局算力基底"
+                "value": "\n§7装配仓合成，量子盘与算力基底"
             }
         },
         "description": {

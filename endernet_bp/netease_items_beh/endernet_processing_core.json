@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7高阶并行运算与大容量内存核心"
+                "value": "\n§7并行运算与大容量内存核心"
             }
         },
         "description": {

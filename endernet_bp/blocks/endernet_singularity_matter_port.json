@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7单口提供 1,024 单位物/s 奇点并发读写吞吐"
+                "value": "\n§7单口 1,024 单位物/s 读写吞吐"
             }
         }
     }

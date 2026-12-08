@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7G1 支线归档磁带空壳"
+                "value": "\n§7归档磁带空壳"
             }
         },
         "description": {

@@ -1527,7 +1527,7 @@ DEVICES = (
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0), Value(MEDIUM_FABRICATOR_POWER)),
         min_controller_tier=2,
-        notes="精密封装固态、全息与量子存储介质；需 2 级及以上控制器，加工时从网络取 64 EN/t，不占带宽。",
+        notes="封装固态/全息/量子盘；需2档及以上主控，64 EN/t，0u。",
     ),
     DeviceDefinition(
         HOT_PRESS_ID,
@@ -1536,7 +1536,7 @@ DEVICES = (
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0), Value(HOT_PRESS_POWER)),
         min_controller_tier=2,
-        notes="高温烧结终界合金与光学基材，或压缩大宗物品为质量块；需 2 级及以上控制器，64 EN/t，不占带宽。",
+        notes="烧结终界合金与质量块；需2档及以上主控，64 EN/t，0u。",
     ),
     DeviceDefinition(
         "endernet:creative_energy_source",
@@ -1739,7 +1739,7 @@ MULTIBLOCK_PORT_DEVICES = (
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0)),
         min_controller_tier=1,
-        notes="嵌入 T4 多方块外壳接入光缆或基带；实际带宽需求按绑定的多方块动态计入准入。",
+        notes="嵌入多方块外壳接入光缆或基带；带宽按绑定的多方块计入准入。",
     ),
     DeviceDefinition(
         BASEBAND_COUPLING_PORT_ID,
@@ -1748,7 +1748,7 @@ MULTIBLOCK_PORT_DEVICES = (
         bandwidth=BandwidthSpec(UNCONFIGURED),
         energy=EnergySpec(Value(0)),
         controller_tier=4,
-        notes="终界骨干中枢专用：只接网络基带核心，成型为主骨干时作为 4 级主控参与拓扑与冲突校验。",
+        notes="终界骨干专用：紧贴网络基带，成型主骨干作4级主控参与拓扑与冲突校验。",
     ),
     DeviceDefinition(
         REMOTE_CHANNEL_MODEM_ID,
@@ -1757,7 +1757,7 @@ MULTIBLOCK_PORT_DEVICES = (
         bandwidth=BandwidthSpec(0, capacity_quarters=128),
         energy=EnergySpec(Value(0)),
         min_controller_tier=4,
-        notes="标准终界光猫：绑定 4 级主骨干后动态从宏域频道池申领最多 32u。",
+        notes="绑定4级主骨干后动态从宏域频道池申领最多 32u。",
     ),
     DeviceDefinition(
         DENSE_CHANNEL_MODEM_ID,
@@ -1766,7 +1766,7 @@ MULTIBLOCK_PORT_DEVICES = (
         bandwidth=BandwidthSpec(0, capacity_quarters=256),
         energy=EnergySpec(Value(0)),
         min_controller_tier=4,
-        notes="致密终界光猫：绑定 4 级主骨干后动态从宏域频道池申领最多 64u。",
+        notes="绑定4级主骨干后动态从宏域频道池申领最多 64u。",
     ),
 )
 
@@ -1799,32 +1799,32 @@ TOOLS = (
     ToolSpec(
         CONFIG_CARD_ID,
         "配置卡",
-        "潜行右键隧道/主骨干记录参数，右键绑定输出/中继塔，潜行点别处清空",
+        "潜行右键记录/解绑，右键绑定，潜行点空处清空",
     ),
     ToolSpec(
         WIRELESS_LINK_TOOL_ID,
         "无线连接工具",
-        "右键两台连接器配对，潜行右键解绑或清空",
+        "右键两台连接器配对，潜行右键解绑/清空",
     ),
     ToolSpec(
         NETWORK_VISUALIZER_ID,
         "网络可视化查看器",
-        "右键查看带宽线路（绿在线/红超载/橙离线），切手关闭",
+        "右键查看线路负载，切手关闭",
     ),
     ToolSpec(
         WIRELESS_TERMINAL_ID,
         "便携无线终端",
-        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开通用终端",
+        "潜行右键4级主骨干绑定；范围内访问通用终端",
     ),
     ToolSpec(
         WIRELESS_CRAFTING_TERMINAL_ID,
         "便携无线合成终端",
-        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开合成终端",
+        "潜行右键4级主骨干绑定；范围内访问合成终端",
     ),
     ToolSpec(
         WIRELESS_TEMPLATE_TERMINAL_ID,
         "便携无线样板终端",
-        "仅可绑定 4 级终界骨干主控核心（潜行右键绑定）；在信号覆盖范围内随时随地打开样板终端",
+        "潜行右键4级主骨干绑定；范围内访问样板终端",
     ),
 )
 

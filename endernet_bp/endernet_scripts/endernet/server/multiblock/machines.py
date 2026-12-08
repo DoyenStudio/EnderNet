@@ -409,11 +409,11 @@ class BackboneMatrixMachine(MultiblockMachine):
         if self.formed:
             loss_pct = int(round(self.modulation_overhead(via_relay=(self.mode == "relay")) * 1000)) / 10.0
             lines.append(
-                u"§f模式: %s | 加速核: %d | 调制损耗: %.1f%%"
-                % (u"主骨干(4级主控)" if self.mode == "master" else u"互联中继(0%损耗)", self.accelerator_count, loss_pct)
+                u"§f模式: %s | 加速核: %d | 损耗: %.1f%%"
+                % (u"主骨干(4级)" if self.mode == "master" else u"互联中继(0%损耗)", self.accelerator_count, loss_pct)
             )
             lines.append(
-                u"§f网码: %s | 频道池: %d/%du | 信号: %d格 | 耗能: %d EN/t"
+                u"§f网码: %s | 池: %d/%du | %d格 | %d EN/t"
                 % (self.network_code, self.pool_used_u, self.pool_capacity_u, self.signal_range(), self.power_demand_en())
             )
             if self.mode == "relay" and self.paired_master_code:
@@ -516,11 +516,11 @@ class QuantumClusterMachine(MultiblockMachine):
         lines = super(QuantumClusterMachine, self).status_lines()
         if self.formed:
             lines.append(
-                u"§f内存: %.1f MB | 并行槽: %d | 耦合协同: %d 面"
+                u"§f内存: %.1f MB | 并行: %d 槽 | 协同: %d 面"
                 % (self.memory_bytes / float(self.MEM_MB), self.parallel_slots, self.synergy_links)
             )
             lines.append(
-                u"§f规划速率: %d 节点/tick | 带宽: 8u | 耗能: %d EN/t"
+                u"§f规划: %d 节点/t | 8u | %d EN/t"
                 % (self.plan_nodes_per_tick, self.power_demand_en())
             )
         return lines
@@ -748,15 +748,15 @@ class NanoMatrixMachine(MultiblockMachine):
         lines = super(NanoMatrixMachine, self).status_lines()
         if self.formed:
             lines.append(
-                u"§f全息样板槽: %d/%d | 并发通道: %d 路 | 64x批处理: %s"
+                u"§f样板: %d/%d 槽 | 并发: %d 路 | 64x批: %s"
                 % (
                     len(self.patterns),
                     self.pattern_slots,
                     self.concurrent_channels,
-                    u"§a已激活" if self.overclock_count > 0 else u"§7未装超频",
+                    u"§a启用" if self.overclock_count > 0 else u"§7未装",
                 )
             )
-            lines.append(u"§f纳米精密装配锁: %s | 耗能: %d EN/t" % (
+            lines.append(u"§f精密装配: %s | %d EN/t" % (
                 u"§a已解锁" if self.unlocks_nano_assembly() else u"§7离线",
                 self.power_demand_en(),
             ))
@@ -1038,7 +1038,7 @@ class SingularityStabilizerMachine(MultiblockMachine):
             t_lim, c_lim, m_min, cr_min, en = self._spec()
             total_items = sum(self.storage.values())
             lines.append(
-                u"§f视界 %d | 种类: %d/%s | 总量: %d/%s"
+                u"§f%d阶视界 | 种: %d/%s | 量: %d/%s"
                 % (
                     self.horizon_tier,
                     len(self.storage),
@@ -1048,7 +1048,7 @@ class SingularityStabilizerMachine(MultiblockMachine):
                 )
             )
             lines.append(
-                u"§f吞吐: %d/s (%d口) | 质量缓冲: %.1f | 稳态结晶: %d | 电耗: %d EN/t"
+                u"§f吞吐: %d/s(%d口) | 质量: %.1f | 结晶: %d | %d EN/t"
                 % (self.throughput_per_second(), self.matter_ports, self.mass_buffer, self.crystal_buffer, en)
             )
         return lines
@@ -1291,11 +1291,11 @@ class EntropyReactorMachine(MultiblockMachine):
         lines = super(EntropyReactorMachine, self).status_lines()
         if self.formed:
             lines.append(
-                u"§f模式 %s | 燃耗产出: +%d EN/t | 供电上限: %d EN/t | 缓存: %d / %d EN"
+                u"§f模式%s | 产:%d | 上限:%d EN/t | 蓄:%d/%d EN"
                 % (self.mode, self.current_rate, self.power_supply_en(), self.energy_stored, self.energy_capacity)
             )
             lines.append(
-                u"§f电容块: %d | 剩余燃耗: %d tick | 末影粉催化: %d"
+                u"§f电容: %d | 燃耗: %d t | 末影粉: %d"
                 % (self.capacitor_count, self.burn_ticks_left, self.catalyst_dust)
             )
         return lines
@@ -1555,7 +1555,7 @@ class IndustrialMatrixMachine(MultiblockMachine):
         if self.formed:
             total_lanes = sum(self.lanes_by_machine.values())
             lines.append(
-                u"§f加工核心: %d 颗 | 等效并发产线: %d 路 | 已存样板: %d"
+                u"§f核心: %d 颗 | 产线: %d 路 | 样板: %d"
                 % (self.total_cores, total_lanes, len(self.patterns))
             )
         return lines
@@ -1696,7 +1696,7 @@ class ChunkAnchorMachine(MultiblockMachine):
         lines = super(ChunkAnchorMachine, self).status_lines()
         if self.formed:
             lines.append(
-                u"§f常驻区块: %d / %d | 耗能: %d EN/t | 稳态结晶: %d"
+                u"§f区块: %d/%d | %d EN/t | 结晶: %d"
                 % (len(self.anchored_chunks), self.chunk_quota, self.power_en, self.crystal_buffer)
             )
         return lines

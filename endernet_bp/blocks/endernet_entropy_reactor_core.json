@@ -36,7 +36,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§75×6×5 玻璃包环反应堆主控：自给终局电源"
+                "value": "\n§75×6×5 反应堆主控：自给电源"
             },
             "netease:block_entity": {
                 "tick": false

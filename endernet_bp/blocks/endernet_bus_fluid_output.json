@@ -31,7 +31,7 @@
                 "container_size": 1
             },
             "netease:custom_tips": {
-                "value": "\n§7从网络输出指定流体到目标容器"
+                "value": "\n§7从网络输出流体到容器（1u）"
             }
         },
         "description": {

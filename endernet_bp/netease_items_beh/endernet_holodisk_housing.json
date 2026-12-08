@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7G5 光学全息盘空壳"
+                "value": "\n§7全息盘空壳"
             }
         },
         "description": {
