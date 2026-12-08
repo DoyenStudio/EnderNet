@@ -6,7 +6,7 @@ its collection binding asks `TerminalHover.text` for the hovered cell only.
 On touch the same text goes to the bottom bubble (`ItemDetails`), as vanilla Pocket does.
 """
 from ..shared import slot_layout, stack_size
-from ....common.resources import ResourceKey
+from ....common.resources import KIND_FLUID, ResourceKey
 
 #: 提示文本按物品身份缓存，最多这么多种。
 CACHE_LIMIT = 256
@@ -36,31 +36,40 @@ def formatted_hover(key):
     return native_text(text or stack_size.display_name(key.name))
 
 
-def hovered_stack(screen, target):
+def _hovered_cell(screen, target):
     # type: (object, object) -> tuple
-    """Return the item key and whether this network row has a crafting pattern."""
+    """Return `(key, craftable, fluid_volume)` for the targeted terminal slot."""
     if target is None:
-        return None, False
+        return None, False, None
     area, index = target
     view = screen.list_view
     if area == "network":
         if view.has_item(index):
             row = view.rows[index]
-            return row.key, row.has_pattern
-        return None, False
+            return row.key, row.has_pattern, None
+        return None, False, None
     if area == "bag":
         entry = screen.backpack.entry(index)
-        return (entry.key, False) if entry else (None, False)
+        return (entry.key, False, None) if entry else (None, False, None)
     if area in ("grid", "output"):
         model = getattr(screen, "craft", None)
         row = (model.preview if area == "output" else model.cell(index)) if model else None
     else:
         model = getattr(screen, "template", None)
         row = model.cell(area, index) if model else None
-    # Device cell messages only contain name/aux; never parse their fingerprints.
+    # Device cell messages carry explicit name/aux/kind; never parse fingerprints.
     if row and row.get("name"):
-        return ResourceKey.item(row["name"], row.get("aux") or 0), False
-    return None, False
+        if row.get("kind") == KIND_FLUID:
+            return ResourceKey.fluid(row["name"]), False, row.get("count")
+        return ResourceKey.item(row["name"], row.get("aux") or 0), False, None
+    return None, False, None
+
+
+def hovered_stack(screen, target):
+    # type: (object, object) -> tuple
+    """Return the item/fluid key and whether this network row has a crafting pattern."""
+    key, craftable, _volume = _hovered_cell(screen, target)
+    return key, craftable
 
 
 def slot_durability(screen, target):
@@ -101,13 +110,15 @@ class TerminalHover(object):
 
     def describe(self, target):
         # type: (tuple) -> bytes
-        """这一格物品的提示文本；空格返回空串。"""
+        """这一格物品/流体的提示文本；空格返回空串。"""
         if target[0] == "network" and self.screen.list_view is None:
             return b""
-        key, craftable = hovered_stack(self.screen, target)
+        key, craftable, fluid_volume = _hovered_cell(self.screen, target)
         if key is None:
             return b""
         text = self.base_text(key)
+        if fluid_volume:
+            text += native_text(u"\n§7%d mB" % fluid_volume)
         return text + native_text(u"\n§e[可制造]") if craftable else text
 
 

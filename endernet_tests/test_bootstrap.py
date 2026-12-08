@@ -2649,8 +2649,32 @@ class TestTemplateTerminalWiring(unittest.TestCase):
         row = self.server._sync_template_of(ref)["input"][0]
         self.assertEqual("", row["canonical"])
         self.assertEqual("", row["name"])
+        self.assertEqual("", row["kind"])
         self.assertEqual(0, row["count"])
         self.assertEqual(0, row["aux"])
+
+    def test_fluid_cells_publish_fluid_kind_and_skip_crafting_preview(self):
+        ref = self.place()
+        state = self.server.templates.state_for(ref)
+        water = ResourceKey.fluid("minecraft:water")
+        lubricant = ResourceKey.fluid("skybluetech:lubricant")
+        state.config.set_mode("factory")
+        state.config.set_cell("source", 0, lubricant, 10)
+        state.config.set_cell("outputs", 0, water, 1000)
+        synced = self.server._sync_template_of(ref)
+        self.assertEqual("fluid", synced["source"][0]["kind"])
+        self.assertEqual("skybluetech:lubricant", synced["source"][0]["name"])
+        self.assertEqual(10, synced["source"][0]["count"])
+        self.assertEqual("fluid", synced["outputs"][0]["kind"])
+        self.assertEqual(1000, synced["outputs"][0]["count"])
+        state.config.set_mode("crafting")
+        called = []
+        self.server.recipes = type(
+            "SpyRecipes", (object,),
+            {"recipes_for_input": lambda _self, key: called.append(key) or []},
+        )()
+        self.assertIsNone(self.server._template_preview(state))
+        self.assertEqual([], called)
 
     def test_breaking_the_block_drops_the_real_slots(self):
         ref = self.place()

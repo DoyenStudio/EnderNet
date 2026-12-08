@@ -93,14 +93,14 @@ SURFACE_CELLS = {
 
 
 def rows(count, entries=(), locked=False):
-    """一个区的线上形状。空位是**五条一起空**（+ `locked`）。"""
+    """一个区的线上形状。空位是**六条一起空**（+ `locked`）。"""
     out = [{"slot": index, "canonical": "", "count": 0, "name": "", "aux": 0,
-            "locked": locked}
+            "locked": locked, "kind": ""}
            for index in range(count)]
     for slot, key, count_value in entries:
         out[slot] = {"slot": slot, "canonical": key.canonical(),
                      "count": count_value, "name": key.name, "aux": key.aux,
-                     "locked": locked}
+                     "locked": locked, "kind": key.kind}
     return out
 
 
@@ -325,6 +325,25 @@ class TestCellAccessors(TemplateFixture):
         self.state(source=((0, STONE, 1), (1, STICK, 12)))
         self.assertEqual("", self.view.count_text(SURFACE_SOURCE, 0))
         self.assertEqual("12", self.view.count_text(SURFACE_SOURCE, 1))
+
+    def test_fluid_cells_render_block_icon_and_millibucket_counts_without_hiding_one(self):
+        lubricant = ResourceKey.fluid("skybluetech:lubricant")
+        water = ResourceKey.fluid("minecraft:water")
+        hydrogen = ResourceKey.fluid("skybluetech:hydrogen")
+        self.state(
+            mode=MODE_FACTORY,
+            source=((0, lubricant, 1), (1, lubricant, 10), (2, water, 1000)),
+            outputs=((0, hydrogen, 500),),
+        )
+        self.assertEqual("fluid", self.view.cell(SURFACE_SOURCE, 0)["kind"])
+        self.assertEqual(stack_size.id_aux("skybluetech:lubricant", 0),
+                         self.view.id_aux(SURFACE_SOURCE, 0))
+        self.assertEqual("1", self.view.count_text(SURFACE_SOURCE, 0))
+        self.assertEqual("10", self.view.count_text(SURFACE_SOURCE, 1))
+        self.assertEqual("1.0k", self.view.count_text(SURFACE_SOURCE, 2))
+        self.assertEqual("500", self.view.count_text(SURFACE_OUTPUTS, 0))
+        self.assertEqual(stack_size.id_aux("skybluetech:hydrogen", 0),
+                         self.view.id_aux(SURFACE_OUTPUTS, 0))
 
     def test_a_byte_string_name_from_the_wire_still_draws(self):
         """**过线回来的名字是字节串，不是 unicode。**

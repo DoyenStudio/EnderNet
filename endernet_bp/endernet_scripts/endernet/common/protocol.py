@@ -16,7 +16,7 @@
 import json
 
 from .definitions import PATTERN_MODES
-from .resources.key import ResourceKey, _TEXT_TYPES, _require_count
+from .resources.key import KIND_FLUID, KIND_ITEM, ResourceKey, _TEXT_TYPES, _require_count
 from . import settings
 
 # -- 结果状态 --------------------------------------------------------------
@@ -1746,17 +1746,29 @@ TEMPLATE_REAL_SLOT_ROWS = 1
 
 def _template_rows(rows, count, label):
     # type: (object, int, str) -> tuple
-    """一组样板状态行：格数要对，每行的 `locked` 必须是真布尔。"""
+    """一组样板状态行：格数要对，每行的 `locked` 必须是真布尔，`kind` 与空位一致。"""
     if not isinstance(rows, (list, tuple)) or len(rows) != count:
         raise ValueError("%s requires %d rows" % (label, count))
     out = []
     for index, row in enumerate(rows):
-        checked = _require_slot_row(row, index, extra=("locked",))
+        checked = _require_slot_row(row, index, extra=("locked", "kind"))
         # `locked` 不接受 0/1/None：它决定界面上那一格能不能点，
         # 一个「看着像真」的值会让只读格变成可编辑的。
         if not isinstance(checked["locked"], bool):
             raise TypeError("%s 的 locked 必须是布尔，得到 %r"
                             % (label, type(checked["locked"])))
+        kind = checked["kind"]
+        if not isinstance(kind, _TEXT_TYPES):
+            raise TypeError("%s 的 kind 必须是文本，得到 %r"
+                            % (label, type(kind)))
+        if checked["canonical"] == "":
+            if kind != "":
+                raise ValueError("%s 空槽的 kind 必须为空，得到 %r" % (label, kind))
+        else:
+            if kind not in (KIND_ITEM, KIND_FLUID):
+                raise ValueError("%s 未知资源种类 %r" % (label, kind))
+            if kind == KIND_FLUID and checked["aux"] != 0:
+                raise ValueError("%s 流体槽的 aux 必须为 0" % (label,))
         out.append(checked)
     return tuple(out)
 
@@ -1764,7 +1776,7 @@ def _template_rows(rows, count, label):
 class TemplateStateMessage(SyncMessage):
     """样板终端的两个真实槽与一份虚拟配置（11-05）。服务端单向推。
 
-    四组行同形（`{slot, canonical, count, name, aux, locked}`），因此共用
+    四组行同形（`{slot, canonical, count, name, aux, locked, kind}`），因此共用
     同一个校验器：
 
     - `source`：9 格虚拟输入九宫格；

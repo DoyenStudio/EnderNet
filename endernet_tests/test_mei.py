@@ -516,16 +516,22 @@ class MeiRecipesTests(unittest.TestCase):
                 power.Destroy()
 
 
-def stack(name='minecraft:stone', aux=0, **item_fields):
+def stack(name='minecraft:stone', aux=0, kind='item', **item_fields):
     item = NS(ItemId=name, AuxValue=aux, **item_fields)
-    return NS(Item=item, KIND='item', Count=1, is_empty=lambda: False)
+    return NS(Item=item, KIND=kind, Count=1, is_empty=lambda: False)
 
 
-def transfer_request(category='crafting_table', counts=(1,), indices=None, outputs=None):
-    inputs = [Ingredient([stack('minecraft:stone', i)], count) for i, count in enumerate(counts)]
+def fluid_stack(name='skybluetech:lubricant', aux=0, **item_fields):
+    return stack(name=name, aux=aux, kind='fluid', **item_fields)
+
+
+def transfer_request(category='crafting_table', counts=(1,), indices=None, outputs=None, inputs=None):
+    if inputs is None:
+        inputs = [Ingredient([stack('minecraft:stone', i)], count) for i, count in enumerate(counts)]
     recipe = Recipe(category, inputs, outputs if outputs is not None else [Ingredient([stack()], 4)])
     cells = [NS(Index=i if indices is None else indices[i], Ingredient=value,
-                Need=value.amount, Have=0, Stack=value.stacks[0]) for i, value in enumerate(inputs)]
+                Need=value.amount, Have=0, Stack=value.stacks[0])
+             for i, value in enumerate(inputs) if value.stacks]
     return NS(Recipe=recipe, CategoryId=category, Slots=cells, Catalysts=[], Fits=True,
               Max=True, MaxTimes=Mock(return_value=99))
 
@@ -564,6 +570,71 @@ class MeiTemplateTransferTests(unittest.TestCase):
         self.assertEqual([v['count'] for v in config['outputs']], [8, 2])
         self.assertEqual(outputs[0].stacks[0].Count, 1)
 
+    def test_factory_imports_mixed_fluid_and_item_inputs_and_fluid_outputs(self):
+        metal_press = transfer_request(
+            'skybluetech:metal_press',
+            inputs=[
+                Ingredient([fluid_stack('skybluetech:lubricant')], 10),
+                Ingredient([stack('minecraft:iron_ingot')], 1),
+                Ingredient([stack('skybluetech:inscriber_press_stick')], 1),
+            ],
+            outputs=[Ingredient([stack('skybluetech:iron_stick')], 2)],
+        )
+        handler = mei.TemplateTransferHandler(False)
+        self.assertIsNone(handler.Check(metal_press))
+        self.assertTrue(handler.Transfer(metal_press))
+        config = self.view.on_mei_import.call_args.args[0]
+        self.assertEqual(config['mode'], 'factory')
+        self.assertEqual(
+            [(v['key']['kind'], v['key']['name'], v['key']['aux'], v['count']) for v in config['inputs'] if v],
+            [
+                ('fluid', 'skybluetech:lubricant', 0, 10),
+                ('item', 'minecraft:iron_ingot', 0, 1),
+                ('item', 'skybluetech:inscriber_press_stick', 0, 1),
+            ],
+        )
+        self.assertEqual(
+            [(v['key']['kind'], v['key']['name'], v['count']) for v in config['outputs']],
+            [('item', 'skybluetech:iron_stick', 2)],
+        )
+
+        electrolyzer = transfer_request(
+            'skybluetech:electrolyzer',
+            inputs=[Ingredient([], 1), Ingredient([fluid_stack('minecraft:water')], 1000)],
+            outputs=[
+                Ingredient([fluid_stack('skybluetech:hydrogen')], 1000),
+                Ingredient([fluid_stack('skybluetech:oxygen')], 500),
+            ],
+        )
+        self.assertIsNone(handler.Check(electrolyzer))
+        self.assertTrue(handler.Transfer(electrolyzer))
+        config = self.view.on_mei_import.call_args.args[0]
+        self.assertEqual(config['inputs'][0]['key']['kind'], 'fluid')
+        self.assertEqual(config['inputs'][0]['key']['name'], 'minecraft:water')
+        self.assertEqual(config['inputs'][0]['count'], 1000)
+        self.assertIsNone(config['inputs'][1])
+        self.assertEqual(
+            [(v['key']['kind'], v['key']['name'], v['count']) for v in config['outputs']],
+            [('fluid', 'skybluetech:hydrogen', 1000), ('fluid', 'skybluetech:oxygen', 500)],
+        )
+
+    def test_crafting_still_rejects_fluid_inputs_and_outputs(self):
+        fluid_in = transfer_request(
+            'crafting_table',
+            inputs=[Ingredient([fluid_stack('minecraft:water')], 1)],
+            outputs=[Ingredient([stack('minecraft:clay')], 1)],
+        )
+        fluid_out = transfer_request(
+            'crafting_table',
+            inputs=[Ingredient([stack('minecraft:ice')], 1)],
+            outputs=[Ingredient([fluid_stack('minecraft:water')], 1000)],
+        )
+        handler = mei.TemplateTransferHandler(True)
+        for request in (fluid_in, fluid_out):
+            self.assertIsInstance(handler.Check(request), str)
+            self.assertIsInstance(handler.Transfer(request), str)
+        self.view.on_mei_import.assert_not_called()
+
     def test_invalid_recipes_never_submit_a_partial_import(self):
         cases = []
         oversized = transfer_request('machine', counts=(1,) * 10)
@@ -577,15 +648,31 @@ class MeiTemplateTransferTests(unittest.TestCase):
         for field in ('UserData', 'EnchantData', 'ModEnchantData', 'CustomTips', 'ExtraId', 'Durability'):
             attr = NS(**{field: {'x': 1} if field == 'UserData' else 1})
             cases.append(transfer_request('machine', outputs=[Ingredient([stack(Attr=attr)])]))
+            cases.append(transfer_request('machine', outputs=[Ingredient([fluid_stack(Attr=attr)])]))
         cases.append(transfer_request('machine', outputs=[Ingredient([stack(ExtraData={'x': 1})])]))
-        fluid = transfer_request('machine')
-        fluid.Recipe.Inputs.append(Ingredient([NS(KIND='fluid', is_empty=lambda: False)], 1000))
-        cases.append(fluid)  # omitted by MEI's item matcher, still rejected
+        cases.append(transfer_request('machine', outputs=[Ingredient([fluid_stack(aux=1)])]))
+        cases.append(transfer_request('machine', outputs=[Ingredient([fluid_stack('minecraft:air')])]))
+        cases.append(transfer_request('machine', outputs=[Ingredient([stack('minecraft:air')])]))
+        omitted_fluid = transfer_request('machine')
+        omitted_fluid.Recipe.Inputs.append(Ingredient([fluid_stack('minecraft:water')], 1000))
+        cases.append(omitted_fluid)  # omitted by MEI's item matcher, still rejected
+        unknown_kind = transfer_request('machine')
+        unknown_kind.Recipe.Inputs.append(Ingredient([NS(KIND='energy', is_empty=lambda: False)], 100))
+        cases.append(unknown_kind)
+        itemless_fluid = transfer_request('machine')
+        itemless_fluid.Recipe.Inputs.append(Ingredient([NS(KIND='fluid', Item=None, is_empty=lambda: False)], 100))
+        cases.append(itemless_fluid)
         probability = Ingredient([stack()])
         probability.get_chance = lambda: 0.5
         cases.append(transfer_request('machine', outputs=[probability]))
         cases.append(transfer_request('machine', outputs=[Ingredient([stack(), stack('minecraft:dirt')])]))
         cases.append(transfer_request('machine', counts=(0,)))
+        self.view.limits = {'max_count': 65535}
+        cases.append(transfer_request(
+            'machine',
+            inputs=[Ingredient([fluid_stack('minecraft:water')], 65536)],
+            outputs=[Ingredient([stack()], 1)],
+        ))
         for request in cases:
             with self.subTest(request=request):
                 handler = mei.TemplateTransferHandler(False)

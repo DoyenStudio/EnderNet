@@ -72,7 +72,7 @@ from ..windows import ITEM_LIST_WINDOW_ATTRIBUTE
 from ...network_client import NetworkClient
 from ... import mei
 from ....common.identity import DeviceRef
-from ....common.resources import ResourceKey
+from ....common.resources import KIND_FLUID, KIND_ITEM, ResourceKey
 from ....common.protocol import MSG_TEMPLATE_STATE, STATUS_OK, Reason
 
 try:
@@ -326,12 +326,14 @@ class TemplateView(object):
         if not isinstance(name, TEXT_TYPE):
             name = u""
         aux = row.get("aux")
+        kind = _text(row.get("kind"))
         return {
             "canonical": canonical,
             "count": int(count),
             "name": name,
             "aux": aux if isinstance(aux, INTEGER_TYPES)
             and not isinstance(aux, bool) else 0,
+            "kind": KIND_FLUID if kind == KIND_FLUID else KIND_ITEM,
             "locked": bool(row.get("locked")),
         }
 
@@ -351,10 +353,12 @@ class TemplateView(object):
 
     def count_text(self, surface, index):
         # type: (str, object) -> str
-        """有效物品槽使用统一的千进位数量标签；空槽留空。"""
+        """物品槽使用千进位数量标签（1 留空）；流体槽显示所需 mB 数且不隐藏 1。"""
         cell = self.screen.slot_input.preview_cell(surface, index) or self.cell(surface, index)
         if cell is None:
             return ""
+        if cell.get("kind") == KIND_FLUID:
+            return format_item_count(cell["count"], hide_one=False)
         return format_item_count(cell["count"])
 
     def is_selected(self, surface, index):

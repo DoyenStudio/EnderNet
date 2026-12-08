@@ -169,84 +169,118 @@ def clear_template_view(view):
         _TEMPLATE_VIEW = None
 
 
-def _positive_count(count):
+def _positive_count(count, max_count=None):
     if isinstance(count, bool) or not isinstance(count, INTEGER_TYPES) or count <= 0:
         raise ValueError(u"配方数量必须是正整数")
+    if max_count is not None and count > max_count:
+        raise ValueError(u"配方数量超出样板上限")
     return count
 
 
-def _stack_key(stack):
-    """Only plain item identities can be represented by this import contract."""
+def _max_config_count(view):
+    limits = getattr(view, "limits", None)
+    if not isinstance(limits, dict):
+        return None
+    limit = limits.get("max_count")
+    if isinstance(limit, bool) or not isinstance(limit, INTEGER_TYPES) or limit < 1:
+        return None
+    return limit
+
+
+def _stack_key(stack, allow_fluid=False):
+    """Translate plain item or fluid stacks into EnderNet resource keys."""
+    kind = getattr(stack, "KIND", None)
     item = getattr(stack, "Item", None)
-    if getattr(stack, "KIND", None) != "item" or item is None:
+    if kind == "fluid":
+        if not allow_fluid:
+            raise ValueError(u"合成样板不支持流体配方")
+        if item is None:
+            raise ValueError(u"配方流体无效")
+    elif kind != "item" or item is None:
         raise ValueError(u"不支持非物品配方")
     name, aux = getattr(item, "ItemId", None), getattr(item, "AuxValue", None)
     if (not isinstance(name, TEXT_TYPES) or not name or ":" not in name
+            or name == "minecraft:air"
             or isinstance(aux, bool) or not isinstance(aux, INTEGER_TYPES) or aux < 0):
-        raise ValueError(u"配方物品无效")
+        raise ValueError(u"配方流体无效" if kind == "fluid" else u"配方物品无效")
+    if kind == "fluid" and aux != 0:
+        raise ValueError(u"配方流体附加值无效")
     attr = getattr(item, "Attr", None)
     if getattr(item, "ExtraData", None) or any(
             getattr(attr, field, None) for field in (
                 "UserData", "EnchantData", "ModEnchantData", "CustomTips", "ExtraId", "Durability")):
         raise ValueError(u"不支持含特殊属性的物品")
+    if kind == "fluid":
+        return ResourceKey.fluid(name).to_dict()
     return ResourceKey.item(name, aux).to_dict()
 
 
-def _ingredient_stacks(ingredient):
+def _ingredient_stacks(ingredient, allow_fluid=False, max_count=None):
     if ingredient is None:
         return []
     if ingredient.get_chance() != 1:
         raise ValueError(u"不支持概率配方")
     stacks = [stack for stack in ingredient.get_stacks() or () if stack and not stack.is_empty()]
     for stack in stacks:
-        _stack_key(stack)
+        _stack_key(stack, allow_fluid=allow_fluid)
     if stacks:
-        _positive_count(ingredient.get_amount())
+        _positive_count(ingredient.get_amount(), max_count=max_count)
     return stacks
 
 
-def template_config(request, crafting):
-    # type: (object, bool) -> dict
+def template_config(request, crafting, max_count=None):
+    # type: (object, bool, object) -> dict
     """Translate public MEI data without mutating shared recipes or moving items."""
     recipe = request.Recipe
+    allow_fluid = not crafting
     if (request.CategoryId in CRAFTING_CATEGORIES) != crafting:
         raise ValueError(u"配方类型与样板模式不匹配")
     if not getattr(request, "Fits", True):
         raise ValueError(u"配方超出九宫格")
     if request.Catalysts or recipe.GetCatalysts():
         raise ValueError(u"不支持含催化剂或工具的配方")
-    # MEI's transfer matcher omits non-item inputs. Check the recipe itself too,
-    # so a fluid or an unsupported candidate cannot silently disappear.
+    # MEI's transfer matcher may omit stacks without item identities. Check the
+    # recipe itself too, so an unsupported or fluid entry cannot silently vanish.
     expected = 0
     for ingredient in recipe.GetInputs():
-        if _ingredient_stacks(ingredient):
+        if _ingredient_stacks(ingredient, allow_fluid=allow_fluid, max_count=max_count):
             expected += ingredient.get_amount()
     inputs = [None] * 9
     slots = request.Slots
     if len(slots) > 9:
         raise ValueError(u"输入格超过 9 个")
     actual = 0
-    for slot in slots:
-        index, count = slot.Index, _positive_count(slot.Need)
+    seen_indices = set()
+    for position, slot in enumerate(slots):
+        index = slot.Index
+        count = _positive_count(slot.Need, max_count=max_count)
         if (isinstance(index, bool) or not isinstance(index, INTEGER_TYPES)
-                or not 0 <= index < 9 or inputs[index] is not None):
+                or index < 0 or index in seen_indices):
             raise ValueError(u"输入槽位无效或重复")
-        if crafting and count != 1:
-            raise ValueError(u"合成格每格仅限 1 个物品")
-        inputs[index] = {"key": _stack_key(slot.Stack), "count": count}
+        seen_indices.add(index)
+        if crafting:
+            if index >= 9 or inputs[index] is not None:
+                raise ValueError(u"输入槽位无效或重复")
+            if count != 1:
+                raise ValueError(u"合成格每格仅限 1 个物品")
+            target = index
+        else:
+            target = position
+        inputs[target] = {"key": _stack_key(slot.Stack, allow_fluid=allow_fluid), "count": count}
         actual += count
     if not actual or actual != expected:
         raise ValueError(u"配方原料无法完整导入")
     outputs = []
     for ingredient in recipe.GetOutputs():
-        stacks = _ingredient_stacks(ingredient)
+        stacks = _ingredient_stacks(ingredient, allow_fluid=allow_fluid, max_count=max_count)
         if not stacks:
             continue
         if len(stacks) != 1:
             raise ValueError(u"不支持多候选产物")
-        outputs.append({"key": _stack_key(stacks[0]), "count": ingredient.get_amount()})
+        outputs.append({"key": _stack_key(stacks[0], allow_fluid=allow_fluid),
+                        "count": ingredient.get_amount()})
     if not outputs or len(outputs) > 3:
-        raise ValueError(u"产物需为 1~3 个确定物品")
+        raise ValueError(u"产物需为 1~3 个确定条目")
     return {"mode": "crafting" if crafting else "factory", "inputs": inputs, "outputs": outputs}
 
 
@@ -271,7 +305,7 @@ class TemplateTransferHandler(object):
         if error:
             return error
         try:
-            template_config(request, self.crafting)
+            template_config(request, self.crafting, max_count=_max_config_count(view))
         except (AttributeError, TypeError, ValueError) as error:
             return error.args[0] if error.args else u"无法导入此配方"
         return None
@@ -285,7 +319,7 @@ class TemplateTransferHandler(object):
         error = _TEMPLATE_VIEW.mei_import_error()
         if error:
             return error
-        config = template_config(request, self.crafting)
+        config = template_config(request, self.crafting, max_count=_max_config_count(_TEMPLATE_VIEW))
         return bool(_TEMPLATE_VIEW.on_mei_import(config))
 
 

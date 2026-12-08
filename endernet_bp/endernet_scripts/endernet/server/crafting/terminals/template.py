@@ -436,6 +436,14 @@ class TemplateConfig(object):
         # type: (str) -> bool
         return not self.occupied(group)
 
+    def has_fluid(self, group=GROUP_SOURCE):
+        # type: (str) -> bool
+        """指定虚拟格分组里是否包含流体配置。"""
+        return any(
+            entry is not None and entry[0].is_fluid()
+            for entry in self.cells_of(group)
+        )
+
     def cells(self, group):
         # type: (str) -> tuple
         """给 `crafting_recipe.match` 用的形状：`(名字, aux, 数量)` 或 `None`。

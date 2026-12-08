@@ -145,10 +145,24 @@ class TestMeiImport(Fixture):
 
     def test_factory_fluids_follow_existing_pattern_support_and_crafting_rejects_them(self):
         water = ResourceKey.fluid("minecraft:water")
+        hydrogen = ResourceKey.fluid("skybluetech:hydrogen")
         config = self.factory()
         config["inputs"][0] = entry(water, 1000)
+        config["outputs"] = [entry(hydrogen, 1000), entry(STICK, 2)]
         self.assertTrue(self.import_mei(config).is_applied())
         self.assertEqual((water, 1000), self.config.cell(GROUP_SOURCE, 0))
+        self.assertEqual((hydrogen, 1000), self.config.cell(GROUP_OUTPUTS, 0))
+        self.slots.set_slot(INPUT_SLOT, FACTORY, 1)
+        self.assertTrue(self.send({"action": "template_encode"}).is_applied())
+        definition = self.encoded().definition
+        self.assertTrue(definition.has_fluid())
+        self.assertEqual((water, 1000), (definition.inputs[0].key, definition.inputs[0].count))
+        self.assertEqual((hydrogen, 1000), (definition.outputs[0].key, definition.outputs[0].count))
+        self.assertTrue(self.send({"action": "template_mode", "target": "crafting"}).is_applied())
+        self.assertEqual((None, None), self.service.terminal._template_detect(self.state))
+        self.slots.set_slot(INPUT_SLOT, FACTORY, 1)
+        self.slots.set_slot(RESULT_SLOT, None, 0)
+        self.assertFalse(self.send({"action": "template_encode"}).is_applied())
         config = self.crafting()
         config["inputs"][2] = entry(water)
         self.assert_refused_without_edit(config)

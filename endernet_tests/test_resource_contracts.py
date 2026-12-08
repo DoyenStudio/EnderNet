@@ -1039,9 +1039,9 @@ def craft_slots():
 
 
 def template_rows(count, locked=False):
-    """样板状态的一行（`locked` 每行都带，因此这里也要有）。"""
+    """样板状态的一行（`locked` 与 `kind` 每行都带，空槽 `kind` 为空串）。"""
     return [{"slot": slot, "canonical": "", "count": 0, "name": "", "aux": 0,
-             "locked": locked}
+             "locked": locked, "kind": ""}
             for slot in range(count)]
 
 
@@ -1366,7 +1366,7 @@ class TemplateStateTests(unittest.TestCase):
     def test_a_key_without_a_name_is_refused(self):
         rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
         rows[0] = {"slot": 0, "canonical": "item|minecraft:stick|0|...",
-                   "count": 1, "name": "", "aux": 0, "locked": False}
+                   "count": 1, "name": "", "aux": 0, "locked": False, "kind": "item"}
         with self.assertRaises(ValueError):
             protocol.TemplateStateMessage(
                 1, "crafting", rows,
@@ -1374,6 +1374,42 @@ class TemplateStateTests(unittest.TestCase):
                 template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
                 template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
                 {"max_count": 64, "default_count": 1})
+
+    def test_kind_must_match_empty_item_or_fluid_rows(self):
+        water = ResourceKey.fluid("minecraft:water")
+        rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
+        rows[0] = {"slot": 0, "canonical": water.canonical(), "count": 1000,
+                   "name": water.name, "aux": 0, "locked": False, "kind": "fluid"}
+        message = protocol.TemplateStateMessage(
+            2, "factory", rows,
+            template_rows(protocol.TEMPLATE_OUTPUT_CELLS),
+            template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+            template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+            {"max_count": 65535, "default_count": 1})
+        restored = protocol.TemplateStateMessage.from_dict(message.to_dict())
+        self.assertEqual("fluid", restored.source[0]["kind"])
+        self.assertEqual("minecraft:water", restored.source[0]["name"])
+        for bad_row in (
+            {"slot": 0, "canonical": "", "count": 0, "name": "", "aux": 0,
+             "locked": False, "kind": "fluid"},
+            {"slot": 0, "canonical": water.canonical(), "count": 10,
+             "name": water.name, "aux": 0, "locked": False, "kind": ""},
+            {"slot": 0, "canonical": water.canonical(), "count": 10,
+             "name": water.name, "aux": 0, "locked": False, "kind": "gas"},
+            {"slot": 0, "canonical": water.canonical(), "count": 10,
+             "name": water.name, "aux": 1, "locked": False, "kind": "fluid"},
+            {"slot": 0, "canonical": water.canonical(), "count": 10,
+             "name": water.name, "aux": 0, "locked": False, "kind": 1},
+        ):
+            bad_rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
+            bad_rows[0] = bad_row
+            with self.assertRaises((ValueError, TypeError)):
+                protocol.TemplateStateMessage(
+                    2, "factory", bad_rows,
+                    template_rows(protocol.TEMPLATE_OUTPUT_CELLS),
+                    template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+                    template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+                    {"max_count": 65535, "default_count": 1})
 
     def test_locked_must_be_a_bool_not_a_number(self):
         for bad in (0, 1, None, "true"):

@@ -274,15 +274,16 @@ TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal"
 
 def _template_slot_row(index, entry, locked=False):
     # type: (int, object, bool) -> dict
-    """样板状态里的一格：**在九宫格那一行的形状上多一个 `locked`**。
+    """样板状态里的一格：**在九宫格那一行的形状上多 `locked` 与 `kind`**。
 
     复用 `_craft_slot_row` 而不是另写一份，是因为那五个字段的写法
     （尤其「空位四条一起空」「非空位必须给名字」）是 11-04 用一次真机
-    bug 换来的，抄第二遍迟早会漂移。`locked` 只有样板状态有，因此由这里
-    补上——那条消息的字段检查会拒掉多余的键，不能塞进九宫格那一行。
+    bug 换来的，抄第二遍迟早会漂移。`locked` 与 `kind` 只有样板状态有，
+    因此由这里补上——客户端据此区分物品与流体，不从 `canonical` 反解。
     """
     row = _craft_slot_row(index, entry)
     row["locked"] = bool(locked)
+    row["kind"] = "" if entry is None else entry[0].kind
     return row
 
 
@@ -3761,6 +3762,8 @@ class ServerBootstrap(object):
         「预览为空」——后者会被读成「摆的东西没有配方」，而真相是查询坏了。
         """
         if state.config.mode != PATTERN_MODE_CRAFTING or self.template_recipes is None:
+            return None
+        if state.config.has_fluid(GROUP_SOURCE):
             return None
         return detect_crafting_output(
             state.config.cells(GROUP_SOURCE), self.template_recipes)

@@ -53,6 +53,18 @@ class TestTerminalHover(unittest.TestCase):
         key, craftable = terminal_hover.hovered_stack(self.screen, ("grid", 0))
         self.assertEqual((key.aux, craftable), (14, False))
 
+    def test_template_fluid_cells_return_fluid_key_with_millibucket_tooltip_and_no_durability(self):
+        fluid = ResourceKey.fluid("skybluetech:lubricant")
+        self.screen.template = SimpleNamespace(
+            cell=lambda area, i: {
+                "name": fluid.name, "aux": 0, "count": 1000, "kind": "fluid",
+            } if (area, i) == ("source", 0) else None
+        )
+        key, craftable = terminal_hover.hovered_stack(self.screen, ("source", 0))
+        self.assertEqual((key, craftable), (fluid, False))
+        self.assertEqual(self.hover.text(("source", 0)), "Native hover\n§71000 mB".encode("utf-8"))
+        self.assertEqual(terminal_hover.slot_durability(self.screen, ("source", 0)), (False, 0, 0))
+
     def test_touch_drag_and_modal_hide_the_tooltip(self):
         self.router.desktop = False
         self.assertEqual(self.hover.text(("network", 0)), b"")

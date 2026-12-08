@@ -2059,7 +2059,7 @@ class TestTerminalCommands(Fixture):
 
 def template_rows(count, locked=False):
     return [{"slot": index, "canonical": "", "count": 0, "name": "", "aux": 0,
-             "locked": locked}
+             "locked": locked, "kind": ""}
             for index in range(count)]
 
 

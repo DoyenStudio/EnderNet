@@ -817,6 +817,8 @@ class TerminalActions(object):
         """也可检测尚未提交的配置，避免导入失败留下半份编辑。"""
         if config.mode != PATTERN_MODE_CRAFTING:
             return None, None
+        if config.has_fluid(GROUP_SOURCE):
+            return None, None
         source = self._template_source()
         if source is None:
             return None, CommandResult.blocked(

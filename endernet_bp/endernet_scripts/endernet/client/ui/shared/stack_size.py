@@ -94,7 +94,7 @@ def durability(key):
     当前耐久优先取物品身份里的 `durability`；没有时按「最大耐久 - 附加值」算
     （工具的损伤记在附加值里，见 `item_codec` 的 `_EMPTY_IDENTITY`）。
     """
-    if key is None:
+    if key is None or not key.is_item():
         return False, 0, 0
     total = max_durability(key.name)
     if total <= 0:
