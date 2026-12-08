@@ -2646,12 +2646,37 @@ class TestTemplateTerminalWiring(unittest.TestCase):
 
     def test_a_row_with_no_key_has_all_four_empty_fields(self):
         ref = self.place()
-        row = self.server._sync_template_of(ref)["input"][0]
+        synced = self.server._sync_template_of(ref)
+        row = synced["input"][0]
         self.assertEqual("", row["canonical"])
         self.assertEqual("", row["name"])
         self.assertEqual("", row["kind"])
         self.assertEqual(0, row["count"])
         self.assertEqual(0, row["aux"])
+        self.assertIsNone(synced["result_preview"])
+
+    def test_result_slot_encoded_pattern_publishes_primary_item_preview(self):
+        from endernet.server.crafting.patterns import (
+            PATTERN_MODE_FACTORY, PatternDefinition, PatternStack,
+        )
+        from endernet.server.crafting.terminals import (
+            RESULT_SLOT, encode_template_item,
+        )
+
+        ref = self.place()
+        state = self.server.templates.state_for(ref)
+        definition = PatternDefinition(
+            PATTERN_MODE_FACTORY,
+            (PatternStack(ResourceKey.item("minecraft:cobblestone"), 1),),
+            (PatternStack(ResourceKey.item("minecraft:stone", 2), 1),),
+        )
+        encoded_key, _item = encode_template_item(definition)
+        state.slots.add_at(RESULT_SLOT, encoded_key, 1)
+        synced = self.server._sync_template_of(ref)
+        self.assertEqual(
+            {"name": "minecraft:stone", "aux": 2},
+            synced["result_preview"],
+        )
 
     def test_fluid_cells_publish_fluid_kind_and_skip_crafting_preview(self):
         ref = self.place()

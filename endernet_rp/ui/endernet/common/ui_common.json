@@ -1110,6 +1110,7 @@
         "$item_hover_text_binding": "#EnderNetTerminal.network_hover_text",
         "$item_id_aux_binding": "#EnderNetTerminal.item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetTerminal.pattern_badge",
+        "$item_pattern_badge_ignored": false,
         "$item_select_button": "#EnderNetTerminal.select",
         "$item_selected_binding": "#EnderNetTerminal.selected",
         "$item_visible_binding": "#EnderNetTerminal.has_item",

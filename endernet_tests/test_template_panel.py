@@ -137,7 +137,7 @@ class TemplateFixture(unittest.TestCase):
 
     def state(self, source=(), outputs=(), input_rows=(), result_rows=(),
               mode=MODE_CRAFTING, revision=1, limits=None,
-              locked_outputs=None, session_id="s1"):
+              locked_outputs=None, session_id="s1", result_preview=None):
         self.feed(TemplateStateMessage(
             revision, mode,
             rows(9, source, False),
@@ -147,6 +147,7 @@ class TemplateFixture(unittest.TestCase):
             rows(1, input_rows, False),
             rows(1, result_rows, False),
             limits if limits is not None else LIMITS,
+            result_preview=result_preview,
         ), session_id=session_id)
         return self.view
 
@@ -1890,6 +1891,47 @@ class TestMeiToolModeDrop(TemplateFixture):
         self.assertIsInstance(result, str)
         self.assertTrue(result)
         self.assertEqual(len(self.commands()), 1)
+
+
+class TestResultPatternPreview(TemplateFixture):
+
+    def test_result_slot_shows_preview_and_badge_only_when_active_and_occupied(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.shared import pattern_preview
+
+        preview_state = pattern_preview.get_pattern_preview_state()
+        preview_state.reset()
+        self.addCleanup(preview_state.reset)
+
+        id_map = {
+            ("endernet:encoded_template", 0): 1001,
+            ("minecraft:stone", 0): 2002,
+        }
+        with patch.object(stack_size, "id_aux", side_effect=lambda name, aux=0: id_map.get((name, aux), 0)):
+            # 空产出口：即使开启预览也不显示角标
+            self.state(result_rows=(), result_preview=None)
+            preview_state.set_locked(True)
+            self.assertFalse(self.panel.result_pattern_badge(0))
+            self.assertEqual(self.panel.result_item_id_aux(0), 0)
+
+            # 产出口有已编码样板：关闭预览时显示样板自身且无角标
+            self.state(
+                result_rows=((0, FACTORY, 1),),
+                result_preview={"name": "minecraft:stone", "aux": 0},
+                revision=2,
+            )
+            preview_state.set_locked(False)
+            self.assertFalse(self.panel.result_pattern_badge(0))
+            self.assertEqual(self.panel.result_item_id_aux(0), 1001)
+
+            # 开启预览时显示目标产物图标并点亮角标
+            preview_state.set_locked(True)
+            self.assertTrue(self.panel.result_pattern_badge(0))
+            self.assertEqual(self.panel.result_item_id_aux(0), 2002)
+
+            # 取出样板变空后立即关闭角标
+            self.state(result_rows=(), result_preview=None, revision=3)
+            self.assertFalse(self.panel.result_pattern_badge(0))
+            self.assertEqual(self.panel.result_item_id_aux(0), 0)
 
 
 if __name__ == "__main__":

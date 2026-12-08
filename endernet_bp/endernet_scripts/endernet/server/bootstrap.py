@@ -111,6 +111,7 @@ from .crafting.orders import OrderPolicy
 from .crafting.orders import AbsentReturns, FactoryService
 from .crafting.orders import StepStatus
 from .crafting import PatternPolicy
+from .crafting.patterns import has_pattern, read_pattern
 from .crafting.planning import PlanPolicy, Planner, TargetSemantics
 from .crafting.orders import ReturnPolicy, ReturnsService
 from .crafting.planning import PreviewPolicy, PreviewService
@@ -270,6 +271,28 @@ CRAFTING_TERMINAL_DEVICE_ID = "endernet:crafting_terminal"
 #: 样板终端的方块型号（11-05）。与 `definitions.py` 的 `DEVICES` 是同一个
 #: 字符串，理由与上一行相同。
 TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal"
+
+
+def _template_result_preview(entry):
+    # type: (object) -> object
+    """从样板产出口条目提取首要物品产物 `{"name", "aux"}`，供客户端样板预览使用。"""
+    if entry is None:
+        return None
+    raw_id = getattr(entry[0], "raw_identity", None)
+    user_data = raw_id.get("user_data") if isinstance(raw_id, dict) else None
+    if not has_pattern(user_data):
+        return None
+    try:
+        decoded = read_pattern(user_data)
+    except Exception:
+        return None
+    outputs = getattr(getattr(decoded, "definition", None), "outputs", None)
+    if outputs and outputs[0].key.is_item():
+        return {
+            "name": outputs[0].key.name,
+            "aux": int(outputs[0].key.aux or 0),
+        }
+    return None
 
 
 def _template_slot_row(index, entry, locked=False):
@@ -3827,6 +3850,7 @@ class ServerBootstrap(object):
             return None
         config = state.config
         policy = self.template_policy
+        result_entry = state.slots.entry(RESULT_SLOT)
         return {
             "revision": state.revision,
             "mode": config.mode,
@@ -3837,7 +3861,8 @@ class ServerBootstrap(object):
             "outputs": self._template_output_rows(
                 config, self._template_preview(state)),
             "input": [_template_slot_row(0, state.slots.entry(INPUT_SLOT))],
-            "result": [_template_slot_row(0, state.slots.entry(RESULT_SLOT))],
+            "result": [_template_slot_row(0, result_entry)],
+            "result_preview": _template_result_preview(result_entry),
             "limits": {
                 "max_count": policy.max_config_count,
                 "default_count": policy.encode_count_per_cell,

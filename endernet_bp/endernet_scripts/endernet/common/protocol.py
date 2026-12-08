@@ -1799,13 +1799,15 @@ class TemplateStateMessage(SyncMessage):
 
     kind = MSG_TEMPLATE_STATE
     __slots__ = ("revision", "mode", "source", "outputs", "input", "result",
-                 "limits")
+                 "limits", "result_preview")
 
     #: 线上字段的唯一清单，构造与解析共用。
     FIELDS = ("kind", "revision", "mode", "source", "outputs", "input",
               "result", "limits")
+    OPTIONAL_FIELDS = ("result_preview",)
 
-    def __init__(self, revision, mode, source, outputs, input, result, limits):
+    def __init__(self, revision, mode, source, outputs, input, result, limits,
+                 result_preview=None):
         require_count(revision, "revision")
         if mode not in PATTERN_MODES:
             raise ValueError("未知样板模式 %r" % (mode,))
@@ -1818,6 +1820,11 @@ class TemplateStateMessage(SyncMessage):
             raise ValueError("默认数量不能大于上限")
         if limits["max_count"] < 1:
             raise ValueError("数量上限必须是正数")
+        if result_preview is not None:
+            _require_fields(result_preview, ("name", "aux"), "template result_preview")
+            require_text(result_preview["name"], "name")
+            require_count(result_preview["aux"], "aux")
+            result_preview = {"name": result_preview["name"], "aux": result_preview["aux"]}
         self.revision = revision
         self.mode = mode
         self.source = _template_rows(source, TEMPLATE_SOURCE_CELLS, "source")
@@ -1825,9 +1832,10 @@ class TemplateStateMessage(SyncMessage):
         self.input = _template_rows(input, TEMPLATE_REAL_SLOT_ROWS, "input")
         self.result = _template_rows(result, TEMPLATE_REAL_SLOT_ROWS, "result")
         self.limits = dict(limits)
+        self.result_preview = result_preview
 
     def to_dict(self, descriptions=None):
-        return {
+        out = {
             "kind": self.kind,
             "revision": self.revision,
             "mode": self.mode,
@@ -1837,13 +1845,17 @@ class TemplateStateMessage(SyncMessage):
             "result": [dict(row) for row in self.result],
             "limits": dict(self.limits),
         }
+        if self.result_preview is not None:
+            out["result_preview"] = dict(self.result_preview)
+        return out
 
     @classmethod
     def from_dict(cls, data, descriptions=None):
-        _require_fields(data, cls.FIELDS, "template_state")
+        allowed = cls.FIELDS + (cls.OPTIONAL_FIELDS if "result_preview" in data else ())
+        _require_fields(data, allowed, "template_state")
         return cls(data["revision"], data["mode"], data["source"],
                    data["outputs"], data["input"], data["result"],
-                   data["limits"])
+                   data["limits"], result_preview=data.get("result_preview"))
 
 
 #: 工厂终端配方行的**制作阶段**（11-06）。

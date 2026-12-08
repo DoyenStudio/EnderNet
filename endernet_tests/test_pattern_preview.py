@@ -391,6 +391,52 @@ class TestPatternPreview(unittest.TestCase):
             for y in range(1, 16):
                 self.assertEqual(inner_img.getpixel((x, y)), fill_color)
 
+    def test_pattern_badge_is_ignored_unless_slot_explicitly_enables_preview(self):
+        """未绑定 `#EnderNetPatternPreview.none` 的槽位必须忽略 pattern_badge，避免空槽常显角标。"""
+        ui_root = os.path.join(ROOT, "endernet_rp", "ui", "endernet")
+        with open(os.path.join(ui_root, "common", "windows.json"), "r", encoding="utf-8") as f:
+            windows = json.load(f)
+        shared = windows["item_can_be_selected"]
+        self.assertIs(shared["$item_pattern_badge_ignored|default"], True)
+        badge = next(c["pattern_badge"] for c in shared["controls"] if "pattern_badge" in c)
+        self.assertEqual(badge["ignored"], "$item_pattern_badge_ignored")
+
+        expected = {
+            ("common", "ui_common.json", "terminal_slot@endernet_windows.item_can_be_selected"): (
+                False, "#EnderNetTerminal.pattern_badge"
+            ),
+            ("common", "terminal_inventory.json", "backpack_slot@endernet_windows.item_can_be_selected"): (
+                False, "#EnderNetTerminal.backpack_pattern_badge"
+            ),
+            ("common", "terminal_inventory.json", "hotbar_slot@endernet_windows.item_can_be_selected"): (
+                False, "#EnderNetTerminal.hotbar_pattern_badge"
+            ),
+            ("terminal", "template_terminal_panel.json", "template_result_cell@endernet_windows.item_can_be_selected"): (
+                False, "#EnderNetTemplate.result_pattern_badge"
+            ),
+            ("terminal", "template_terminal_panel.json", "template_source_cell@endernet_windows.item_can_be_selected"): (
+                True, "#EnderNetPatternPreview.none"
+            ),
+            ("terminal", "template_terminal_panel.json", "template_outputs_cell@endernet_windows.item_can_be_selected"): (
+                True, "#EnderNetPatternPreview.none"
+            ),
+            ("terminal", "template_terminal_panel.json", "template_input_cell@endernet_windows.item_can_be_selected"): (
+                True, "#EnderNetPatternPreview.none"
+            ),
+            ("terminal", "crafting_terminal_panel.json", "craft_slot@endernet_windows.item_can_be_selected"): (
+                True, "#EnderNetPatternPreview.none"
+            ),
+            ("terminal", "crafting_terminal_panel.json", "craft_output_slot@endernet_windows.item_can_be_selected"): (
+                True, "#EnderNetPatternPreview.none"
+            ),
+        }
+        for (subdir, fname, key), (ignored, binding) in expected.items():
+            with open(os.path.join(ui_root, subdir, fname), "r", encoding="utf-8") as f:
+                doc = json.load(f)
+            wrapper = doc[key]
+            self.assertIs(wrapper["$item_pattern_badge_ignored"], ignored, (fname, key))
+            self.assertEqual(wrapper["$item_pattern_badge_binding"], binding, (fname, key))
+
 
 if __name__ == "__main__":
     unittest.main()

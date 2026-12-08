@@ -237,6 +237,7 @@ class TemplateView(object):
         self.mode = DEFAULT_MODE
         #: 区名 -> 行元组。行是服务端给的那个形状（含 `locked`）。
         self.rows = dict((surface, ()) for surface, _c in SURFACES)
+        self.result_preview = None
         self.limits = {"max_count": 1, "default_count": 1}
         #: 选中的虚格 `(区名, 下标)` 或 `None`。**只有一份**，因此「点另一格
         #: 就把选中挪过去」与「跨区也只能选一个」都是自然结果。
@@ -277,6 +278,17 @@ class TemplateView(object):
         for surface, _collection in SURFACES:
             rows = getattr(message, surface, None) or ()
             self.rows[surface] = tuple(rows)
+        raw_preview = getattr(message, "result_preview", None)
+        if isinstance(raw_preview, dict) and raw_preview.get("name"):
+            preview_name = _text(raw_preview.get("name"))
+            preview_aux = raw_preview.get("aux")
+            self.result_preview = {
+                "name": preview_name if isinstance(preview_name, TEXT_TYPE) else u"",
+                "aux": (preview_aux if isinstance(preview_aux, INTEGER_TYPES)
+                        and not isinstance(preview_aux, bool) else 0),
+            }
+        else:
+            self.result_preview = None
         limits = getattr(message, "limits", None)
         if isinstance(limits, dict):
             self.limits = dict(limits)
@@ -349,7 +361,30 @@ class TemplateView(object):
         cell = self.screen.slot_input.preview_cell(surface, index) or self.cell(surface, index)
         if cell is None or not cell["name"]:
             return 0
+        if surface == SURFACE_RESULT and index == 0:
+            preview_id = self._result_preview_id_aux()
+            if preview_id:
+                return preview_id
         return stack_size.id_aux(cell["name"], cell.get("aux") or 0)
+
+    def _result_preview_id_aux(self):
+        # type: () -> int
+        if self.result_preview is None or not self.result_preview.get("name"):
+            return 0
+        if self.cell(SURFACE_RESULT, 0) is None:
+            return 0
+        active_fn = getattr(self.screen, "pattern_preview_active", None)
+        if not (active_fn and active_fn()):
+            return 0
+        return int(stack_size.id_aux(
+            self.result_preview["name"], self.result_preview.get("aux") or 0
+        ) or 0)
+
+    def result_pattern_badge(self, index):
+        # type: (object) -> bool
+        if isinstance(index, bool) or not isinstance(index, INTEGER_TYPES) or index != 0:
+            return False
+        return bool(self._result_preview_id_aux())
 
     def count_text(self, surface, index):
         # type: (str, object) -> str
@@ -979,6 +1014,7 @@ class TemplateView(object):
         self.selection = None
         self.presses = {}
         self.rows = dict((surface, ()) for surface, _c in SURFACES)
+        self.result_preview = None
 
     def diagnostics(self):
         # type: () -> dict
@@ -1165,6 +1201,15 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
     def result_selected(self, index):
         # type: (object) -> bool
         return False
+
+    @Binder.binding_collection(
+        Binder.BF_BindBool, "endernet_template_result",
+        BINDING_PREFIX + "result_pattern_badge")
+    def result_pattern_badge(self, index):
+        # type: (object) -> bool
+        if self.template is None:
+            return False
+        return self.template.result_pattern_badge(index)
 
     # -- 控件绑定 ------------------------------------------------------
 

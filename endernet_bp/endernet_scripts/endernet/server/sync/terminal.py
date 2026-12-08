@@ -1342,6 +1342,7 @@ class TerminalSyncHub(object):
                 state["revision"], state["mode"], state["source"],
                 state["outputs"], state["input"], state["result"],
                 state["limits"],
+                result_preview=state.get("result_preview"),
             )
         except (KeyError, TypeError, ValueError):
             return

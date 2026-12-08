@@ -723,6 +723,7 @@
         "$item_hover_text_binding|default": "#EnderNetItemList.hover_text",
         "$item_id_aux_binding|default": "#EnderNetItemList.item_id_aux",
         "$item_pattern_badge_binding|default": "#EnderNetPatternPreview.none",
+        "$item_pattern_badge_ignored|default": true,
         "$item_select_button|default": "#EnderNetItemList.select",
         "$item_selected_binding|default": "#EnderNetItemList.selected",
         "$item_visible_binding|default": "#EnderNetItemList.has_item",
@@ -780,6 +781,7 @@
             {
                 "pattern_badge": {
                     "type": "image",
+                    "ignored": "$item_pattern_badge_ignored",
                     "anchor_from": "top_left",
                     "anchor_to": "top_left",
                     "offset": [
