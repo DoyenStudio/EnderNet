@@ -21,7 +21,14 @@
 """
 
 from ...common.identity import FACING_NAMES, ChunkKey, NodeKey, PartKey  # noqa: F401 (NodeKey 仅用于 # type: 注释)
-from ...common.resources import ResourceKey, item_dict_for_drop, item_dict_from_key
+from ...common.resources import (
+    ResourceKey,
+    is_empty_item,
+    item_dict_for_drop,
+    item_dict_from_key,
+    item_key_from_dict,
+    normalize_engine_item,
+)
 from ...common.resources import item_codec
 from .engine_text import engine_item_data, engine_text
 
@@ -43,6 +50,8 @@ PART_CONFIG_FIELD = "endernet:part_config"
 #: 无线连接器的配对（2026-11-13）：对端的 `"维度,x,y,z,实例标记"`，没配对为空串。实例标记就是
 #: 这台连接器自己的 `TERMINAL_INVENTORY_FIELD`（`terminal_inventory_id`，新方块 = 新标记）。
 WIRELESS_LINK_FIELD = "endernet:wireless_link"
+#: 远程信道接入器（终界光猫）绑定的 4 级主骨干网码字段
+MODEM_CODE_FIELD = "endernet:modem_master_code"
 
 #: 方块原地换型（面板底座 ↔ 光缆）时要搬到新方块实体里的「按面」字段前缀
 _PER_FACE_FIELDS = (TERMINAL_INVENTORY_FIELD, PART_CONFIG_FIELD)
@@ -446,6 +455,29 @@ class ToolDeltaWorldAdapter(object):
         entity[WIRELESS_LINK_FIELD] = engine_text(text)
         return (entity[WIRELESS_LINK_FIELD] or "") == text
 
+    def modem_master_code(self, node_key):
+        # type: (NodeKey) -> object
+        """读取远程信道接入器方块实体中的主骨干网码；未绑定为 `""`，读不到返回 None。"""
+        from ....tooldelta.api.server.block import GetBlockEntityData
+
+        entity = GetBlockEntityData(node_key.dimension, node_key.as_tuple())
+        if entity is None:
+            return None
+        value = entity[MODEM_CODE_FIELD]
+        return str(value) if value else ""
+
+    def write_modem_master_code(self, node_key, code):
+        # type: (NodeKey, str) -> bool
+        """写远程信道接入器绑定的 4 级主骨干网码（空串 = 解绑）。"""
+        from ....tooldelta.api.server.block import GetBlockEntityData
+
+        entity = GetBlockEntityData(node_key.dimension, node_key.as_tuple())
+        if entity is None:
+            return False
+        text = str(code or "")
+        entity[MODEM_CODE_FIELD] = engine_text(text)
+        return str(entity[MODEM_CODE_FIELD] or "") == text
+
     def give_items(self, player_id, item_ids):
         # type: (str, list) -> list
         """几件物品（各 1 个）放进玩家背包，返回**没放进去**的那些（背包满了）。
@@ -476,6 +508,26 @@ class ToolDeltaWorldAdapter(object):
 
         for block_id in sorted(block_ids):
             AddBlocksToBlockRemoveListener(set([block_id]))
+
+    def read_container_items(self, node_key):
+        # type: (NodeKey) -> list
+        """读出一个方块容器里全部非空槽位的 `(ResourceKey, count)`，扳手拆容器设备前取出内容用。"""
+        from mod.server.extraServerApi import GetEngineCompFactory, GetLevelId
+
+        comp = GetEngineCompFactory().CreateItem(GetLevelId())
+        position = node_key.as_tuple()
+        size = int(comp.GetContainerSize(position, node_key.dimension) or 0)
+        items = []
+        for slot in range(size):
+            raw = comp.GetContainerItem(position, slot, node_key.dimension, True)
+            data = normalize_engine_item(raw)
+            if is_empty_item(data):
+                continue
+            count = int(data.get("count", 0))
+            if count <= 0:
+                continue
+            items.append((item_key_from_dict(data), count))
+        return items
 
     def drop_items_at(self, node_key, items):
         # type: (tuple, list) -> int

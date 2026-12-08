@@ -1,0 +1,260 @@
+{
+    "content": {
+        "type": "panel",
+        "layer": 1,
+        "controls": [
+            {
+                "flying_item_renderer@common.flying_item_renderer": {
+                    "layer": 30,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "container_gamepad_helpers@common.container_gamepad_helpers": {
+                    "layer": 3
+                }
+            },
+            {
+                "selected_item_details_factory@common.selected_item_details_factory": {
+                    "layer": 4,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "item_lock_notification_factory@common.item_lock_notification_factory": {
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "device_status_popup@endernet_mb_common.status_popup": {}
+            },
+            {
+                "root_panel@common.root_panel": {
+                    "layer": 0,
+                    "size": [
+                        176,
+                        196
+                    ],
+                    "controls": [
+                        {
+                            "bg@common.dialog_background_opaque": {
+                                "layer": 0,
+                                "texture": "textures/endernet/ui/background_panel_opaque",
+                                "controls": [
+                                    {
+                                        "inventory_selected_icon_button@common.inventory_selected_icon_button": {}
+                                    },
+                                    {
+                                        "gamepad_cursor_button@common.gamepad_cursor_button": {
+                                            "visible": true
+                                        }
+                                    },
+                                    {
+                                        "close@endernet_ui_common.vanilla_close_button": {
+                                            "size": [
+                                                18,
+                                                18
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "main": {
+                                            "type": "panel",
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            66,
+                                                            16
+                                                        ],
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/device_title_background",
+                                                        "controls": [
+                                                            {
+                                                                "title_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [
+                                                                        3,
+                                                                        3
+                                                                    ],
+                                                                    "color": [
+                                                                        0.3058823529411765,
+                                                                        0.2549019607843137,
+                                                                        0.3137254901960784
+                                                                    ],
+                                                                    "font_scale_factor": 1.2,
+                                                                    "font_type": "default",
+                                                                    "text": "奇点稳定器",
+                                                                    "text_alignment": "center"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
+                                                        "offset": [
+                                                            66,
+                                                            1
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            7,
+                                                            19
+                                                        ],
+                                                        "size": [
+                                                            12,
+                                                            54
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "rows@endernet_ui_common.device_info_rows": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            20
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "mass_lbl": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            26,
+                                                            82
+                                                        ],
+                                                        "layer": 2,
+                                                        "color": [
+                                                            0.35,
+                                                            0.34,
+                                                            0.4
+                                                        ],
+                                                        "text": "质量"
+                                                    }
+                                                },
+                                                {
+                                                    "slot_0@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            52,
+                                                            78
+                                                        ],
+                                                        "$container_slot_index": 0
+                                                    }
+                                                },
+                                                {
+                                                    "slot_0_frame": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            52,
+                                                            78
+                                                        ],
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 10,
+                                                        "texture": "textures/endernet/ui/slots_frame"
+                                                    }
+                                                },
+                                                {
+                                                    "crystal_lbl": {
+                                                        "type": "label",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            96,
+                                                            82
+                                                        ],
+                                                        "layer": 2,
+                                                        "color": [
+                                                            0.35,
+                                                            0.34,
+                                                            0.4
+                                                        ],
+                                                        "text": "结晶"
+                                                    }
+                                                },
+                                                {
+                                                    "slot_1@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            122,
+                                                            78
+                                                        ],
+                                                        "$container_slot_index": 1
+                                                    }
+                                                },
+                                                {
+                                                    "slot_1_frame": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            122,
+                                                            78
+                                                        ],
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 10,
+                                                        "texture": "textures/endernet/ui/slots_frame"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "inventory@endernet_container_common.inventory": {
+                                            "anchor_from": "bottom_middle",
+                                            "anchor_to": "bottom_middle",
+                                            "offset": [
+                                                0,
+                                                -4
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "main@common.inventory_screen_common": {
+        "$screen_background_alpha": 0.4,
+        "$screen_bg_content": "common.screen_background",
+        "$screen_content": "endernet_ui_common.screen_root",
+        "$window_content": "endernet_mb_singularity.content"
+    },
+    "namespace": "endernet_mb_singularity"
+}

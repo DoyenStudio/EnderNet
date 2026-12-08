@@ -101,20 +101,14 @@
         ],
         "sound_volume": 0.0
     },
-    "status_ring": {
-        "type": "image",
-        "texture": "textures/endernet/ui/production/skybluetech/status_ring",
-        "nineslice_size": 1,
-        "visible": true,
-        "color": [
-            1,
-            1,
-            1
-        ],
-        "alpha": 1,
-        "layer": 10,
-        "keep_ratio": false,
-        "fill": true
+    "hover_area": {
+        "type": "panel",
+        "layer": 6,
+        "controls": [
+            {
+                "info@endernet_production_common.hover_info": {}
+            }
+        ]
     },
     "burn_flame": {
         "type": "panel",
@@ -123,7 +117,6 @@
             13
         ],
         "layer": 1,
-        "$mask_img|default": "textures/endernet/ui/production/skybluetech/flame_mask",
         "controls": [
             {
                 "bg": {
@@ -137,7 +130,7 @@
             {
                 "mask": {
                     "type": "image",
-                    "texture": "$mask_img",
+                    "texture": "textures/endernet/ui/production/skybluetech/flame_mask",
                     "clip_direction": "down",
                     "clip_ratio": 1.0,
                     "clip_pixelperfect": true,
@@ -145,20 +138,10 @@
                     "keep_ratio": false,
                     "fill": true
                 }
-            },
-            {
-                "fill_up": {
-                    "type": "panel",
-                    "size": [
-                        0,
-                        0
-                    ],
-                    "visible": false
-                }
             }
         ]
     },
-    "energy_meter_classic": {
+    "energy_meter": {
         "type": "panel",
         "size": [
             12,
@@ -170,8 +153,8 @@
                 "bar": {
                     "type": "panel",
                     "size": [
-                        "100% - 2px",
-                        "100% - 2px"
+                        "100%+-2px",
+                        "100%+-2px"
                     ],
                     "layer": 1,
                     "controls": [
@@ -193,7 +176,6 @@
                                     0.68,
                                     1.0
                                 ],
-                                "tiled": "y",
                                 "anchor_from": "bottom_middle",
                                 "anchor_to": "bottom_middle",
                                 "size": [
@@ -218,31 +200,12 @@
                 }
             },
             {
-                "classic_style": {
-                    "type": "panel",
-                    "size": [
-                        0,
-                        0
-                    ],
-                    "visible": false
-                }
-            },
-            {
-                "label": {
-                    "type": "label",
-                    "text": "",
-                    "visible": false,
-                    "layer": 5
-                }
-            },
-            {
                 "info@endernet_production_common.hover_info": {
                     "layer": 6
                 }
             }
         ]
     },
-    "energy_meter@endernet_production_common.energy_meter_classic": {},
     "progress_arrow": {
         "type": "panel",
         "size": [
@@ -310,17 +273,70 @@
                     "keep_ratio": false,
                     "fill": true
                 }
+            }
+        ]
+    },
+    "mode_face_hover@endernet_ui_common.button_hover": {
+        "controls": [
+            {
+                "wrapper": {
+                    "type": "panel",
+                    "offset": "$button_content_offset",
+                    "controls": [
+                        {
+                            "button_content@$button_content_control": {}
+                        }
+                    ]
+                }
             },
             {
-                "fill_up": {
-                    "type": "panel",
-                    "size": [
-                        0,
-                        0
-                    ],
-                    "visible": false
+                "hover_text@common.hover_text": {
+                    "layer": 29,
+                    "property_bag": {
+                        "#hover_text": "$mode_tip"
+                    }
                 }
             }
         ]
+    },
+    "mode_face_selected_hover@endernet_ui_common.button_pressed": {
+        "controls": [
+            {
+                "wrapper": {
+                    "type": "panel",
+                    "offset": "$button_content_offset",
+                    "controls": [
+                        {
+                            "button_content@$button_content_control": {}
+                        }
+                    ]
+                }
+            },
+            {
+                "hover_text@common.hover_text": {
+                    "layer": 29,
+                    "property_bag": {
+                        "#hover_text": "$mode_tip"
+                    }
+                }
+            }
+        ]
+    },
+    "slot_lock": {
+        "type": "image",
+        "texture": "textures/ui/white_background",
+        "color": [
+            0.27,
+            0.26,
+            0.36
+        ],
+        "alpha": 0.47,
+        "size": [
+            16,
+            16
+        ],
+        "layer": 15,
+        "keep_ratio": false,
+        "fill": true
     }
 }

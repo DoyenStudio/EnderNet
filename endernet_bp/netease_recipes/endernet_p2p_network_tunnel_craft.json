@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:p2p_network_tunnel_craft"
         },
@@ -10,32 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "AYA",
+            "LWL",
+            "ASA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
+            "L": {
                 "item": "endernet:ender_cable",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_cable",
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
                 "data": 0
             },
-            {
-                "item": "endernet:convergence_core",
+            "W": {
+                "item": "endernet:ender_wave_emitter",
                 "data": 0
             },
-            {
-                "item": "endernet:expansion_core",
-                "data": 0
-            },
-            {
-                "item": "endernet:engineering_chip",
-                "data": 0
-            },
-            {
+            "Y": {
                 "item": "minecraft:ender_eye",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:p2p_network_tunnel",
             "data": 0,

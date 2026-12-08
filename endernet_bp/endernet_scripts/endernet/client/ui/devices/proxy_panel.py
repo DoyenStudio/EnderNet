@@ -28,14 +28,16 @@
 命令都不发，因此必须发**保活**（`KEEPALIVE_FRAMES`）。见 `_keepalive`。
 """
 
-from .....tooldelta.ui import ToolDeltaScreen
+from .....tooldelta.ui import SCREEN_BASE_PATH, ToolDeltaScreen
 
 from ..windows.lifecycle import close_windows
 from ...channels import latch as identity_latch
 from ...network_client import NetworkClient
-from ....common.protocol import MSG_ERROR, VIEW_DEVICE
+from ....common.protocol import MSG_DEVICE_INFO, MSG_ERROR, VIEW_DEVICE
 from ..device_status import model as device_status
 from ..device_status.bindings import DeviceStatusBindingsMixin
+from ..shared.pattern_preview import NativeBackpackPatternPreviewMixin
+from .info_gauges import DeviceInfoGauges
 
 #: 保活间隔：每这么多帧发一条 `keepalive`。
 #:
@@ -70,7 +72,7 @@ KEEPALIVE_FRAMES = 100
 SESSION_OPEN_GRACE_FRAMES = 60
 
 
-class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
+class ProxyPanelBase(NativeBackpackPatternPreviewMixin, DeviceStatusBindingsMixin, ToolDeltaScreen):
     """容器类设备屏的公共半边：认领身份、开会话、保活、收尾。
 
     `client` 与 `status` 必须是**类属性**：绑定写在类体里、跟着界面走，
@@ -80,6 +82,12 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
     #: 会话的视图种类。纯状态面板只要设备状态与配置；要选网络物品的子类改成物品视图。
     VIEW_KIND = VIEW_DEVICE
+    #: 界面上有哪些按 `device_info` 写的部件（2026-11-18，见 `info_gauges`）：能量条（接口类没有）、
+    #: 进度箭头、常显的一行状态、信息屏的数据行数。
+    INFO_POWER = True
+    INFO_PROGRESS = False
+    INFO_SUMMARY = False
+    INFO_ROWS = 0
 
     #: 本屏的同步客户端；没认到身份之前是 `None`。
     client = None
@@ -103,6 +111,9 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         self._opened_at = None
         #: 服务端拒绝开会话时给的原因（`_make_refusal_handler`）；收摊时交给状态模型。
         self._refusal = None
+        #: 最近一条 `device_info` 与按它写的仪表（第一次收到时才取控件）。
+        self._info = None
+        self._gauges = None
 
     # -- 生命周期 ------------------------------------------------------
 
@@ -111,6 +122,8 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
     def OnTicking(self):
         self._ticks += 1
+        self.tick_pattern_preview_backpack()
+        self._tick_always()
         if self.client is None:
             # 身份还没到（或推送丢了）。**每帧只做一次字典查询**，很便宜；
             # 拿到之前屏完全不动，容器格子照常由引擎渲染。
@@ -119,12 +132,14 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         if self._session_lost():
             return
         self._keepalive()
+        self._render_info()
         # 会话正常时的额外推进（11-07）。**子类不覆盖 `OnTicking`**：
         # 覆盖基类同名方法是静默的，迟早有人只重写了半条链，而症状是
         # 「保活不发了」或「身份再也不认领」。因此留一个具名钩子在这里。
         self._tick_extra()
 
     def OnDestroy(self):
+        self.reset_pattern_preview_shift()
         self._release()
 
     # -- 认领身份与会话 ------------------------------------------------
@@ -142,7 +157,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         **取出即消费**：latch 里那条被摘掉，因此它只会被认领一次——留着
         复用会让下一次开屏认到一台可能已经被拆掉的设备。
         """
-        entry = identity_latch().take(self.screen_key())
+        entry = self._take_identity()
         if entry is None:
             return False
         device_ref, dimension = entry
@@ -155,6 +170,7 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         self.status = device_status.DeviceStatusModel(device_ref)
         client.on_message(self._make_status_handler(client))
         client.on_message(self._make_refusal_handler())
+        client.on_message(self._make_info_handler(client))
         # 子类的模型与收包回调（11-07）。**在 `open_session` 之前**：会话一开
         # 服务端下一帧就会推配置，晚一步那一份就永远补不上了（与上面那条
         # 「先挂收包再开会话」同一条理由）。
@@ -163,6 +179,59 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         self._opened_at = self._ticks
         client.open_session(device_ref, dimension)
         return True
+
+    def _take_identity(self):
+        # type: () -> object
+        """`(DeviceRef, 维度)` 或 None。引擎开的容器屏从身份推送里取（取出即消费）。"""
+        return identity_latch().take(self.screen_key())
+
+    def _make_info_handler(self, client):
+        # type: (object) -> object
+        """只收本会话的 `device_info`，存下最新一条，下一帧画。"""
+
+        def on_info_message(envelope, message):
+            # type: (object, object) -> None
+            if message is None or message.kind != MSG_DEVICE_INFO or self.client is not client:
+                return
+            if not client.has_session() or envelope.session_id != client.session_id:
+                return
+            self._info = message
+
+        return on_info_message
+
+    def _ensure_gauges(self):
+        # type: () -> DeviceInfoGauges
+        if self._gauges is None:
+            self._gauges = DeviceInfoGauges(
+                self, str(SCREEN_BASE_PATH) + "/window/root_panel/bg",
+                power=self.INFO_POWER, progress=self.INFO_PROGRESS,
+                summary=self.INFO_SUMMARY, rows=self.INFO_ROWS)
+        return self._gauges
+
+    def _flush_screen(self):
+        # type: () -> None
+        screen_node = getattr(self, "_screen_node", None)
+        if screen_node is not None:
+            screen_node.UpdateScreen(True)
+
+    def _render_info(self):
+        # type: () -> None
+        if self._info is None:
+            return
+        if self._ensure_gauges().update(self._info):
+            self._flush_screen()
+
+    def _render_offline_info(self, reasons):
+        # type: (tuple) -> bool
+        if not (self.INFO_POWER or self.INFO_PROGRESS or self.INFO_SUMMARY or self.INFO_ROWS):
+            return False
+        self._info = None
+        if not hasattr(self, "GetElement"):
+            return False
+        if self._ensure_gauges().update(None):
+            self._flush_screen()
+            return True
+        return False
 
     def _session_lost(self):
         # type: () -> bool
@@ -224,6 +293,8 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         if status is not None:
             status.mark_offline(reasons)
             self.status = status
+        if not self._render_offline_info(reasons):
+            self._notify_status_changed()
 
     def _keepalive(self):
         # type: () -> None
@@ -247,6 +318,8 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
         """关屏收尾：断开会话，并把状态也置回安全值。**幂等**。"""
         self._drop_client()
         self.status = None
+        self._info = None
+        self._gauges = None
 
     def _drop_client(self):
         # type: () -> None
@@ -283,6 +356,11 @@ class ProxyPanelBase(DeviceStatusBindingsMixin, ToolDeltaScreen):
 
         与 `_attach_models` 成对：`_release` 幂等，因此这里也可能被调两次。
         """
+        return None
+
+    def _tick_always(self):
+        # type: () -> None
+        """每帧都推进、不论有没有会话的钩子（生产机器的机器快照）。**基类什么都不做。**"""
         return None
 
     def _tick_extra(self):

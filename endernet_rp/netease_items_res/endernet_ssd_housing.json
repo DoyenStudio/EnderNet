@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:ssd_housing"
+        },
+        "description": {
+            "identifier": "endernet:ssd_housing"
+        }
+    }
+}

@@ -118,19 +118,19 @@ CABLE = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
 HOLDER = "endernet:part_holder"
 STONE = "minecraft:stone"
-COMMON_TERMINAL = "endernet:common_terminal_panel"
+COMMON_TERMINAL = "endernet:common_terminal"
 BB8 = "endernet:network_baseband_8"
 BB32 = "endernet:network_baseband_32"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 ENERGY = "endernet:creative_energy_source"
-COMMON_PART = "endernet:common_terminal_part"
-CRAFT_PART = "endernet:crafting_terminal_part"
-TEMPLATE_PART = "endernet:template_terminal_part"
-FACTORY_PART = "endernet:factoric_terminal_part"
+COMMON_PART = "endernet:common_terminal_panel"
+CRAFT_PART = "endernet:crafting_terminal_panel"
+TEMPLATE_PART = "endernet:template_terminal_panel"
+FACTORY_PART = "endernet:factory_terminal_panel"
 CRAFT_SCREEN = "endernet_crafting_terminal_panel.main"
 IRON = ResourceKey.item("minecraft:iron_ingot")
-BLANK = ResourceKey.item("endernet:factorical_template")
+BLANK = ResourceKey.item("endernet:encoded_template")
 
 
 # -- 替身 ----------------------------------------------------------------------
@@ -926,7 +926,7 @@ class TestWrenchOnAHolder(unittest.TestCase):
         result = rig.send(payload_for(key(0), GLASS, ACTION_CUT, (px(15), 0.5, 0.5), "east"))
         self.assertTrue(result.message, "光缆上点中面板照旧提示")
         missed = rig.send(payload_for(key(0), GLASS, ACTION_CUT, (0.05, 0.95, 0.5), "north"))
-        self.assertEqual((missed.reason, missed.message), (REASON_MISSED, "没有点中光缆"))
+        self.assertEqual((missed.reason, missed.message), (REASON_MISSED, "未点中光缆"))
 
 
 # -- 打开面板 ------------------------------------------------------------------
@@ -1489,7 +1489,7 @@ class TestHolderThroughTheServer(unittest.TestCase):
         status = self.rig.status(ref)
         self.assertFalse(status.is_online)
         self.assertEqual([(r.code, r.detail) for r in status.reasons],
-                         [(Reason.PART_NOT_ON_CABLE, "面板没有接在光缆上")], "只报这一条")
+                         [(Reason.PART_NOT_ON_CABLE, "面板未连接光缆")], "只报这一条")
         return status
 
     def test_a_panel_on_a_holder_says_it_is_not_on_a_cable(self):
@@ -1567,7 +1567,7 @@ class TestHolderThroughTheServer(unittest.TestCase):
         self.assertEqual([sound[1:3] for sound in rig.sounds], [("dig.stone", (0.5, 64.5, -0.5))],
                          "放成功播一次原版放置音效")
         self.assertEqual(rig.server.event_binder.use_guard.rules(),
-                         ["open", "add_cable", "panel_item", "network_view"])
+                         ["open", "add_cable", "panel_item", "network_view", "production", "multiblock_core"])
         self.assertEqual(rig.server.event_binder.openers.names(), ["terminal", "panel"])
         payload = rig.server.slot_displays.answer(key(0, z=-1))
         # 底座上的面板不入网，外观是离线屏幕（2026-11-13）
@@ -1736,7 +1736,7 @@ class TestPanelInventories(unittest.TestCase):
         server.templates.state_for(self.rig.ref("south")).slots.set_slot(INPUT_SLOT, BLANK, 3)
         self.rig.intent(key(1), GLASS, ACTION_DISMANTLE, CENTER, "south", WRENCH_ID)
         self.assertEqual(self.world.dropped,
-                         [((0, 1, 64, 0), [("endernet:factorical_template", 3)])])
+                         [((0, 1, 64, 0), [("endernet:encoded_template", 3)])])
         self.assertIsNone(server.templates.get(self.rig.ref("south")))
 
     def test_a_detached_crafting_panel_keeps_its_grid_as_an_orphan(self):

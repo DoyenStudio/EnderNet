@@ -22,9 +22,7 @@
 from .....tooldelta.ui import Binder
 
 from ..shared import stack_size
-from . import model as order_preview
 from .model import (
-    BINDING_PREFIX,
     CANCEL_BINDING,
     CLOSE_BINDING,
     COLLECTION,

@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 64,
+            "netease:customtips": {
+                "value": "\n§7谐振玻璃与黑曜石烧结光学基材"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:quantum_glass_substrate"
+        }
+    }
+}

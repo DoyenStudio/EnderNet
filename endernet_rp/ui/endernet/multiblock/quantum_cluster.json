@@ -1,0 +1,14 @@
+{
+    "content@endernet_mb_common.dashboard_content": {
+        "$mb_title_text": "量子算力集群",
+        "$mb_title_size": [76, 16],
+        "$mb_stat_offset": [76, 1]
+    },
+    "main@common.base_screen": {
+        "$screen_background_alpha": 0.4,
+        "$screen_bg_content": "common.screen_background",
+        "$screen_content": "endernet_ui_common.screen_root",
+        "$window_content": "endernet_mb_quantum_cluster.content"
+    },
+    "namespace": "endernet_mb_quantum_cluster"
+}

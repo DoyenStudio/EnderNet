@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:ender_steel_ingot"
+        },
+        "description": {
+            "identifier": "endernet:ender_steel_ingot"
+        }
+    }
+}

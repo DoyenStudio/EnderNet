@@ -20,7 +20,7 @@
                 "data": 0
             },
             {
-                "item": "endernet:memory_64k",
+                "item": "endernet:processing_core",
                 "data": 0
             },
             {
@@ -28,19 +28,11 @@
                 "data": 0
             },
             {
-                "item": "endernet:charged_resonance_crystal",
+                "item": "endernet:ender_alloy_ingot",
                 "data": 0
             },
             {
-                "item": "endernet:charged_resonance_crystal",
-                "data": 0
-            },
-            {
-                "item": "minecraft:gold_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:gold_ingot",
+                "item": "endernet:ender_alloy_ingot",
                 "data": 0
             }
         ],

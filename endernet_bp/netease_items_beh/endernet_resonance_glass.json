@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7青蓝色光学组件。"
+                "value": "\n§7谐振光学玻璃"
             }
         },
         "description": {

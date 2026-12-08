@@ -18,11 +18,6 @@ from .names import (
     SELECT_ITEM_WINDOW_ATTRIBUTE as WINDOW_ATTRIBUTE,
 )
 
-if 0 > 1:
-    import typing
-
-    from .....tooldelta.ui import ToolDeltaScreen
-
 COLLECTION = "endernet_select_items"
 BINDING_PREFIX = "#EnderNetSelectItem."
 MAX_ITEMS = 40
@@ -47,6 +42,14 @@ def _text(value):
     return value.decode("utf-8")
 
 
+def network_source(item_ids):
+    """网络来源统一成「取一次给一份」的函数：宿主给函数就按需拉，给列表就固定那一份。"""
+    if callable(item_ids):
+        return item_ids
+    fixed = list(item_ids or ())
+    return lambda: fixed
+
+
 def _unique_ids(item_ids):
     seen = set()
     result = []
@@ -59,7 +62,7 @@ def _unique_ids(item_ids):
 
 def show_select_item_window(screen, network_item_ids, select_callback):
     # type: (ToolDeltaScreen, list[str], typing.Callable[[str], None]) -> bool
-    """Return False if a picker is already open, True after creating one."""
+    """已经开着一个选择窗时返回 False，开了新的返回 True。"""
     if WINDOW_ATTRIBUTE in screen._vars:
         return False
     SelectItemWindow(screen, network_item_ids, select_callback)
@@ -77,7 +80,8 @@ class SelectItemWindow(object):
     def __init__(self, screen, network_item_ids, select_callback):
         self.screen = screen
         self.select_callback = select_callback
-        self.network_item_ids = _unique_ids(list(network_item_ids))
+        #: 网络来源按需拉：切到网络、搜索、宿主在库存变了时 `refresh()`，都现取一次。
+        self.network_source = network_source(network_item_ids)
         self.catalog = get_catalog()
         self.source = "all"
         self.query = ""
@@ -164,6 +168,10 @@ class SelectItemWindow(object):
         self.query = _text(params.get("Text") or "").strip().lower()
         self.refresh()
 
+    @property
+    def network_item_ids(self):
+        return _unique_ids(self.network_source())
+
     def _source_ids(self):
         if self.source == "backpack":
             return _unique_ids([
@@ -175,7 +183,7 @@ class SelectItemWindow(object):
         return self.catalog.item_ids if self.catalog is not None else []
 
     def refresh(self):
-        """Filter the full source before taking its first 40 matches."""
+        """先按搜索词筛完整个来源，再取前 40 个。"""
         if self.closed or not self.screen._activated:
             return
         visible_ids = []

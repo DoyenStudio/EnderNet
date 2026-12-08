@@ -1,12 +1,12 @@
 # coding=utf-8
-"""Independent production-container UI messages; no network session required."""
+"""生产机器界面的快照通道：不依赖网络会话（发电机断网也能看），身份按 `device_ref` 核对。"""
 
 REQUEST_CHANNEL = "endernet:production_request"
 UPDATE_CHANNEL = "endernet:production_update"
 
 
 def build_event_classes(events):
-    """Return (ProductionRequest, ProductionUpdate); callers cache per event API."""
+    """`(ProductionRequest, ProductionUpdate)`，调用方按事件 API 缓存。"""
     class ProductionRequest(events.CustomC2SEvent):
         name = REQUEST_CHANNEL
 

@@ -3,6 +3,7 @@
 
 from ...common.definitions import TRANSCRIBER_ID
 from ...common.resources.key import MICRO_UNITS_PER_UNIT
+from .storage_transfer import format_units
 from ..storage.medium import DIRECTION_READ, DIRECTION_WRITE, Medium, transfer_between
 
 
@@ -29,6 +30,9 @@ class TranscriberService(object):
         self._prepared = {}
         self._cursors = {}
         self._last_tick = None
+        #: 空载转录器重扫间隔（帧）；引擎事件绑定时设为 15，离线测试保持 1。
+        self.idle_refresh_interval = 1
+        self._last_idle_refresh = {}
 
     def _identity(self, state):
         return (state.node_key.as_key(), state.ref.generation)
@@ -100,8 +104,23 @@ class TranscriberService(object):
             identity = self._identity(state)
             live.add(identity)
             cursor = self._cursors.get(identity, 0)
-            # 真实槽位复核先于任何介质操作；读失败时不使用旧的挂载读数。
-            readable = state.loaded and self.bays.refresh(state.ref)
+            # 真实槽位复核先于任何介质操作；空载且未标脏的转录器在引擎事件就绪时退避重扫。
+            skip_refresh = (
+                self.idle_refresh_interval > 1
+                and state.loaded
+                and getattr(state, "dirty_tick", None) is None
+                and not state.occupied()
+                and identity in self._last_idle_refresh
+                and (tick - self._last_idle_refresh[identity]) < self.idle_refresh_interval
+            )
+            if skip_refresh:
+                readable = True
+            else:
+                readable = state.loaded and self.bays.refresh(state.ref)
+                if readable and not state.occupied():
+                    self._last_idle_refresh[identity] = tick
+                else:
+                    self._last_idle_refresh.pop(identity, None)
             media = self._media(state) if readable else {}
             clones = dict((slot, simulate_second(medium)) for slot, medium in media.items())
             rate = self._move(clones, 0, cursor)
@@ -153,11 +172,13 @@ class TranscriberService(object):
     def view(self, ref):
         return self.views.get((ref.node_key.as_key(), ref.generation))
 
-    def summary(self, ref):
+    def rows(self, ref):
+        """界面数据行：首行是状态（界面上常显那一行），其余进悬停。"""
         view = self.view(ref)
         if view is None or view["demand"] is None:
-            return "等待转录器确认"
-        rate = view["rate_micro"]
-        whole, remainder = divmod(rate, MICRO_UNITS_PER_UNIT)
-        text = str(whole) if not remainder else "%d.%02d" % (whole, remainder * 2)
-        return "%s 单位物/s  |  %d EN/t\n%s" % (text, view["demand"], view["hint"])
+            return [["状态", "等待转录器确认"]]
+        return [["状态", view["hint"]], ["速率", "%s 单位物/s" % format_units(view["rate_micro"])]]
+
+    def working(self, ref):
+        view = self.view(ref)
+        return bool(view is not None and view["hint"] == "正在转写")

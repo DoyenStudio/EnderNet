@@ -990,8 +990,8 @@ class TestBackpackCellBindings(PanelFixture):
         cell_keys = [key for key in self.panel_screen.collection_bindings
                      if key[1] in (terminal_panel.BACKPACK_COLLECTION,
                                    terminal_panel.HOTBAR_COLLECTION)]
-        # 另外两段各有悬停提示与三条耐久条（`SLOT_REGIONS` 统一生成）。
-        self.assertEqual(len(cell_keys), len(terminal_panel.SLOT_FIELDS) * 2 + 2 * 4)
+        # 另外两段各有悬停提示、三条耐久条与样板产物预览角标。
+        self.assertEqual(len(cell_keys), len(terminal_panel.SLOT_FIELDS) * 2 + 2 * 5)
 
     def test_the_hotbar_cells_read_the_hotbar_not_the_backpack(self):
         """两段各自加上自己的首槽，而且**不能一起指向最后一段**。
@@ -3873,7 +3873,8 @@ class TestEngineBindingResolution(unittest.TestCase):
         # 右键按下、右键抬起、Shift 点击、悬停提示、三条耐久条：每种格子各一组（`SLOT_REGIONS`）。
         # 点窗外丢出整叠、丢出一个：两条。触屏拖出按钮后松手的取消相位（背包、快捷栏、网络行）：三条。
         # 原版进度条（长按拿取、拆堆选中、持物耐久）各三条：显示、总量、当前。
-        expected = (24 + 13 + 1 + 12 + 3 + 2 + 3 + 3 * len(terminal_panel.PROGRESS_BARS)
+        # 样板产物预览：切换按钮、按钮高亮、网络/背包/快捷栏角标共 5 条绑定。
+        expected = (24 + 13 + 1 + 12 + 3 + 2 + 3 + 5 + 3 * len(terminal_panel.PROGRESS_BARS)
                     + 7 * len(terminal_panel.SLOT_REGIONS))
         if terminal_panel._COLOR_BINDING_FLAG is None:
             expected -= 1

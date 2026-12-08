@@ -21,7 +21,7 @@ from endernet.server.runtime.events import NormalizedEvent
 CRAFT = NodeKey(0, 2, 65, 0)
 TEMPLATE = NodeKey(0, 3, 65, 0)
 IRON = ResourceKey.item("minecraft:iron_ingot", user_data={"label": "ore"})
-BLANK = ResourceKey.item("endernet:factorical_template")
+BLANK = ResourceKey.item("endernet:encoded_template")
 
 
 class TerminalWorld(FakeWorld):
@@ -52,7 +52,7 @@ class TestTerminalRecovery(unittest.TestCase):
         if discover:
             for x in range(4):
                 self.place(NodeKey(0, x, 64, 0), "endernet:network_baseband_32")
-            self.place(NodeKey(0, 0, 65, 0), "endernet:tiny_network_endpoint")
+            self.place(NodeKey(0, 0, 65, 0), "endernet:tiny_network_controller")
             self.place(NodeKey(0, 1, 65, 0), "endernet:creative_energy_source")
             self.place(CRAFT, CRAFTING_TERMINAL_DEVICE_ID)
             self.place(TEMPLATE, TEMPLATE_TERMINAL_DEVICE_ID)
@@ -91,7 +91,7 @@ class TestTerminalRecovery(unittest.TestCase):
         self.send(TEMPLATE, {"action": "template_cell_put", "target": GROUP_SOURCE,
                              "cell": 5, "key": IRON.to_dict(), "count": 4,
                              "slot_version": self.template().revision})
-        encoded = ResourceKey.item("endernet:factorical_template", user_data={"pattern": "test"})
+        encoded = ResourceKey.item("endernet:encoded_template", user_data={"pattern": "test"})
         self.template().slots.set_slot(RESULT_SLOT, encoded, 1)
         before = self.template().to_dict()
         self.assertEqual(self.grid().entry(0), (IRON, 12))
@@ -213,3 +213,26 @@ class TestTerminalRecovery(unittest.TestCase):
         self.assertFalse(self.server.recovery.is_open())
         self.server.stop()
         self.assertEqual(repo.load(TERMINAL_RECORD_KIND, TERMINAL_RECORD_ID).payload, record.payload)
+
+    def test_legacy_terminal_panel_device_keys_restore_and_migrate(self):
+        self.grid().set_slot(0, IRON, 12)
+        self.template().slots.set_slot(INPUT_SLOT, BLANK, 3)
+        self.server.stop()
+        repo = self.server.repository
+        record = repo.load(TERMINAL_RECORD_KIND, TERMINAL_RECORD_ID)
+        payload = dict(record.payload)
+        payload["endernet:crafting_terminal_panel"] = payload.pop(CRAFTING_TERMINAL_DEVICE_ID)
+        payload["endernet:template_terminal_panel"] = payload.pop(TEMPLATE_TERMINAL_DEVICE_ID)
+        record.payload = payload
+        repo.write(record)
+        repo.commit()
+        self.start()
+        self.assertTrue(self.server.recovery.is_open())
+        self.assertEqual(self.grid().entry(0), (IRON, 12))
+        self.assertEqual(self.template().slots.count_at(INPUT_SLOT), 3)
+        self.server.stop()
+        migrated = repo.load(TERMINAL_RECORD_KIND, TERMINAL_RECORD_ID).payload
+        self.assertIn(CRAFTING_TERMINAL_DEVICE_ID, migrated)
+        self.assertIn(TEMPLATE_TERMINAL_DEVICE_ID, migrated)
+        self.assertNotIn("endernet:crafting_terminal_panel", migrated)
+        self.assertNotIn("endernet:template_terminal_panel", migrated)

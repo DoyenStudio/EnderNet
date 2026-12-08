@@ -99,6 +99,15 @@ class TestUseGuard(unittest.TestCase):
         self.assertIsNone(guard.check(use("i", "x:block"), lambda: False))
         self.assertEqual(guard.check(use("i", "z:block"), lambda: False), "a")
 
+    def test_guard_block_use_rules_only_apply_when_flagged(self):
+        """方块交互只问标了 `block_use` 的规则：开界面的规则不能把方块交互也拦掉。"""
+        guard = UseGuard()
+        guard.forbid("open", ["x:block"])
+        guard.forbid("viewer", items=["x:viewer"], unless_sneaking=False, block_use=True)
+        self.assertIsNone(guard.check_block_use(use("i", "x:block"), lambda: False))
+        self.assertEqual(guard.check(use("i", "x:block"), lambda: False), "open")
+        self.assertEqual(guard.check_block_use(use("x:viewer", "minecraft:chest"), lambda: False), "viewer")
+        self.assertEqual(guard.check(use("x:viewer", "minecraft:chest"), lambda: False), "viewer")
 
 class TestOpening(unittest.TestCase):
     """右键开界面的唯一入口（`server/interaction/opening.py`）：一次右键的事实与入口表。"""

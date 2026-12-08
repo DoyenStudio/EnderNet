@@ -47,16 +47,21 @@
 import random
 
 from ...common.cable_shapes import PART_PANEL
-from ...common.channels.cable_intent import ACTION_TUNNEL_INPUT, ACTION_TUNNEL_OUTPUT
+from ...common.channels.cable_intent import (
+    ACTION_TUNNEL_INPUT,
+    ACTION_TUNNEL_OUTPUT,
+    BACKBONE_CORE_ID,
+)
 from ...common.definitions import (
     CATEGORY_BASEBAND,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CONFIG_CARD_ID,
     PART_KIND_TUNNEL,
+    REMOTE_MODEM_IDS,
     ConnectionRules,
 )
-from ...common.identity import FACING_NAMES, PartKey, opposite_face
+from ...common.identity import FACING_NAMES, NodeKey, PartKey, opposite_face
 from ..interaction import ItemExchange, instance_tips
 from ..runtime import ChangeKind
 from .cable_intents import IntentResult
@@ -71,10 +76,11 @@ ROLES = (ROLE_INPUT, ROLE_OUTPUT)
 CONFIG_FREQ = "freq"
 CONFIG_ROLE = "role"
 
-#: 配置卡 `userData` 里本模组那一项，以及它的种类（只存隧道频率）
+#: 配置卡 `userData` 里本模组那一项，以及它的种类（隧道频率 / 4 级终界骨干网码）
 CARD_DATA_KEY = "endernet_card"
 CARD_KIND = "kind"
 CARD_KIND_TUNNEL = "tunnel"
+CARD_KIND_BACKBONE = "backbone"
 
 #: 频率是 16 位，显示成四位十六进制
 FREQ_LIMIT = 1 << 16
@@ -101,6 +107,9 @@ REASON_NOT_A_TUNNEL = "not_a_tunnel"
 REASON_ALREADY_INPUT = "already_input"
 REASON_NO_FREE_FREQUENCY = "no_free_frequency"
 REASON_TUNNEL_WRITE_FAILED = "tunnel_write_failed"
+REASON_BACKBONE_COPIED = "backbone_copied"
+REASON_BACKBONE_PAIRED = "backbone_paired"
+REASON_BACKBONE_INVALID = "backbone_invalid"
 
 #: 弹出提示的副标题
 CARD_TITLE = "§6配置卡§f"
@@ -155,13 +164,16 @@ class TunnelService(object):
     - `items`：`interaction.ItemExchange`（配置卡的读写）。
     """
 
-    def __init__(self, definitions, registry, catalog, topology, panels, items=None, rng=None):
+    def __init__(self, definitions, registry, catalog, topology, panels, items=None, rng=None,
+                 multiblocks=None, remote_modems=None):
         self.definitions = definitions
         self.registry = registry
         self.catalog = catalog
         self.topology = topology
         self.panels = panels
         self.items = items if items is not None else ItemExchange(None, None)
+        self.multiblocks = multiblocks
+        self.remote_modems = remote_modems
         self._random = rng if rng is not None else random.Random()
         #: PartKey -> (频率, 角色) 或 None（读过、没设）：面板配置的缓存，宿主卸载也留着
         self._configs = {}
@@ -189,12 +201,15 @@ class TunnelService(object):
         动作。"""
         self.panels.register_kind(PART_KIND_TUNNEL)
         card = self.definitions.get_tool(CONFIG_CARD_ID).label
-        hint = "要手持%s" % (card,)
+        hint = "请手持%s" % (card,)
         intents.register(
             ACTION_TUNNEL_INPUT, self.card_input, self.is_card, hint,
             any_block=True, needs_hit=False,
         )
-        intents.register(ACTION_TUNNEL_OUTPUT, self.card_output, self.is_card, hint, needs_hit=False)
+        intents.register(
+            ACTION_TUNNEL_OUTPUT, self.card_output, self.is_card, hint,
+            any_block=True, needs_hit=False,
+        )
 
     @staticmethod
     def is_card(item_id):
@@ -387,54 +402,131 @@ class TunnelService(object):
 
     def card_input(self, context):
         # type: (object) -> IntentResult
-        """潜行右键：点中隧道设为输入（已是输入就只记频率），别处清空卡。"""
+        """潜行右键：点中 4 级主骨干核心复制网码；点中光猫解除绑定；点中隧道设为输入；别处清空卡。"""
+        block = getattr(context.intent, "block", None)
+        if block == BACKBONE_CORE_ID and self.multiblocks is not None:
+            return self._card_copy_backbone(context)
+        if block in REMOTE_MODEM_IDS and self.remote_modems is not None:
+            key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+            ok, msg = self.remote_modems.unbind_modem(key)
+            return IntentResult(ok, "modem_unpaired" if ok else REASON_BACKBONE_INVALID, msg, CARD_TITLE)
         part_key = self._tunnel_hit(context)
         if part_key is None:
             return self._write_card(context, None, REASON_CARD_CLEARED, "已清空配置卡")
         endpoint = self._config_of(part_key)
         if endpoint is not None and endpoint[1] == ROLE_INPUT:
             freq = endpoint[0]
-            message = "已记下这块输入的频率 #%s" % (freq,)
+            message = "已记录频率 #%s" % (freq,)
         else:
             freq = self._new_frequency()
             if freq is None:
                 return IntentResult(
-                    False, REASON_NO_FREE_FREQUENCY, "没有空闲的频率了", CARD_TITLE)
+                    False, REASON_NO_FREE_FREQUENCY, "无可用频率", CARD_TITLE)
             if not self._write_tunnel(part_key, freq, ROLE_INPUT):
                 return IntentResult(
-                    False, REASON_TUNNEL_WRITE_FAILED, "没有写进去，请再试一次", CARD_TITLE)
+                    False, REASON_TUNNEL_WRITE_FAILED, "操作失败，请重试", CARD_TITLE)
             self.stats["frequencies_issued"] += 1
-            message = "已设为输入，频率 #%s，已存入配置卡" % (freq,)
+            message = "已设为输入（#%s）" % (freq,)
         return self._write_card(context, freq, REASON_TUNNEL_INPUT, message)
 
     def card_output(self, context):
         # type: (object) -> IntentResult
-        """右键：把点中的隧道设为卡里那个频率的输出。"""
+        """右键：点中星穹中继塔核心或远程信道接入器写入主骨干网码；点中隧道设为卡里频率的输出。"""
+        block = getattr(context.intent, "block", None)
+        if block == BACKBONE_CORE_ID and self.multiblocks is not None:
+            return self._card_pair_relay(context)
+        if block in REMOTE_MODEM_IDS and self.remote_modems is not None:
+            return self._card_pair_modem(context)
         part_key = self._tunnel_hit(context)
         if part_key is None:
-            return IntentResult(False, REASON_NOT_A_TUNNEL, "没有点中 P2P 隧道", CARD_TITLE)
+            return IntentResult(False, REASON_NOT_A_TUNNEL, "未点中 P2P 隧道", CARD_TITLE)
         card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
         if card is None:
-            return IntentResult(False, REASON_CARD_UNREADABLE, "读不到配置卡，请再试一次", CARD_TITLE)
+            return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
         freq = parse_freq(card.get("freq")) if card.get(CARD_KIND) == CARD_KIND_TUNNEL else None
         if freq is None:
             return IntentResult(
                 False, REASON_CARD_EMPTY,
-                "配置卡是空白的：先潜行右键一块隧道把它设为输入", CARD_TITLE)
+                "卡为空，请潜行右键设输入", CARD_TITLE)
         if self._config_of(part_key) == (freq, ROLE_INPUT):
             return IntentResult(
-                False, REASON_ALREADY_INPUT, "这块就是频率 #%s 的输入" % (freq,), CARD_TITLE)
+                False, REASON_ALREADY_INPUT, "已是频率 #%s 的输入端" % (freq,), CARD_TITLE)
         if not self._write_tunnel(part_key, freq, ROLE_OUTPUT):
             return IntentResult(
-                False, REASON_TUNNEL_WRITE_FAILED, "没有写进去，请再试一次", CARD_TITLE)
+                False, REASON_TUNNEL_WRITE_FAILED, "操作失败，请重试", CARD_TITLE)
         outputs = len([role for role in self._groups.get(freq, {}).values() if role == ROLE_OUTPUT])
-        message = "已设为输出，频率 #%s（本组 %d 个输出）" % (freq, outputs)
+        message = "已设为输出（#%s，%d路）" % (freq, outputs)
         state = self.group_state(freq)
         if state == GROUP_NO_INPUT:
-            message += "；本组的输入不在或没加载，暂不连通"
+            message += "（输入离线）"
         elif state == GROUP_MULTIPLE_INPUTS:
-            message += "；本组有不止一个输入，整组不通，请重设输入"
+            message += "（输入冲突，请重设）"
         return IntentResult(True, REASON_TUNNEL_OUTPUT, message, CARD_TITLE)
+
+    def _card_copy_backbone(self, context):
+        from ..multiblock.machines import BackboneMatrixMachine
+
+        key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+        machine = self.multiblocks.machine_at(key)
+        if not isinstance(machine, BackboneMatrixMachine) or not machine.formed:
+            return IntentResult(
+                False, REASON_BACKBONE_INVALID, "终界骨干未成型", CARD_TITLE)
+        if not machine.is_master_controller():
+            return IntentResult(
+                False, REASON_BACKBONE_INVALID,
+                "主骨干核心才可复制网码（中继塔请直接右键配对）", CARD_TITLE)
+        code = str(machine.network_code)
+        value = {CARD_KIND: CARD_KIND_BACKBONE, "code": code}
+        tip = instance_tips(
+            "§7" + self.definitions.get_tool(CONFIG_CARD_ID).tip,
+            "§d主骨干网码 %s" % (code,),
+        )
+        if not self.items.set_held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY, value, tip):
+            return IntentResult(
+                False, REASON_CARD_WRITE_FAILED, "配置卡写入失败，请重试", CARD_TITLE)
+        return IntentResult(True, REASON_BACKBONE_COPIED, "已记录主骨干网码 %s" % (code,), CARD_TITLE)
+
+    def _card_pair_relay(self, context):
+        from ..multiblock.machines import BackboneMatrixMachine
+
+        key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+        machine = self.multiblocks.machine_at(key)
+        if not isinstance(machine, BackboneMatrixMachine) or not machine.formed:
+            return IntentResult(
+                False, REASON_BACKBONE_INVALID, "终界骨干未成型", CARD_TITLE)
+        if machine.mode != "relay":
+            return IntentResult(
+                False, REASON_BACKBONE_INVALID,
+                "潜行右键主骨干复制，右键中继塔配对", CARD_TITLE)
+        card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
+        if card is None:
+            return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
+        code = str(card.get("code") or "") if card.get(CARD_KIND) == CARD_KIND_BACKBONE else ""
+        if not code:
+            return IntentResult(
+                False, REASON_CARD_EMPTY,
+                "未记录网码，请先潜行右键主骨干复制", CARD_TITLE)
+        machine.bind_to_master(code)
+        if getattr(self.multiblocks, "state_store", None) is not None:
+            self.multiblocks.state_store.save(machine.core_key, machine.save_state())
+        return IntentResult(
+            True, REASON_BACKBONE_PAIRED,
+            "中继塔已配对 %s（信号 %d 格）" % (code, machine.signal_range()),
+            CARD_TITLE,
+        )
+
+    def _card_pair_modem(self, context):
+        card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
+        if card is None:
+            return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
+        code = str(card.get("code") or "") if card.get(CARD_KIND) == CARD_KIND_BACKBONE else ""
+        if not code:
+            return IntentResult(
+                False, REASON_CARD_EMPTY,
+                "未记录网码，请先潜行右键主骨干复制", CARD_TITLE)
+        key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+        ok, msg = self.remote_modems.bind_modem(key, code)
+        return IntentResult(ok, REASON_BACKBONE_PAIRED if ok else REASON_BACKBONE_INVALID, msg, CARD_TITLE)
 
     def _tunnel_hit(self, context):
         # type: (object) -> object
@@ -467,10 +559,10 @@ class TunnelService(object):
             context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY, value, self.card_tip(freq)
         ):
             if reason == REASON_TUNNEL_INPUT:
-                message += "（配置卡没有写进去，请再潜行右键一次）"
+                message += "（配置卡写入失败，请重试）"
                 return IntentResult(True, reason, message, CARD_TITLE)
             return IntentResult(
-                False, REASON_CARD_WRITE_FAILED, "配置卡没有写进去，请再试一次", CARD_TITLE)
+                False, REASON_CARD_WRITE_FAILED, "配置卡写入失败，请重试", CARD_TITLE)
         return IntentResult(True, reason, message, CARD_TITLE)
 
     def card_tip(self, freq):

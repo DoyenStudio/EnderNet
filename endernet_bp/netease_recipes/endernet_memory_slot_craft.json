@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:memory_slot_craft"
         },
@@ -10,35 +10,36 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "GAG",
+            "RMR",
+            "SHS"
+        ],
+        "key": {
+            "A": {
                 "item": "endernet:calculation_chip",
                 "data": 0
             },
-            {
+            "G": {
                 "item": "minecraft:gold_ingot",
                 "data": 0
             },
-            {
-                "item": "minecraft:gold_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
+            "H": {
                 "item": "minecraft:chest"
+            },
+            "M": {
+                "item": "endernet:reinforced_casing",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:memory_slot",
             "data": 0,

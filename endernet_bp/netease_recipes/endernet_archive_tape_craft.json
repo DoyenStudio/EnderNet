@@ -1,0 +1,33 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:archive_tape_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "C",
+            "H"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:archive_core",
+                "data": 0
+            },
+            "H": {
+                "item": "endernet:archive_tape_housing",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:archive_tape",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

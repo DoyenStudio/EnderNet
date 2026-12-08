@@ -14,7 +14,7 @@
 
 ## 为什么真实槽不是引擎容器
 
-`endernet:template_terminal_panel` **没有方块容器组件**（不在
+`endernet:template_terminal` **没有方块容器组件**（不在
 `scripts/gen_blocks.py` 的 `CONTAINERS` 里），因此那两个「真实样板槽」在引擎
 侧根本不存在——`plans/ui/template_terminal_panel.md` 第 5 节写的「普通真实槽位
 存放」落不到引擎的容器交互上。它们由本模块按设备实例保存，一切进出都走命令
@@ -49,6 +49,10 @@ try:
     INTEGER_TYPES = (int, long)
 except NameError:
     INTEGER_TYPES = (int,)
+
+def _slot_count(entry):
+    return entry[1]
+
 
 #: 本模块存档结构的版本。形状变了就加一，恢复时按它决定读还是跳过。
 TEMPLATE_SCHEMA_VERSION = 1
@@ -320,7 +324,7 @@ class TemplateSlots(object):
 
     def total_items(self):
         # type: () -> int
-        return sum(entry[1] for entry in self.slots if entry is not None)
+        return sum(_slot_count(entry) for entry in self.slots if entry is not None)
 
     # -- 写 ------------------------------------------------------------
 
@@ -648,8 +652,7 @@ class TemplateStore(object):
         #: 给每条命令都变出一台空设备，而「这台方块根本没有样板槽」与
         #: 「它的样板槽是空的」在界面上是两回事。为 `None` 时不设限。
         self._accepts = accepts
-        if key_of is not None:
-            self._key_of = key_of
+        self._key_of = key_of if key_of is not None else self._default_key_of
         #: `drop(node_key, item_dicts) -> int`（返回真的掉出来几件）。
         #: 引擎面，因此是回调而不是服务引用。为 `None` 时**不掉**，
         #: 内容原样进孤儿索引——离线夹具与测试走这一支。
@@ -670,7 +673,7 @@ class TemplateStore(object):
     # -- 取 ------------------------------------------------------------
 
     @staticmethod
-    def _key_of(ref):
+    def _default_key_of(ref):
         node_key = getattr(ref, "node_key", None)
         if node_key is None:
             raise ValueError("样板终端状态需要一个设备实例身份（DeviceRef）")

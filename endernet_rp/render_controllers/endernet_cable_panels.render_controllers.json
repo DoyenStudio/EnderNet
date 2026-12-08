@@ -28,7 +28,7 @@
                     "panel_up_template": "variable.p0 == 4"
                 },
                 {
-                    "panel_up_factoric": "variable.p0 == 5"
+                    "panel_up_factory": "variable.p0 == 5"
                 },
                 {
                     "panel_up_tunnel": "variable.p0 == 6"
@@ -46,7 +46,7 @@
                     "panel_up_template_offline": "variable.p0 == 20"
                 },
                 {
-                    "panel_up_factoric_offline": "variable.p0 == 21"
+                    "panel_up_factory_offline": "variable.p0 == 21"
                 },
                 {
                     "panel_up_tunnel_offline": "variable.p0 == 22"
@@ -67,7 +67,7 @@
                     "panel_down_template": "variable.p1 == 4"
                 },
                 {
-                    "panel_down_factoric": "variable.p1 == 5"
+                    "panel_down_factory": "variable.p1 == 5"
                 },
                 {
                     "panel_down_tunnel": "variable.p1 == 6"
@@ -85,7 +85,7 @@
                     "panel_down_template_offline": "variable.p1 == 20"
                 },
                 {
-                    "panel_down_factoric_offline": "variable.p1 == 21"
+                    "panel_down_factory_offline": "variable.p1 == 21"
                 },
                 {
                     "panel_down_tunnel_offline": "variable.p1 == 22"
@@ -106,7 +106,7 @@
                     "panel_north_template": "variable.p2 == 4"
                 },
                 {
-                    "panel_north_factoric": "variable.p2 == 5"
+                    "panel_north_factory": "variable.p2 == 5"
                 },
                 {
                     "panel_north_tunnel": "variable.p2 == 6"
@@ -124,7 +124,7 @@
                     "panel_north_template_offline": "variable.p2 == 20"
                 },
                 {
-                    "panel_north_factoric_offline": "variable.p2 == 21"
+                    "panel_north_factory_offline": "variable.p2 == 21"
                 },
                 {
                     "panel_north_tunnel_offline": "variable.p2 == 22"
@@ -145,7 +145,7 @@
                     "panel_south_template": "variable.p3 == 4"
                 },
                 {
-                    "panel_south_factoric": "variable.p3 == 5"
+                    "panel_south_factory": "variable.p3 == 5"
                 },
                 {
                     "panel_south_tunnel": "variable.p3 == 6"
@@ -163,7 +163,7 @@
                     "panel_south_template_offline": "variable.p3 == 20"
                 },
                 {
-                    "panel_south_factoric_offline": "variable.p3 == 21"
+                    "panel_south_factory_offline": "variable.p3 == 21"
                 },
                 {
                     "panel_south_tunnel_offline": "variable.p3 == 22"
@@ -184,7 +184,7 @@
                     "panel_west_template": "variable.p4 == 4"
                 },
                 {
-                    "panel_west_factoric": "variable.p4 == 5"
+                    "panel_west_factory": "variable.p4 == 5"
                 },
                 {
                     "panel_west_tunnel": "variable.p4 == 6"
@@ -202,7 +202,7 @@
                     "panel_west_template_offline": "variable.p4 == 20"
                 },
                 {
-                    "panel_west_factoric_offline": "variable.p4 == 21"
+                    "panel_west_factory_offline": "variable.p4 == 21"
                 },
                 {
                     "panel_west_tunnel_offline": "variable.p4 == 22"
@@ -223,7 +223,7 @@
                     "panel_east_template": "variable.p5 == 4"
                 },
                 {
-                    "panel_east_factoric": "variable.p5 == 5"
+                    "panel_east_factory": "variable.p5 == 5"
                 },
                 {
                     "panel_east_tunnel": "variable.p5 == 6"
@@ -241,7 +241,7 @@
                     "panel_east_template_offline": "variable.p5 == 20"
                 },
                 {
-                    "panel_east_factoric_offline": "variable.p5 == 21"
+                    "panel_east_factory_offline": "variable.p5 == 21"
                 },
                 {
                     "panel_east_tunnel_offline": "variable.p5 == 22"

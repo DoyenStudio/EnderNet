@@ -40,7 +40,15 @@
 import math
 
 from .materials import (
+    CHARGER_ID,
+    HOT_PRESS_ID,
+    HOT_PRESS_POWER,
+    MEDIUM_FABRICATOR_ID,
+    MEDIUM_FABRICATOR_POWER,
     GENERATOR_ID,
+    INFUSER_ID,
+    INSCRIBER_ID,
+    MACHINE_POWER,
     MATERIAL_ITEMS as MATERIAL_ITEMS,
     MACHINE_BLOCKS as MACHINE_BLOCKS,
     ORE_BLOCKS as ORE_BLOCKS,
@@ -65,6 +73,22 @@ class _Unconfigured(object):
 
 
 UNCONFIGURED = _Unconfigured()
+
+
+class _DynamicSupply(object):
+    """供能速率每刻结算、定义表里没有定值（发电机按自身缓存与每刻额度）。
+
+    与 `UNCONFIGURED` 不同：它不是 `plans/` 里缺的数，不进未定项报告。能源服务读到的仍是
+    `UNCONFIGURED`（`supply_rate()`），实际供给由每刻结算填上。
+    """
+
+    __slots__ = ()
+
+    def __repr__(self):
+        return "DYNAMIC_SUPPLY"
+
+
+DYNAMIC_SUPPLY = _DynamicSupply()
 
 
 class Value(object):
@@ -131,12 +155,20 @@ FE_PER_EN = 2
 ENERGY_INPUT_CAPACITY_FE = 2147483647
 
 CATEGORY_ENERGY_INPUT = "energy_input"
+#: 生产机器（2026-11-18 作者定：全部允许接网）：谐振充能器、谐振压印机从网络取 EN 加工。
+#: 谐振燃料发电机是电源，仍归 `CATEGORY_ENERGY_INPUT`。
+CATEGORY_PRODUCTION = "production"
 #: P2P 网络隧道（2026-11-13）：只有面板形态，挂在光缆的一个面上；同频率的几块隧道把各自
 #: 正面那一格连成一张网（拓扑的远程连边）。面板不在连接表里，这个分类只给准入与诊断认。
 CATEGORY_TUNNEL = "tunnel"
 #: 无线连接器（2026-11-13）：整方块载体，六面像致密光缆一样连；用无线连接工具与另一台配对后，
 #: 两台之间多一条远程连边（同维度、限距离）。
 CATEGORY_WIRELESS = "wireless"
+#: T4 多方块网络端口（多方块网络端口、远程信道接入器）：像网络设备一样接光缆与基带，
+#: 自身带宽按绑定的多方块动态计账，使客户端光缆连接臂、网络查看器与带宽准入完全一致。
+CATEGORY_MULTIBLOCK_PORT = "multiblock_port"
+#: 终界骨干中枢的基带耦合端口：只允许物理紧贴网络基带核心，形成主骨干时作为 4 级主控参与拓扑与冲突判定。
+CATEGORY_BASEBAND_COUPLER = "baseband_coupler"
 
 #: 13 §3 连接表里的「设备」：整方块的总线、终端、驱动器、内存槽、装配仓与能源类。
 #: 它们彼此透传（13 §0.5），也都能接基带与光缆。处理器与处理器连接器各有
@@ -151,6 +183,8 @@ DEVICE_CATEGORIES = frozenset(
         CATEGORY_MEMORY,
         CATEGORY_ASSEMBLY,
         CATEGORY_ENERGY_INPUT,
+        CATEGORY_PRODUCTION,
+        CATEGORY_MULTIBLOCK_PORT,
     ]
 )
 
@@ -224,6 +258,7 @@ def _connection_pairs():
     pairs = set(
         [
             (CATEGORY_BASEBAND, CATEGORY_CONTROLLER),
+            (CATEGORY_BASEBAND, CATEGORY_BASEBAND_COUPLER),
             (CATEGORY_BASEBAND, CATEGORY_BASEBAND),
             (CATEGORY_BASEBAND, CATEGORY_CABLE),
             (CATEGORY_BASEBAND, CATEGORY_PROCESSOR_CONNECTOR),
@@ -293,6 +328,8 @@ class ConnectionRules(object):
         for mine, other in ((category_a, category_b), (category_b, category_a)):
             if mine == CATEGORY_CONTROLLER and other != CATEGORY_BASEBAND:
                 return "controller_only_accepts_baseband"
+            if mine == CATEGORY_BASEBAND_COUPLER and other != CATEGORY_BASEBAND:
+                return "baseband_coupler_only_accepts_baseband"
         return "categories_not_connectable"
 
 
@@ -449,7 +486,8 @@ class DeviceDefinition(object):
         "energy",
         "supply",
         "capabilities",
-        "allowed_device_ids",
+        "controller_tier",
+        "min_controller_tier",
         "max_stack_slots",
         "disabled_reason",
         "notes",
@@ -468,7 +506,8 @@ class DeviceDefinition(object):
         energy=None,
         supply=None,
         capabilities=(),
-        allowed_device_ids=None,
+        controller_tier=None,
+        min_controller_tier=1,
         max_stack_slots=None,
         disabled_reason=None,
         notes="",
@@ -489,6 +528,11 @@ class DeviceDefinition(object):
             raise ValueError("终端面板必须指明对应的整方块终端: %s" % (device_id,))
         if accepts_parts and category not in (CATEGORY_CABLE, CATEGORY_PART_HOLDER):
             raise ValueError("只有光缆与面板底座能挂面板: %s" % (device_id,))
+        if (category in (CATEGORY_CONTROLLER, CATEGORY_BASEBAND_COUPLER)) != (controller_tier is not None):
+            raise ValueError("控制器必须标档位，其它设备不得标: %s" % (device_id,))
+        for tier in (controller_tier, min_controller_tier):
+            if tier is not None and (isinstance(tier, bool) or not isinstance(tier, int) or tier < 1):
+                raise ValueError("控制器档位必须是正整数: %s" % (device_id,))
         self.id = device_id
         self.label = label
         self.category = category
@@ -497,10 +541,10 @@ class DeviceDefinition(object):
         #: 见类 docstring。None = 不供能；Value = 供能速率（可能未定）。
         self.supply = supply
         self.capabilities = tuple(capabilities)
-        #: 仅控制器使用：允许接入的设备 id 集合。None 表示 blocks.md 未作限定。
-        self.allowed_device_ids = (
-            None if allowed_device_ids is None else frozenset(allowed_device_ids)
-        )
+        #: 仅控制器：档位（DOS 1、小型 2、末影 3）。档位不低于设备的 `min_controller_tier` 才控制它。
+        self.controller_tier = controller_tier
+        #: 至少要几档的控制器才能控制这台设备，默认 1（任何控制器）。面板按对应的整方块设备算。
+        self.min_controller_tier = min_controller_tier
         self.max_stack_slots = max_stack_slots
         self.disabled_reason = disabled_reason
         self.notes = notes
@@ -535,16 +579,16 @@ class DeviceDefinition(object):
         """
         if self.supply is None:
             return None
+        if self.supply is DYNAMIC_SUPPLY:
+            return UNCONFIGURED
         if isinstance(self.supply, Value):
             return self.supply.value
         return self.supply
 
-    def allows(self, other_device_id):
-        # type: (str) -> bool
-        """该控制器是否允许接入指定设备。未限定时一律允许。"""
-        if self.allowed_device_ids is None:
-            return True
-        return other_device_id in self.allowed_device_ids
+    def serves(self, other):
+        # type: (DeviceDefinition) -> bool
+        """这台控制器的档位够不够控制 `other`。"""
+        return self.controller_tier is not None and self.controller_tier >= other.min_controller_tier
 
     def __repr__(self):
         return "DeviceDefinition(%s, %s)" % (self.id, self.category)
@@ -717,12 +761,9 @@ def looks_unplaced(states):
             and states.get(PLACED_HALF_STATE) == UNPLACED_HALF)
 
 #: 没有离线外观的整方块设备：创造能量源是电源（作者画的离线图与在线图一样）。
-#: 转录器与存储转储器尚无离线贴图，沿用原有外观。
+#: 转录器、存储转储器与生产机器 2026-11-20 起也有离线外观（先用 `gen_device_textures.py` 推出的占位图）。
 NO_STATUS_LOOK = frozenset([
-    GENERATOR_ID,
     "endernet:creative_energy_source",
-    TRANSCRIBER_ID,
-    STORAGE_TRANSFER_ID,
 ])
 
 
@@ -752,6 +793,8 @@ TUNNEL_CAPACITY_QUARTERS = Value(
 )
 
 TUNNEL_PART_ID = "endernet:p2p_network_tunnel"
+#: 末影网络控制器（2026-11-18）：3 档，在小型控制器之上再控制无线设备。
+ENDER_CONTROLLER_ID = "endernet:ender_network_controller"
 WIRELESS_CONNECTOR_ID = "endernet:wireless_connector"
 
 #: 无线连接器配对的最远距离（格，两台方块中心的直线距离）。只连同一维度。
@@ -844,8 +887,8 @@ ASSEMBLE_CHAMBER_SLOT_COUNT = Value(
 # -- 存货口／取货口／内存槽／流体口的容器格数（2026-09-29 User 定案）---------
 #: 主动物品口按视线六向放置；只连接朝向的一面，不扫描其他邻面。
 SIX_WAY_ITEM_PORTS = frozenset((
-    "endernet:bus_item_input_io",
-    "endernet:bus_item_output_io",
+    "endernet:bus_item_input",
+    "endernet:bus_item_output",
 ))
 
 #
@@ -866,7 +909,7 @@ SIX_WAY_ITEM_PORTS = frozenset((
 #: 物品存货口的缓冲槽数。
 #:
 #: **2026-09-29 由 9 改为 5。** 改前三处不一致：`blocks.md` 写 9、
-#: `plans/ui/bus_item_input_io.md` 写「9×1」「业务槽号 0–8」，
+#: `plans/ui/bus_item_input.md` 写「9×1」「业务槽号 0–8」，
 #: 而界面 JSON 的 `cached_slots/container_grid` 是 `grid_dimensions = [5, 1]`。
 #: User 定**以界面为准**，两份文档随之改成 5。
 #:
@@ -887,7 +930,7 @@ ITEM_INTAKE_PORT_SLOT_COUNT = Value(
 )
 
 #: 物品取货口的缓存槽数。**三处本来就一致**（`blocks.md`「5 个内部真实物品
-#: 缓存槽」、`plans/ui/bus_item_output_io.md`「业务槽号 0–4」、
+#: 缓存槽」、`plans/ui/bus_item_output.md`「业务槽号 0–4」、
 #: 界面 JSON `grid_dimensions = [5, 1]`），这条只是把它收进单一来源表。
 #:
 #: **两端现在都认这 5 格。** 领域层那半边于 2026-09-29 补上（11-07 的 C1）：
@@ -949,18 +992,35 @@ PICKUP_FILTER_LIMIT = Value(
 )
 
 
-# -- 介质表（items.md）-----------------------------------------------------
+# -- 介质表（items.md / .claude/20-storage-medium-redesign.md）---------------
+#
+# 代际交叠体系（G1–G6；G7 奇点多方块另见 .claude/21）：
+# 彻底摆脱 AE2 的 1k/4k/16 命名痕迹，全部采用语义化 ID。
 
 MEDIUMS = (
+    # G1 磁带（起步过渡 + 大宗冷归档支线）
     MediumSpec("endernet:singleside_tape", "小型单面磁带", 12, 1728, 4, 4),
-    MediumSpec("endernet:doubleside_tape", "小型双面磁带", 24, 3456, 4, 4),
-    MediumSpec("endernet:database_compressed_tape", "数据库高密磁带", 64, 2 ** 30, 64, 64),
-    MediumSpec("endernet:softdisk_1k", "1K软盘", 32, 1728, 16, 16),
-    MediumSpec("endernet:softdisk_4k", "4K软盘", 32, 5120, 32, 32),
-    MediumSpec("endernet:harddisk_1k", "1K硬盘", 64, 4096, 24, 16),
-    MediumSpec("endernet:harddisk_4k", "4K硬盘", 64, 2 ** 16, 32, 24),
-    # items.md 中标识即为 harddisk_16（不是 harddisk_16k），保持原样不改拼写。
-    MediumSpec("endernet:harddisk_16", "16K硬盘", 64, 2 ** 18, 48, 32),
+    MediumSpec("endernet:doubleside_tape", "小型双面磁带", 24, 3456, 6, 6),
+    MediumSpec("endernet:archive_tape", "高密归档磁带", 8, 1048576, 24, 12),
+    # G2 软盘（首次速度与类型质变，与双面磁带交叠）
+    MediumSpec("endernet:softdisk_standard", "标准软盘", 32, 3072, 24, 24),
+    MediumSpec("endernet:softdisk_high", "高密软盘", 40, 8192, 36, 36),
+    # G3 机械硬盘 HDD（中期大容量温存储，读快写慢 2:1；灯色分级 + MK3 加厚扩容）
+    MediumSpec("endernet:hdd_mk1", "标准机械硬盘", 64, 32768, 48, 24),
+    MediumSpec("endernet:hdd_mk2", "高密机械硬盘", 64, 131072, 64, 32),
+    MediumSpec("endernet:hdd_mk3", "扩容机械硬盘", 64, 524288, 96, 48),
+    # G4 固态硬盘 SSD（高频对称热存储 1:1，与 G3 交叠；灯色分级 + MK3 加厚扩容）
+    MediumSpec("endernet:ssd_mk1", "标准固态硬盘", 64, 131072, 128, 128),
+    MediumSpec("endernet:ssd_mk2", "高密固态硬盘", 64, 524288, 256, 256),
+    MediumSpec("endernet:ssd_mk3", "扩容固态硬盘", 64, 2097152, 512, 512),
+    # G5 光学全息盘（首次突破 64 种类型上限；黄/橙/加厚红灯三档）
+    MediumSpec("endernet:holodisk_mk1", "标准全息盘", 128, 1048576, 512, 384),
+    MediumSpec("endernet:holodisk_mk2", "高密全息盘", 192, 4194304, 768, 512),
+    MediumSpec("endernet:holodisk_mk3", "扩容全息盘", 256, 16777216, 1024, 768),
+    # G6 量子存储盘（单盘终极形态，对称高速 1:1；绿/冰蓝/加厚红灯三档）
+    MediumSpec("endernet:quantum_disk_mk1", "标准量子盘", 384, 16777216, 1536, 1536),
+    MediumSpec("endernet:quantum_disk_mk2", "高密量子盘", 512, 67108864, 2560, 2560),
+    MediumSpec("endernet:quantum_disk_mk3", "纠缠量子盘", 768, 268435456, 4096, 4096),
 )
 
 #: **已注册为游戏物品**的介质型号。
@@ -969,7 +1029,7 @@ MEDIUMS = (
 #: 这一份是**内容注册的分阶段清单**——哪些型号已经真的做成了游戏物品
 #: （`endernet_bp/netease_items_beh/` 里有条目、资源包里有贴图、语言文件里有名字）。
 #:
-#: 2026-11-15 生存材料实施：注册当前已有明确规格的全部八种介质。
+#: 2026-11-15 生存材料实施：注册当前已有明确规格的全部八种介质（作者已批准，见 plans/materials.md 开头）。
 #: R10 省略号代表的未定义型号仍不在此表内。
 #: 领域层不读这一份：驱动器接受哪些型号由 `DriverPolicy.accepted_models` 决定，
 #: 两者是不同的规则。
@@ -1017,24 +1077,29 @@ ITEM_MEMORIES = (
 
 # -- 样板表（items.md）-----------------------------------------------------
 
-#: 唯一工厂样板物品；两种模式均保存在编码中。
-#:
-#: **除堆叠上限外没有数值字段，这是有意的**：items.md 只给了标识、用途与堆叠
-#: 上限，凭空补别的（容量、耐久）就等于替 R09 定案。这里只有足以做出物品、
-#: 做出版本校验、以及判「这块样板该进哪台设备」的信息。
+#: 空样板与已写入配方的工厂样板；空样板未亮灯，写入后转为亮灯的工厂样板（具体模式记在 userData）。
 PATTERN_TEMPLATES = (
     TemplateSpec(
-        "endernet:factorical_template",
+        "endernet:blank_template",
+        "空样板",
+        PATTERN_MODE_FACTORY,
+        "在样板终端写入配方",
+        max_stack_size=64,
+    ),
+    TemplateSpec(
+        "endernet:encoded_template",
         "工厂样板",
         PATTERN_MODE_FACTORY,
-        "记录合成或工厂模式配方；模式保存在物品编码中",
+        "记录合成或工厂配方",
         max_stack_size=64,
     ),
 )
 
-#: 两种模式均使用工厂样板物品，具体模式读取 userData。
-TEMPLATE_PANEL_ITEM_ID = "endernet:factorical_template"
-ITEM_TEMPLATES = (TEMPLATE_PANEL_ITEM_ID,)
+#: 空白未编码样板（不亮灯，工作台合成、进创造栏）。
+BLANK_TEMPLATE_ITEM_ID = "endernet:blank_template"
+#: 已写入配方的样板（亮灯，由样板终端编码产出，不进创造栏；具体模式读取 userData）。
+TEMPLATE_PANEL_ITEM_ID = "endernet:encoded_template"
+ITEM_TEMPLATES = (BLANK_TEMPLATE_ITEM_ID, TEMPLATE_PANEL_ITEM_ID)
 
 #: 装配仓的实体槽位分区，UI 与执行层须遵守同一映射。
 ASSEMBLE_PATTERN_SLOTS = tuple(range(10, 19))
@@ -1048,7 +1113,7 @@ ASSEMBLE_PATTERN_SLOTS = tuple(range(10, 19))
 #: 装配仓与样板接口都在设备表里（`CATEGORY_ASSEMBLY` / `endernet:bus_template_io`）；
 #: 后者恰好也是**装配仓之外唯一**声明 `CAP_PATTERN_PROVIDER` 的方块。
 PATTERN_DEVICES = {
-    PATTERN_MODE_CRAFTING: frozenset(["endernet:assemble_chamber"]),
+    PATTERN_MODE_CRAFTING: frozenset(["endernet:assembly_chamber"]),
     PATTERN_MODE_FACTORY: frozenset(["endernet:bus_template_io"]),
 }
 
@@ -1073,10 +1138,23 @@ def devices_for_mode(mode):
 #:
 #: 值必须与 `@RegistToolDeltaScreen(...)` 注册的键**逐字相同**。
 TERMINAL_SCREENS = {
-    "endernet:common_terminal_panel": "endernet_common_terminal_panel.main",
-    "endernet:crafting_terminal_panel": "endernet_crafting_terminal_panel.main",
-    "endernet:template_terminal_panel": "endernet_template_terminal_panel.main",
-    "endernet:factoric_terminal_panel": "endernet_factoric_terminal_panel.main",
+    "endernet:common_terminal": "endernet_common_terminal_panel.main",
+    "endernet:crafting_terminal": "endernet_crafting_terminal_panel.main",
+    "endernet:template_terminal": "endernet_template_terminal_panel.main",
+    "endernet:factory_terminal": "endernet_factory_terminal_panel.main",
+}
+
+#: 没有容器的网络设备右键打开的信息屏（2026-11-18）：能量条与数据行。与终端同一条路——
+#: 服务端 `PushUIRequest` 推开，参数带 `device_ref`；与 `TERMINAL_SCREENS`、
+#: `CONTAINER_SCREENS` 都不相交。值与 `client/ui/devices/info_panels.py` 注册的键逐字相同。
+INFO_SCREENS = {
+    "endernet:dos_network_controller": "endernet_dos_network_controller.main",
+    "endernet:tiny_network_controller": "endernet_tiny_network_controller.main",
+    ENDER_CONTROLLER_ID: "endernet_ender_network_controller.main",
+    "endernet:parallel_processor": "endernet_parallel_processor.main",
+    "endernet:parallel_processor_connector": "endernet_parallel_processor_connector.main",
+    "endernet:creative_energy_source": "endernet_creative_energy_source.main",
+    ENERGY_INPUT_ID: "endernet_energy_input_interface.main",
 }
 
 #: 哪些容器类方块**有挂上去的脚本屏**（11-07）。键是方块 id，值是屏幕名。
@@ -1102,18 +1180,25 @@ CONTAINER_SCREENS = {
     STORAGE_TRANSFER_ID: "endernet_storage_transfer.main",
     "endernet:bus_item_io": "endernet_bus_item_io.main",
     "endernet:memory_slot": "endernet_memory_slot.main",
-    "endernet:bus_fluid_input_io": "endernet_bus_fluid_input_io.main",
-    "endernet:bus_fluid_output_io": "endernet_bus_fluid_output_io.main",
-    "endernet:bus_item_output_io": "endernet_bus_item_output_io.main",
-    "endernet:bus_item_input_io": "endernet_bus_item_input_io.main",
+    "endernet:bus_fluid_input": "endernet_bus_fluid_input.main",
+    "endernet:bus_fluid_output": "endernet_bus_fluid_output.main",
+    "endernet:bus_item_output": "endernet_bus_item_output.main",
+    "endernet:bus_item_input": "endernet_bus_item_input.main",
     "endernet:bus_template_io": "endernet_bus_template_io.main",
-    "endernet:assemble_chamber": "endernet_assemble_chamber.main",
+    "endernet:assembly_chamber": "endernet_assembly_chamber.main",
     # 存储驱动器（11-07）。**屏幕是空的**——User 2026-10-03 裁定：介质的
     # 装卸与 Lore 刷新**暂不需要界面**，只保留服务端逻辑，因此本屏只有
     # 状态栏与详情弹窗（`ProxyPanelBase` 给的那两样），不接任何配置控件。
     # 它的 UI 文档 `plans/ui/storage_driver.md` 第 2～8 节仍是空模板，
     # 所以**不能**给它写配置面；这一行登记的是「引擎开着的那张屏由谁接管」。
     "endernet:storage_driver": "endernet_storage_driver.main",
+    # 生产机器（2026-11-18 起接网）：界面与普通容器设备同一条身份推送路。
+    INFUSER_ID: "endernet_ender_infuser.main",
+    CHARGER_ID: "endernet_resonance_charger.main",
+    INSCRIBER_ID: "endernet_resonance_inscriber.main",
+    MEDIUM_FABRICATOR_ID: "endernet_resonance_medium_fabricator.main",
+    HOT_PRESS_ID: "endernet_resonance_hot_press.main",
+    GENERATOR_ID: "endernet_resonance_generator.main",
 }
 
 #: 同一个人两次打开终端界面的最小间隔（秒）。窗口内再右键**静默忽略**。
@@ -1129,34 +1214,25 @@ CONTAINER_SCREENS = {
 #: `endernet_tests/test_rate_limit.py` 里的窗口断言。
 TERMINAL_OPEN_LIMIT_SECONDS = 0.2
 
+#: 下订单（含预览）至少要几档的控制器：DOS 能用通用、合成终端，但不处理订单。
+ORDER_MIN_CONTROLLER_TIER = 2
+
 
 # -- 设备表（blocks.md）----------------------------------------------------
 
 DEVICES = (
     # --- 网络控制器分组：全组实例合计最多 1 个 ---
     DeviceDefinition(
-        "endernet:dos_network_endpoint",
+        "endernet:dos_network_controller",
         "DOS网络控制器",
         CATEGORY_CONTROLLER,
         bandwidth=BandwidthSpec(UNCONFIGURED),
         energy=EnergySpec(Value(4)),
-        # blocks.md 明确列举了它能控制的方块，按显式集合处理，不按名称推断。
-        allowed_device_ids=(
-            "endernet:dos_network_endpoint",
-            "endernet:network_baseband_8",
-            "endernet:network_baseband_16",
-            "endernet:network_baseband_32",
-            "endernet:storage_driver",
-            ENERGY_INPUT_ID,
-            GENERATOR_ID,
-            TRANSCRIBER_ID,
-            "endernet:common_terminal_panel",
-            "endernet:crafting_terminal_panel",
-        ),
-        notes="只接网络基带，须贴着基带核心；不允许自动存货/取货；不支持订单处理。",
+        controller_tier=1,
+        notes="1 档：只接网络基带，须贴着基带核心；只控制 1 档设备，不处理订单。",
     ),
     DeviceDefinition(
-        "endernet:tiny_network_endpoint",
+        "endernet:tiny_network_controller",
         "小型网络控制器",
         CATEGORY_CONTROLLER,
         bandwidth=BandwidthSpec(UNCONFIGURED),
@@ -1170,8 +1246,26 @@ DEVICES = (
             ),
             follows_bandwidth=True,
         ),
-        allowed_device_ids=None,
-        notes="只接网络基带，须贴着基带核心；允许接入总线类设备；支持订单处理。",
+        controller_tier=2,
+        notes="2 档：只接网络基带，须贴着基带核心；控制 1～2 档设备（总线、自动合成），处理订单；不接无线设备。",
+    ),
+    DeviceDefinition(
+        ENDER_CONTROLLER_ID,
+        "末影网络控制器",
+        CATEGORY_CONTROLLER,
+        bandwidth=BandwidthSpec(UNCONFIGURED),
+        # 与小型控制器同口径：耗能跟随基带负载，EN/t 待定（R08）。
+        energy=EnergySpec(
+            Value(
+                UNCONFIGURED,
+                unresolved="R08",
+                is_test_value=True,
+                note="blocks.md 记为「(基带负载)EN/t」，折算口径待定",
+            ),
+            follows_bandwidth=True,
+        ),
+        controller_tier=3,
+        notes="3 档（2026-11-18）：在小型控制器之上再控制无线连接器与 P2P 隧道。",
     ),
     # --- 网络传输介质 ---
     DeviceDefinition(
@@ -1206,6 +1300,7 @@ DEVICES = (
         "endernet:bus_item_io",
         "总线物品接口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(),
         capabilities=(CAP_ITEM_PORT,),
@@ -1215,39 +1310,44 @@ DEVICES = (
         "endernet:bus_fluid_io",
         "总线流体接口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(),
         capabilities=(CAP_FLUID_PORT,),
         notes="blocks.md 未列耗能，归入 R10。",
     ),
     DeviceDefinition(
-        "endernet:bus_item_output_io",
+        "endernet:bus_item_output",
         "总线物品取货口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_ITEM_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_fluid_output_io",
+        "endernet:bus_fluid_output",
         "总线流体取货口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_FLUID_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_item_input_io",
+        "endernet:bus_item_input",
         "总线物品存货口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_ITEM_PORT,),
     ),
     DeviceDefinition(
-        "endernet:bus_fluid_input_io",
+        "endernet:bus_fluid_input",
         "总线流体存货口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_FLUID_PORT,),
@@ -1256,6 +1356,7 @@ DEVICES = (
         "endernet:bus_template_io",
         "总线样板接口",
         CATEGORY_BUS,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_PATTERN_PROVIDER, CAP_ITEM_PORT, CAP_FLUID_PORT),
@@ -1269,6 +1370,7 @@ DEVICES = (
     ),
     DeviceDefinition(
         STORAGE_TRANSFER_ID, "存储转储器", CATEGORY_STORAGE_TRANSFER,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(0), dynamic=True),
         notes="四槽介质向网络转储，耗能 floor(最近一秒实际单位物 / 4) EN/t。",
@@ -1287,33 +1389,35 @@ DEVICES = (
     ),
     # --- 终端 ---
     DeviceDefinition(
-        "endernet:common_terminal_panel",
-        "通用终端面板",
+        "endernet:common_terminal",
+        "通用终端",
         CATEGORY_TERMINAL,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:crafting_terminal_panel",
-        "合成终端面板",
+        "endernet:crafting_terminal",
+        "合成终端",
         CATEGORY_TERMINAL,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:template_terminal_panel",
-        "样板终端面板",
+        "endernet:template_terminal",
+        "样板终端",
         CATEGORY_TERMINAL,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
     ),
     DeviceDefinition(
-        "endernet:factoric_terminal_panel",
-        "工厂终端面板",
+        "endernet:factory_terminal",
+        "工厂终端",
         CATEGORY_TERMINAL,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(4)),
         capabilities=(CAP_TERMINAL_ENDPOINT,),
@@ -1323,14 +1427,18 @@ DEVICES = (
         "endernet:parallel_processor_connector",
         "并行处理器连接器",
         CATEGORY_PROCESSOR_CONNECTOR,
-        bandwidth=BandwidthSpec(UNCONFIGURED),
+        min_controller_tier=2,
+        # 经连接器连成的一组处理器整组只算一次，按一台处理器的 4u 计入连接器所在线路（2026-11-09
+        # 作者定案），连接器自己不另占。以前写成未配置，准入永远「带宽状态未知」，连接器一直离线。
+        bandwidth=BandwidthSpec(0),
         energy=EnergySpec(),
-        notes="blocks.md 未列带宽与耗能，归入 R10。",
+        notes="不另占带宽（处理器组的 4u 已计入线路）；blocks.md 未列耗能，归入 R10。",
     ),
     DeviceDefinition(
         "endernet:parallel_processor",
         "并行处理器",
         CATEGORY_PROCESSOR,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(4)),
         energy=EnergySpec(Value(1), Value(32)),
         capabilities=(CAP_PROCESSING_SLOTS,),
@@ -1340,6 +1448,7 @@ DEVICES = (
         "endernet:memory_slot",
         "内存槽",
         CATEGORY_MEMORY,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(2)),
         energy=EnergySpec(Value(0), per_unit=PER_MEMORY_ENERGY),
         capabilities=(CAP_MEMORY,),
@@ -1347,9 +1456,10 @@ DEVICES = (
     ),
     # --- 工厂方块 ---
     DeviceDefinition(
-        "endernet:assemble_chamber",
+        "endernet:assembly_chamber",
         "装配仓",
         CATEGORY_ASSEMBLY,
+        min_controller_tier=2,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(1), Value(8)),
         capabilities=(CAP_PATTERN_PROVIDER,),
@@ -1383,12 +1493,55 @@ DEVICES = (
     ),
     DeviceDefinition(
         GENERATOR_ID,
-        "谐振燃料发电机",
+        "谐振发电机",
         CATEGORY_ENERGY_INPUT,
         bandwidth=BandwidthSpec(0),
         energy=EnergySpec(Value(0)),
-        supply=Value(UNCONFIGURED, note="实际供能由燃料发电机 EN 缓存和每 tick 64 EN 输出预算结算"),
+        # 实际供能由发电机 EN 缓存和每刻 64 EN 的额度结算，不是未定数值。
+        supply=DYNAMIC_SUPPLY,
         notes="直接向网络供给 EN；不耗能、不占带宽，燃烧不受网络断电影响。",
+    ),
+    DeviceDefinition(
+        INFUSER_ID,
+        "末影灌注器",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(0)),
+        notes="只烧末影粉，不从网络取能、不占带宽；不接网也能用。",
+    ),
+    DeviceDefinition(
+        CHARGER_ID,
+        "谐振充能器",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(MACHINE_POWER)),
+        notes="加工时从网络取 EN；不占带宽。",
+    ),
+    DeviceDefinition(
+        INSCRIBER_ID,
+        "谐振压印机",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(MACHINE_POWER)),
+        notes="粉碎、压印、封装时从网络取 EN；不占带宽。",
+    ),
+    DeviceDefinition(
+        MEDIUM_FABRICATOR_ID,
+        "谐振介质封装机",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(MEDIUM_FABRICATOR_POWER)),
+        min_controller_tier=2,
+        notes="封装固态/全息/量子盘；需2档及以上主控，64 EN/t，0u。",
+    ),
+    DeviceDefinition(
+        HOT_PRESS_ID,
+        "谐振热压机",
+        CATEGORY_PRODUCTION,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0), Value(HOT_PRESS_POWER)),
+        min_controller_tier=2,
+        notes="烧结终界合金与质量块；需2档及以上主控，64 EN/t，0u。",
     ),
     DeviceDefinition(
         "endernet:creative_energy_source",
@@ -1414,6 +1567,7 @@ DEVICES = (
         WIRELESS_CONNECTOR_ID,
         "无线连接器",
         CATEGORY_WIRELESS,
+        min_controller_tier=3,
         bandwidth=BandwidthSpec(0, capacity_quarters=units_to_quarters(32)),
         energy=EnergySpec(Value(4), per_unit=WIRELESS_DISTANCE_ENERGY),
         notes=(
@@ -1523,24 +1677,24 @@ def _terminal_part(part_id, label, panel_id):
 #: 网络，拓扑上只连宿主光缆；它的物品形态是同名的展示方块（2026-11-10 方案 B，放不下）。
 TERMINAL_PARTS = (
     _terminal_part(
-        "endernet:common_terminal_part",
-        "通用终端面板",
         "endernet:common_terminal_panel",
+        "通用终端面板",
+        "endernet:common_terminal",
     ),
     _terminal_part(
-        "endernet:crafting_terminal_part",
-        "合成终端面板",
         "endernet:crafting_terminal_panel",
+        "合成终端面板",
+        "endernet:crafting_terminal",
     ),
     _terminal_part(
-        "endernet:template_terminal_part",
-        "样板终端面板",
         "endernet:template_terminal_panel",
+        "样板终端面板",
+        "endernet:template_terminal",
     ),
     _terminal_part(
-        "endernet:factoric_terminal_part",
+        "endernet:factory_terminal_panel",
         "工厂终端面板",
-        "endernet:factoric_terminal_panel",
+        "endernet:factory_terminal",
     ),
 )
 
@@ -1554,6 +1708,7 @@ TUNNEL_PARTS = (
         TUNNEL_PART_ID,
         "P2P 网络隧道",
         CATEGORY_TUNNEL,
+        min_controller_tier=3,
         bandwidth=BandwidthSpec(units_to_quarters(1)),
         energy=EnergySpec(Value(2)),
         form=FORM_PART,
@@ -1569,6 +1724,58 @@ TUNNEL_PARTS = (
 PARTS = TERMINAL_PARTS + TUNNEL_PARTS
 
 
+# -- T4 多方块网络端口（独立表，不混进标准整方块表 DEVICES，方块 JSON 由 MULTIBLOCK_BLOCKS 出）--
+
+MULTIBLOCK_NETWORK_PORT_ID = "endernet:multiblock_network_port"
+BASEBAND_COUPLING_PORT_ID = "endernet:baseband_coupling_port"
+REMOTE_CHANNEL_MODEM_ID = "endernet:remote_channel_modem"
+DENSE_CHANNEL_MODEM_ID = "endernet:dense_channel_modem"
+REMOTE_MODEM_MAX_U = {
+    REMOTE_CHANNEL_MODEM_ID: 32,
+    DENSE_CHANNEL_MODEM_ID: 64,
+}
+REMOTE_MODEM_IDS = frozenset(REMOTE_MODEM_MAX_U.keys())
+
+MULTIBLOCK_PORT_DEVICES = (
+    DeviceDefinition(
+        MULTIBLOCK_NETWORK_PORT_ID,
+        "多方块网络端口",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=1,
+        notes="嵌入多方块外壳接入光缆或基带；带宽按绑定的多方块计入准入。",
+    ),
+    DeviceDefinition(
+        BASEBAND_COUPLING_PORT_ID,
+        "基带耦合端口",
+        CATEGORY_BASEBAND_COUPLER,
+        bandwidth=BandwidthSpec(UNCONFIGURED),
+        energy=EnergySpec(Value(0)),
+        controller_tier=4,
+        notes="终界骨干专用：紧贴网络基带，成型主骨干作4级主控参与拓扑与冲突校验。",
+    ),
+    DeviceDefinition(
+        REMOTE_CHANNEL_MODEM_ID,
+        "远程信道接入器",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0, capacity_quarters=128),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=4,
+        notes="绑定4级主骨干后动态从宏域频道池申领最多 32u。",
+    ),
+    DeviceDefinition(
+        DENSE_CHANNEL_MODEM_ID,
+        "致密远程信道接入器",
+        CATEGORY_MULTIBLOCK_PORT,
+        bandwidth=BandwidthSpec(0, capacity_quarters=256),
+        energy=EnergySpec(Value(0)),
+        min_controller_tier=4,
+        notes="绑定4级主骨干后动态从宏域频道池申领最多 64u。",
+    ),
+)
+
+
 # -- 工具（13 §2）------------------------------------------------------------
 
 WRENCH_ID = "endernet:network_wrench"
@@ -1579,29 +1786,64 @@ CONFIG_CARD_ID = "endernet:config_card"
 #: 潜行右键连接器解除配对，潜行右键别处清空待配对的那一台。
 WIRELESS_LINK_TOOL_ID = "endernet:wireless_link_tool"
 NETWORK_VISUALIZER_ID = "endernet:network_visualizer"
+#: 便携无线终端三件套（仅可绑定 4 级终界骨干主控，受主骨干/已配对中继信号覆盖范围约束）
+WIRELESS_TERMINAL_ID = "endernet:wireless_terminal"
+WIRELESS_CRAFTING_TERMINAL_ID = "endernet:wireless_crafting_terminal"
+WIRELESS_TEMPLATE_TERMINAL_ID = "endernet:wireless_template_terminal"
+WIRELESS_TERMINAL_KINDS = {
+    WIRELESS_TERMINAL_ID: "endernet:common_terminal",
+    WIRELESS_CRAFTING_TERMINAL_ID: "endernet:crafting_terminal",
+    WIRELESS_TEMPLATE_TERMINAL_ID: "endernet:template_terminal",
+}
+WIRELESS_TERMINAL_IDS = frozenset(WIRELESS_TERMINAL_KINDS.keys())
 
 #: 工具物品规格。网络扳手：切断光缆的某一面、拆单块面板、潜行拆卸（13 §6）；配置卡与
 #: 无线连接工具见上。贴图为占位，作者后补。
 TOOLS = (
-    # 扳手的说明是作者 2026-11-10 在物品 JSON 里定的原文
-    ToolSpec(WRENCH_ID, "网络扳手", "用于对终界网络设备进行维护"),
+    ToolSpec(WRENCH_ID, "网络扳手", "右键切断面连接，潜行右键拆除设备"),
     ToolSpec(
         CONFIG_CARD_ID,
         "配置卡",
-        "潜行右键 P2P 隧道设为输入并记下频率，右键其他隧道设为同频率的输出；潜行右键别处清空",
+        "潜行右键记录/解绑，右键绑定，潜行点空处清空",
     ),
     ToolSpec(
         WIRELESS_LINK_TOOL_ID,
         "无线连接工具",
-        "右键两台无线连接器完成配对；潜行右键连接器解除配对，潜行右键别处清空",
+        "右键两台连接器配对，潜行右键解绑/清空",
     ),
-    ToolSpec(NETWORK_VISUALIZER_ID, "网络可视化查看器",
-             "手持点击线缆或设备查看当前带宽线路；绿色在线，红色带宽不足，橙色离线，灰色待确认；换手关闭"),
+    ToolSpec(
+        NETWORK_VISUALIZER_ID,
+        "网络可视化查看器",
+        "右键查看线路负载，切手关闭",
+    ),
+    ToolSpec(
+        WIRELESS_TERMINAL_ID,
+        "便携无线终端",
+        "潜行右键4级主骨干绑定；范围内访问通用终端",
+    ),
+    ToolSpec(
+        WIRELESS_CRAFTING_TERMINAL_ID,
+        "便携无线合成终端",
+        "潜行右键4级主骨干绑定；范围内访问合成终端",
+    ),
+    ToolSpec(
+        WIRELESS_TEMPLATE_TERMINAL_ID,
+        "便携无线样板终端",
+        "潜行右键4级主骨干绑定；范围内访问样板终端",
+    ),
 )
 
 #: **已注册为游戏物品**的工具。与 `ITEM_MEDIUMS` 同一地位、同一理由：规格表与
 #: 「已经做成了物品」是两件事。物品 JSON、图标与语言条目由 `scripts/gen_items.py` 生成。
-ITEM_TOOLS = (WRENCH_ID, CONFIG_CARD_ID, WIRELESS_LINK_TOOL_ID, NETWORK_VISUALIZER_ID)
+ITEM_TOOLS = (
+    WRENCH_ID,
+    CONFIG_CARD_ID,
+    WIRELESS_LINK_TOOL_ID,
+    NETWORK_VISUALIZER_ID,
+    WIRELESS_TERMINAL_ID,
+    WIRELESS_CRAFTING_TERMINAL_ID,
+    WIRELESS_TEMPLATE_TERMINAL_ID,
+)
 
 
 class DefinitionSet(object):
@@ -1619,7 +1861,7 @@ class DefinitionSet(object):
         "storage_driver.slot_count": STORAGE_DRIVER_SLOT_COUNT,
         "port.passive_slot_count": PASSIVE_PORT_SLOT_COUNT,
         "port.template_pattern_slot_count": TEMPLATE_PATTERN_SLOT_COUNT,
-        "assemble_chamber.slot_count": ASSEMBLE_CHAMBER_SLOT_COUNT,
+        "assembly_chamber.slot_count": ASSEMBLE_CHAMBER_SLOT_COUNT,
         "port.item_intake_slot_count": ITEM_INTAKE_PORT_SLOT_COUNT,
         "port.item_output_slot_count": ITEM_OUTPUT_PORT_SLOT_COUNT,
         "port.fluid_slot_count": FLUID_PORT_SLOT_COUNT,
@@ -1645,8 +1887,9 @@ class DefinitionSet(object):
         tools=None,
         item_tools=None,
         part_holders=None,
+        multiblock_ports=None,
     ):
-        # type: (tuple, tuple, dict, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple) -> None
+        # type: (tuple, tuple, dict, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple, tuple) -> None
         self.devices = {}
         #: 末影光缆（方块，由阶段 C 的生成器按面出状态）。
         self.cables = {}
@@ -1654,6 +1897,8 @@ class DefinitionSet(object):
         self.parts = {}
         #: 面板底座（方块，按面数据与方块状态同光缆一套；2026-11-10）。
         self.part_holders = {}
+        #: T4 多方块网络端口（方块由 `MULTIBLOCK_BLOCKS` 生成，这里仅向拓扑/准入/光缆暴露网络定义）。
+        self.multiblock_ports = {}
         #: 三张设备表合起来的索引：`get` / `has` 走它，跨表标识也在这里查重。
         self._by_id = {}
         self.mediums = {}
@@ -1689,6 +1934,9 @@ class DefinitionSet(object):
             if definition.category != CATEGORY_PART_HOLDER:
                 raise ValueError("面板底座表里只能放面板底座: %s" % (definition.id,))
             self._add_unique(self.part_holders, definition.id, definition, "面板底座")
+            self._add_unique(self._by_id, definition.id, definition, "设备")
+        for definition in multiblock_ports if multiblock_ports is not None else MULTIBLOCK_PORT_DEVICES:
+            self._add_unique(self.multiblock_ports, definition.id, definition, "多方块端口")
             self._add_unique(self._by_id, definition.id, definition, "设备")
         for tool in tools if tools is not None else TOOLS:
             self._add_unique(self.tools, tool.id, tool, "工具")
@@ -2018,6 +2266,19 @@ class DefinitionSet(object):
         # type: (str) -> str
         return self.get(device_id).category
 
+    def controller_label_for(self, tier):
+        # type: (int) -> str
+        """够得上这一档的最低那台控制器的名字（给玩家看的原因用）。"""
+        candidates = sorted(
+            (
+                definition.controller_tier,
+                "终界骨干中枢" if definition.category == CATEGORY_BASEBAND_COUPLER else definition.label,
+            )
+            for definition in self._by_id.values()
+            if definition.controller_tier is not None and definition.controller_tier >= tier
+        )
+        return candidates[0][1] if candidates else "%d 档" % (tier,)
+
     @property
     def controller_ids(self):
         # type: () -> frozenset
@@ -2086,7 +2347,7 @@ class DefinitionSet(object):
                         self._as_value(energy.per_unit),
                     )
                 )
-            if definition.supply is not None:
+            if definition.supply is not None and definition.supply is not DYNAMIC_SUPPLY:
                 # 供能速率同样要过守卫：没登记的话，一个「带未定标签却不是测试值」
                 # 的供能速率会**恰好**落在 assert_no_silent_unresolved() 的覆盖
                 # 范围之外——那正是这个守卫存在的理由。不供能的设备（supply is None）

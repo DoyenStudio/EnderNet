@@ -1,0 +1,54 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:ender_network_controller_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "NWN",
+            "DMB",
+            "PXP"
+        ],
+        "key": {
+            "B": {
+                "item": "endernet:holographic_prism",
+                "data": 0
+            },
+            "D": {
+                "item": "minecraft:dragon_breath",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:subspace_casing",
+                "data": 0
+            },
+            "N": {
+                "item": "minecraft:netherite_scrap",
+                "data": 0
+            },
+            "P": {
+                "item": "endernet:processing_core",
+                "data": 0
+            },
+            "W": {
+                "item": "endernet:ender_wave_emitter",
+                "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:ender_network_controller",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

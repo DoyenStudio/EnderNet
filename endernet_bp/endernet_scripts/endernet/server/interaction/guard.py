@@ -22,10 +22,10 @@
 class GuardRule(object):
     """一条「取消原版物品使用」的规则。"""
 
-    __slots__ = ("name", "blocks", "items", "when", "unless_sneaking")
+    __slots__ = ("name", "blocks", "items", "when", "unless_sneaking", "block_use")
 
-    def __init__(self, name, blocks=None, items=None, when=None, unless_sneaking=True):
-        # type: (str, object, object, object, bool) -> None
+    def __init__(self, name, blocks=None, items=None, when=None, unless_sneaking=True, block_use=False):
+        # type: (str, object, object, object, bool, bool) -> None
         self.name = name
         #: None = 任何方块
         self.blocks = frozenset(blocks) if blocks is not None else None
@@ -35,6 +35,9 @@ class GuardRule(object):
         self.when = when
         #: 潜行时放行（交给原版）
         self.unless_sneaking = bool(unless_sneaking)
+        #: 同样取消方块交互（`ServerBlockUseEvent`）。默认只管物品使用（`ServerItemUseOnEvent`）：
+        #: 两条事件不同，开界面的规则要让方块交互照常走到入口表。
+        self.block_use = bool(block_use)
 
     def matches(self, use):
         # type: (object) -> bool
@@ -55,9 +58,9 @@ class UseGuard(object):
         self._rules = []
         self.stats = {}
 
-    def forbid(self, name, blocks=None, items=None, when=None, unless_sneaking=True):
-        # type: (str, object, object, object, bool) -> None
-        rule = GuardRule(name, blocks, items, when, unless_sneaking)
+    def forbid(self, name, blocks=None, items=None, when=None, unless_sneaking=True, block_use=False):
+        # type: (str, object, object, object, bool, bool) -> None
+        rule = GuardRule(name, blocks, items, when, unless_sneaking, block_use)
         self._rules = [old for old in self._rules if old.name != name] + [rule]
 
     def rules(self):
@@ -68,9 +71,18 @@ class UseGuard(object):
         # type: (object, object) -> object
         """这次物品使用（`opening.BlockUse`）该不该取消：命中的规则名，不该取消返回 None。
         `is_sneaking()` 只在某条规则其余条件都对上、且它潜行放行时才调用（读引擎）。"""
+        return self._check(use, is_sneaking, False)
+
+    def check_block_use(self, use, is_sneaking):
+        # type: (object, object) -> object
+        """这次方块交互该不该取消：只问标了 `block_use` 的规则。"""
+        return self._check(use, is_sneaking, True)
+
+    def _check(self, use, is_sneaking, block_use):
+        # type: (object, object, bool) -> object
         sneaking = None
         for rule in self._rules:
-            if not rule.matches(use):
+            if (block_use and not rule.block_use) or not rule.matches(use):
                 continue
             if rule.unless_sneaking:
                 if sneaking is None:

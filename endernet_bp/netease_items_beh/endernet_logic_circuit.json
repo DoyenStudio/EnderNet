@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7金质压印电路，尚未封装。"
+                "value": "\n§7未封装的逻辑电路"
             }
         },
         "description": {

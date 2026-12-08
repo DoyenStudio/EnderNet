@@ -9,6 +9,31 @@
       "blendSrc": "SourceAlpha",
       "blendDst": "OneMinusSrcAlpha",
       "msaaSupport": "Both"
+    },
+    "endernet_nanite_swarm:entity_for_skeleton": {
+      "vertexShader": "shaders/endernet_nanite_swarm.vertex",
+      "fragmentShader": "shaders/endernet_nanite_swarm.fragment",
+      "+states": ["DisableDepthWrite", "DisableCulling", "Blending"],
+      "blendSrc": "SourceAlpha",
+      "blendDst": "OneMinusSrcAlpha",
+      "msaaSupport": "Both"
+    },
+    "endernet_singularity_bh:entity_for_skeleton": {
+      "vertexShader": "shaders/endernet_singularity_bh.vertex",
+      "fragmentShader": "shaders/endernet_singularity_bh.fragment",
+      "+states": ["DisableDepthWrite", "Blending"],
+      "blendSrc": "SourceAlpha",
+      "blendDst": "OneMinusSrcAlpha",
+      "msaaSupport": "Both"
+    },
+    "endernet_hologram_error:entity_for_skeleton": {
+      "vertexShader": "shaders/endernet_hologram_error.vertex",
+      "fragmentShader": "shaders/endernet_hologram_error.fragment",
+      "+states": ["DisableDepthTest", "DisableDepthWrite", "DisableCulling", "Blending"],
+      "depthFunc": "Always",
+      "blendSrc": "SourceAlpha",
+      "blendDst": "OneMinusSrcAlpha",
+      "msaaSupport": "Both"
     }
   }
 }

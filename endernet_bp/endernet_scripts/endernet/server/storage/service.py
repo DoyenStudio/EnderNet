@@ -223,9 +223,10 @@ class StorageService(NetworkService):
         grid_stack_limit=None,
         templates=None,
         template_policy=None,
+        template_recipes=None,
     ):
         # type: (object, object, object, object, object, object, object, object,
-        #        object, object, object, object, object, object) -> None
+        #        object, object, object, object, object, object, object) -> None
         #: 驱动器状态集合与介质权威表，由启动层注入（架构 §3）。
         #: **裸构造是合法的**（`default_stand_ins()` 会用 `None` 构造每个槽位），
         #: 此时 `is_ready()` 为假，一切业务给 `SERVICE_NOT_READY`——
@@ -259,6 +260,7 @@ class StorageService(NetworkService):
             grid_stack_limit=grid_stack_limit,
             templates=templates,
             template_policy=template_policy,
+            template_recipes=template_recipes,
         )
         #: 分派表（`_handler_table`），第一次 `handle` 时建。
         self._handlers = None
@@ -1517,21 +1519,26 @@ class StorageService(NetworkService):
         record = self.mounted.get(medium_id)
         if record is None or self.drivers is None:
             return None
-        state = self.drivers.get_by_ref(record.device_ref)
-        if state is None or not state.loaded or not self._driver_admitted(record.device_ref):
-            return None
         medium = self.drivers.medium(medium_id)
         if medium is None or not medium.is_tradeable():
+            return None
+        if hasattr(self.drivers, "is_virtual_medium") and self.drivers.is_virtual_medium(medium_id):
+            if not self._driver_admitted(record.device_ref):
+                return None
+            return medium
+        state = self.drivers.get_by_ref(record.device_ref)
+        if state is None or not state.loaded or not self._driver_admitted(record.device_ref):
             return None
         return state.provider
 
     def _reindex_keys(self, keys):
         # type: (tuple) -> None
         """提交之后只更新受影响的键：不重扫全部介质。"""
+        mounted_ids = sorted(self.mounted)
         for key in keys:
             stored = 0
             sources = set()
-            for medium_id in sorted(self.mounted):
+            for medium_id in mounted_ids:
                 medium = self.drivers.medium(medium_id)
                 if medium is None:
                     continue
@@ -1551,6 +1558,14 @@ class StorageService(NetworkService):
 
     # -- 命令 ----------------------------------------------------------
 
+    #: 仅允许服务端内部/设备驱动/测试调用的原语；任何携带玩家会话 ID 的外部请求一律拒收。
+    _INTERNAL_ONLY_ACTIONS = frozenset((
+        "mount", "unmount", "driver_status", "refresh_mounts",
+        "query", "snapshot", "medium",
+        "insert", "extract", "reserve", "release",
+        "port_status", "port_dispatch", "port_stage", "port_clear",
+    ))
+
     def handle(self, grant, command):
         # type: (object, object) -> CommandResult
         """受理一条已获准入的命令。
@@ -1568,6 +1583,14 @@ class StorageService(NetworkService):
         action = payload.get("action") or ""
         if not action:
             return self._reject(command, Reason.BAD_PARAMETER, "命令缺少 action")
+        if (
+            command.source is not None
+            and getattr(command.source, "client_origin", False)
+            and action in self._INTERNAL_ONLY_ACTIONS
+        ):
+            return self._reject(
+                command, Reason.UNSUPPORTED, u"终端会话不可调用内部存储原语 %r" % (action,)
+            )
 
         handlers = self._handler_table()
         handler = handlers.get(action)
@@ -2008,7 +2031,7 @@ class StorageService(NetworkService):
         elif "supply_slots" in raw or "filter" in raw:
             # Older clients submit a shared filter and supply-slot indices.
             merged["slot_items"] = None
-        if state.device_id == "endernet:bus_item_input_io" and "filter_mode" in raw:
+        if state.device_id == "endernet:bus_item_input" and "filter_mode" in raw:
             if raw["filter_mode"] not in tuple(FILTER_MODES):
                 return self._reject(command, Reason.BAD_PARAMETER, "未知的过滤模式")
             merged["filter"] = (merged.get("item_filters") or {}).get(raw["filter_mode"], [])
@@ -2066,7 +2089,7 @@ class StorageService(NetworkService):
             )
         limit = self.ports.policy.filter_limit_for(state.role)
         count = len(config.filter)
-        if state.device_id == "endernet:bus_item_input_io":
+        if state.device_id == "endernet:bus_item_input":
             limit = 16
             count = max([count] + [len(entries) for entries in config.item_filters.values()])
         if count > limit:

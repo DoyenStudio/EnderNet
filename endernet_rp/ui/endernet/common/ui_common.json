@@ -306,6 +306,269 @@
             }
         ]
     },
+    "device_info_rows": {
+        "type": "panel",
+        "size": [
+            144,
+            55
+        ],
+        "layer": 2,
+        "controls": [
+            {
+                "row_0": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        0
+                    ],
+                    "type": "panel",
+                    "size": [
+                        144,
+                        10
+                    ],
+                    "controls": [
+                        {
+                            "label": {
+                                "type": "label",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.43,
+                                    0.43,
+                                    0.47
+                                ]
+                            }
+                        },
+                        {
+                            "value": {
+                                "type": "label",
+                                "anchor_from": "right_middle",
+                                "anchor_to": "right_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.3,
+                                    0.3,
+                                    0.3
+                                ],
+                                "text_alignment": "right"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "row_1": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        11
+                    ],
+                    "type": "panel",
+                    "size": [
+                        144,
+                        10
+                    ],
+                    "controls": [
+                        {
+                            "label": {
+                                "type": "label",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.43,
+                                    0.43,
+                                    0.47
+                                ]
+                            }
+                        },
+                        {
+                            "value": {
+                                "type": "label",
+                                "anchor_from": "right_middle",
+                                "anchor_to": "right_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.3,
+                                    0.3,
+                                    0.3
+                                ],
+                                "text_alignment": "right"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "row_2": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        22
+                    ],
+                    "type": "panel",
+                    "size": [
+                        144,
+                        10
+                    ],
+                    "controls": [
+                        {
+                            "label": {
+                                "type": "label",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.43,
+                                    0.43,
+                                    0.47
+                                ]
+                            }
+                        },
+                        {
+                            "value": {
+                                "type": "label",
+                                "anchor_from": "right_middle",
+                                "anchor_to": "right_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.3,
+                                    0.3,
+                                    0.3
+                                ],
+                                "text_alignment": "right"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "row_3": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        33
+                    ],
+                    "type": "panel",
+                    "size": [
+                        144,
+                        10
+                    ],
+                    "controls": [
+                        {
+                            "label": {
+                                "type": "label",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.43,
+                                    0.43,
+                                    0.47
+                                ]
+                            }
+                        },
+                        {
+                            "value": {
+                                "type": "label",
+                                "anchor_from": "right_middle",
+                                "anchor_to": "right_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.3,
+                                    0.3,
+                                    0.3
+                                ],
+                                "text_alignment": "right"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "row_4": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        44
+                    ],
+                    "type": "panel",
+                    "size": [
+                        144,
+                        10
+                    ],
+                    "controls": [
+                        {
+                            "label": {
+                                "type": "label",
+                                "anchor_from": "left_middle",
+                                "anchor_to": "left_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.43,
+                                    0.43,
+                                    0.47
+                                ]
+                            }
+                        },
+                        {
+                            "value": {
+                                "type": "label",
+                                "anchor_from": "right_middle",
+                                "anchor_to": "right_middle",
+                                "layer": 1,
+                                "text": "",
+                                "color": [
+                                    0.3,
+                                    0.3,
+                                    0.3
+                                ],
+                                "text_alignment": "right"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "detail": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        0,
+                        13
+                    ],
+                    "size": [
+                        144,
+                        "default"
+                    ],
+                    "layer": 1,
+                    "text": "",
+                    "color": [
+                        0.3,
+                        0.3,
+                        0.3
+                    ],
+                    "visible": false
+                }
+            }
+        ]
+    },
     "endernet_image_button@endernet_ui_common.endernet_button": {
         "type": "button",
         "$control_alpha": 1.0,
@@ -846,6 +1109,7 @@
         "$item_count_binding": "#EnderNetTerminal.item_count",
         "$item_hover_text_binding": "#EnderNetTerminal.network_hover_text",
         "$item_id_aux_binding": "#EnderNetTerminal.item_id_aux",
+        "$item_pattern_badge_binding": "#EnderNetTerminal.pattern_badge",
         "$item_select_button": "#EnderNetTerminal.select",
         "$item_selected_binding": "#EnderNetTerminal.selected",
         "$item_visible_binding": "#EnderNetTerminal.has_item",
@@ -1506,5 +1770,113 @@
             0,
             0
         ]
+    },
+    "pattern_preview_button@endernet_ui_common.endernet_button": {
+        "type": "button",
+        "anchor_from": "top_left",
+        "anchor_to": "top_right",
+        "size": [20, 20],
+        "layer": 5,
+        "$default_texture": "textures/endernet/ui/button_default",
+        "$hover_texture": "textures/endernet/ui/button_hovered",
+        "$pressed_texture": "textures/endernet/ui/button_pressed",
+        "$pressed_button_name": "#EnderNetPatternPreview.toggle",
+        "$label_text": "",
+        "$button_content_control": "endernet_ui_common.button_image_content",
+        "$image_texture": "textures/endernet/items/encoded_template",
+        "$image_size": [14, 14],
+        "$mode_tip": "样板产物预览 (Shift)",
+        "controls": [
+            {
+                "default": {
+                    "type": "panel",
+                    "controls": [
+                        {
+                            "normal@endernet_ui_common.button_default": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "#EnderNetPatternPreview.active",
+                                        "binding_name_override": "#mode_selected"
+                                    },
+                                    {
+                                        "binding_type": "view",
+                                        "source_property_name": "(not #mode_selected)",
+                                        "target_property_name": "#visible"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "selected@endernet_ui_common.button_pressed": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "#EnderNetPatternPreview.active",
+                                        "binding_name_override": "#visible"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "hover": {
+                    "type": "panel",
+                    "controls": [
+                        {
+                            "normal@endernet_production_common.mode_face_hover": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "#EnderNetPatternPreview.active",
+                                        "binding_name_override": "#mode_selected"
+                                    },
+                                    {
+                                        "binding_type": "view",
+                                        "source_property_name": "(not #mode_selected)",
+                                        "target_property_name": "#visible"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "selected@endernet_production_common.mode_face_selected_hover": {
+                                "bindings": [
+                                    {
+                                        "binding_type": "global",
+                                        "binding_condition": "always",
+                                        "binding_name": "#EnderNetPatternPreview.active",
+                                        "binding_name_override": "#visible"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "pressed@endernet_ui_common.button_pressed": {}
+            }
+        ],
+        "button_mappings": [
+            {
+                "from_button_id": "button.menu_select",
+                "to_button_id": "$pressed_button_name",
+                "mapping_type": "pressed"
+            }
+        ]
+    },
+    "terminal_pattern_preview_button@endernet_ui_common.pattern_preview_button": {
+        "offset": [-2, 80],
+        "size": [20, 20]
+    },
+    "container_pattern_preview_button@endernet_ui_common.pattern_preview_button": {
+        "offset": [-2, 20],
+        "size": [18, 18]
     }
 }

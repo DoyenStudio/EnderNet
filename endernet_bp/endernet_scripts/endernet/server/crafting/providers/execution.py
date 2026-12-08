@@ -316,7 +316,7 @@ class PatternProviderPort(object):
         groups, orphan = _group_entries(entries)
         if requested <= 0 or orphan or len(groups) != 1:
             return self._refuse(execution_id, requested, Reason.BAD_PARAMETER)
-        if self.state.device_id != "endernet:assemble_chamber":
+        if self.state.device_id != "endernet:assembly_chamber":
             return self._refuse(execution_id, requested, Reason.UNSUPPORTED)
         if self.factory_of is None:
             return self._refuse(execution_id, requested, Reason.SERVICE_NOT_READY)
@@ -368,7 +368,7 @@ class PatternProviderPort(object):
             # **分开放**：投料与回流各自卡在自己的任务上，
             # 合成一句「不可用」会让诊断少掉一半信息。
             "push_inputs": True,
-            "accept_returns": self.state.device_id == "endernet:assemble_chamber",
+            "accept_returns": self.state.device_id == "endernet:assembly_chamber",
             "pending_task": "",
         }
 

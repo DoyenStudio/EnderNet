@@ -1,0 +1,50 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:resonance_medium_fabricator_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "GEG",
+            "PMP",
+            "IXI"
+        ],
+        "key": {
+            "E": {
+                "item": "endernet:engineering_chip",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "I": {
+                "item": "endernet:interface_core",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:reinforced_casing",
+                "data": 0
+            },
+            "P": {
+                "item": "minecraft:piston",
+                "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:resonance_medium_fabricator",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

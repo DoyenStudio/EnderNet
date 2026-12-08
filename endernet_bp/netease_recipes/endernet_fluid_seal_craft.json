@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:fluid_seal_craft"
         },
@@ -10,28 +10,29 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            " D ",
+            "GBG",
+            " I "
+        ],
+        "key": {
+            "B": {
                 "item": "minecraft:bucket",
                 "data": 0
             },
-            {
-                "item": "endernet:resonance_glass",
-                "data": 0
-            },
-            {
-                "item": "endernet:resonance_glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
+            "D": {
                 "item": "minecraft:dye",
                 "data": 4
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:fluid_seal",
             "data": 0,

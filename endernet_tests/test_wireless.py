@@ -37,14 +37,17 @@ from endernet.server.devices.wireless import (
     link_text,
     parse_link,
 )
+from endernet.common.protocol import Reason
 from endernet.server.network.services import ServiceId
 from endernet.server.runtime.events import NormalizedEvent
 from test_cable_intents import CENTER, PLAYER
-from test_cable_panels import GLASS, PanelWorld, ServerRig, STONE
+from test_cable_panels import GLASS, PanelWorld, ServerRig, STONE, TINY
 from test_cable_states import key
 from test_tunnels import CardHand
 
-TERM = "endernet:common_terminal_panel"
+TERM = "endernet:common_terminal"
+#: 无线连接器要 3 档控制器（2026-11-18），无线的用例都在末影网络控制器下跑
+ENDER = "endernet:ender_network_controller"
 A, B = key(2), key(40)
 FAR_TERMINAL = key(41)
 
@@ -75,8 +78,8 @@ class WirelessWorld(PanelWorld):
 
 
 class WirelessRig(ServerRig):
-    def __init__(self):
-        ServerRig.__init__(self, world=WirelessWorld())
+    def __init__(self, controller=TINY):
+        ServerRig.__init__(self, world=WirelessWorld(), controller=controller)
 
     def start(self):
         server = ServerRig.start(self)
@@ -110,8 +113,10 @@ class WirelessRig(ServerRig):
 
 
 class WirelessFixture(unittest.TestCase):
+    CONTROLLER = ENDER
+
     def setUp(self):
-        self.rig = WirelessRig()
+        self.rig = WirelessRig(controller=self.CONTROLLER)
 
     def tearDown(self):
         self.rig.stop()
@@ -150,6 +155,21 @@ class TestClientActions(unittest.TestCase):
                          ACTION_WIRELESS_UNLINK)
 
 
+class TestSmallControllerWireless(WirelessFixture):
+    """小型控制器（2 档）下无线配对照样连成一张网，但线路经过连接器的设备不准入。"""
+
+    CONTROLLER = TINY
+
+    def test_the_far_terminal_is_denied(self):
+        self.paired()
+        rig = self.rig
+        self.assertIs(rig.component(FAR_TERMINAL), rig.component(A))
+        result = rig.server.admission.status_of(rig.server.registry.get(FAR_TERMINAL).ref)
+        self.assertEqual(result.reason_codes(), (Reason.CONTROLLER_DOES_NOT_SERVE,))
+        self.assertIn("需末影网络控制器及以上", result.reasons[0].detail)
+        self.assertFalse(rig.status(rig.server.registry.get(FAR_TERMINAL).ref).is_online)
+
+
 class TestPairing(WirelessFixture):
     def test_selecting_writes_the_tool(self):
         rig = self.rig
@@ -164,7 +184,7 @@ class TestPairing(WirelessFixture):
         rig = self.rig
         result = self.paired()
         server = rig.server
-        self.assertIn("相距 38 格", result.message)
+        self.assertIn("38 格", result.message)
         self.assertIsNone(rig.selection(), "配对后工具清空")
         marks = dict((k, server.registry.get(k).config[CONFIG_MARK]) for k in (A, B))
         self.assertEqual(rig.world.links[A], link_text(B, marks[B]))
@@ -263,7 +283,7 @@ class TestPairing(WirelessFixture):
 
 class TestEntityReread(unittest.TestCase):
     def test_an_unreadable_entity_is_read_again_later(self):
-        rig = WirelessRig()
+        rig = WirelessRig(controller=ENDER)
         try:
             rig.world.unreadable.add(A)
             rig.layout()

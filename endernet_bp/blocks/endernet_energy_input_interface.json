@@ -26,7 +26,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7将蔚蓝科技的 RF 转换为本模组的 EN。"
+                "value": "\n§7将外部 FE 转为网络 EN（0u）"
             }
         },
         "description": {

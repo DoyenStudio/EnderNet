@@ -5,7 +5,7 @@
         "controls": [
             {
                 "flying_item_renderer@common.flying_item_renderer": {
-                    "layer": 11,
+                    "layer": 30,
                     "size": [
                         0,
                         0
@@ -104,12 +104,26 @@
                                                     }
                                                 },
                                                 {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            7,
+                                                            17
+                                                        ],
+                                                        "size": [
+                                                            12,
+                                                            72
+                                                        ]
+                                                    }
+                                                },
+                                                {
                                                     "medium_0@endernet_container_common.indexed_container_slot": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            69,
-                                                            33
+                                                            79,
+                                                            26
                                                         ],
                                                         "$container_slot_index": 0
                                                     }
@@ -119,8 +133,8 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            87,
-                                                            33
+                                                            97,
+                                                            26
                                                         ],
                                                         "$container_slot_index": 1
                                                     }
@@ -130,8 +144,8 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            69,
-                                                            51
+                                                            79,
+                                                            44
                                                         ],
                                                         "$container_slot_index": 2
                                                     }
@@ -141,38 +155,59 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            87,
-                                                            51
+                                                            97,
+                                                            44
                                                         ],
                                                         "$container_slot_index": 3
                                                     }
                                                 },
                                                 {
+                                                    "media_frame": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            79,
+                                                            26
+                                                        ],
+                                                        "type": "image",
+                                                        "size": [
+                                                            36,
+                                                            36
+                                                        ],
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/slots_frame"
+                                                    }
+                                                },
+                                                {
                                                     "summary": {
-                                                        "type": "label",
-                                                        "anchor_from": "top_middle",
+                                                        "anchor_from": "top_left",
                                                         "anchor_to": "top_middle",
                                                         "offset": [
-                                                            0,
-                                                            74
+                                                            97,
+                                                            72
+                                                        ],
+                                                        "type": "label",
+                                                        "layer": 2,
+                                                        "text": "",
+                                                        "color": [
+                                                            0.3,
+                                                            0.3,
+                                                            0.3
+                                                        ],
+                                                        "text_alignment": "center"
+                                                    }
+                                                },
+                                                {
+                                                    "summary_hover@endernet_production_common.hover_area": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            70
                                                         ],
                                                         "size": [
-                                                            164,
-                                                            32
-                                                        ],
-                                                        "font_scale_factor": 0.85,
-                                                        "color": [
-                                                            0.25,
-                                                            0.2,
-                                                            0.28
-                                                        ],
-                                                        "text": "#text",
-                                                        "bindings": [
-                                                            {
-                                                                "binding_name": "#EnderNetStorageTransfer.summary",
-                                                                "binding_name_override": "#text",
-                                                                "binding_condition": "always"
-                                                            }
+                                                            144,
+                                                            12
                                                         ]
                                                     }
                                                 }
@@ -197,8 +232,8 @@
                     ],
                     "layer": 0,
                     "size": [
-                        174,
-                        200
+                        176,
+                        184
                     ]
                 }
             },

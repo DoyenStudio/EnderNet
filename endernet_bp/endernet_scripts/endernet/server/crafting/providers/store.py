@@ -63,7 +63,6 @@ from ....common.definitions import (
 )
 from ....common.resources import (
     is_empty_item,
-    item_dict_from_key,
     item_key_from_dict,
     unbox_engine_value,
 )
@@ -343,6 +342,7 @@ class PatternStore(object):
 
         self.assembly = AssemblyChamberExecution()
         self._states = {}
+        self._virtual_states = {}
         self.tick = 0
         #: 索引的建筑版本：`_revision` 是全部提供者的版本之和，索引记着自己
         #: 是按哪个版本建的。这样查询只在真的变过之后才重建，而「有没有变过」
@@ -405,9 +405,47 @@ class PatternStore(object):
         # type: (object) -> PatternProviderState
         """按实例代次取。**代次不符即失效**——这是延迟任务的自毁检查。"""
         state = self._states.get(ref.node_key.as_key())
+        if state is None:
+            state = self._virtual_states.get(ref.node_key.as_key())
         if state is None or state.ref.generation != ref.generation:
             return None
         return state
+
+    def sync_virtual_provider(self, ref, device_id, entries, slot_count=36, loaded=True):
+        # type: (object, str, dict, int, bool) -> PatternProviderState
+        """同步多方块虚拟样板提供者（如纳米装配矩阵）到统一产物索引。"""
+        key = ref.node_key.as_key()
+        state = self._virtual_states.get(key)
+        if state is None or state.ref.generation != ref.generation or state.device_id != device_id:
+            state = PatternProviderState(ref, device_id, slot_count=int(slot_count))
+            state.loaded = bool(loaded)
+            state.unreadable = None
+            state.entries = dict(entries)
+            self._virtual_states[key] = state
+            self._revision += 1
+            self._dispatch_revision += 1
+            return state
+        prev_fp = state.content_fingerprint()
+        prev_loaded = state.loaded
+        state.slot_count = int(slot_count)
+        state.loaded = bool(loaded)
+        state.unreadable = None
+        state.entries = dict(entries)
+        if state.content_fingerprint() != prev_fp:
+            self._revision += 1
+            self._dispatch_revision += 1
+        elif prev_loaded != state.loaded:
+            self._dispatch_revision += 1
+        return state
+
+    def drop_virtual_provider(self, node_key):
+        # type: (object) -> bool
+        key = node_key.as_key() if hasattr(node_key, "as_key") else node_key
+        if self._virtual_states.pop(key, None) is not None:
+            self._revision += 1
+            self._dispatch_revision += 1
+            return True
+        return False
 
     def drop(self, ref):
         # type: (object) -> PatternProviderState
@@ -452,9 +490,11 @@ class PatternStore(object):
 
     def states(self):
         # type: () -> list
+        merged = dict(self._virtual_states)
+        merged.update(self._states)
         return [
-            self._states[key]
-            for key in sorted(self._states, key=lambda item: tuple(item))
+            merged[key]
+            for key in sorted(merged, key=lambda item: tuple(item))
         ]
 
     # -- 生命周期 ------------------------------------------------------
@@ -718,7 +758,7 @@ class PatternStore(object):
     def pattern_slots(state):
         # type: (PatternProviderState) -> object
         """这台提供者哪些槽放样板。样板接口的槽数在读容器时已截到样板行。"""
-        if state.device_id == "endernet:assemble_chamber":
+        if state.device_id == "endernet:assembly_chamber":
             return ASSEMBLE_PATTERN_SLOTS
         return range(state.slot_count)
 
@@ -779,7 +819,7 @@ class PatternStore(object):
         except PatternValidationError as error:
             return None, error.to_dict()
         mode = decoded.definition.mode
-        if ((state.device_id == "endernet:assemble_chamber" and mode != patterns.MODE_CRAFTING)
+        if ((state.device_id == "endernet:assembly_chamber" and mode != patterns.MODE_CRAFTING)
                 or not self.policy.accepts_mode(state.device_id, mode)):
             return None, {
                 "code": PatternError.KIND_MISMATCH,
@@ -1002,7 +1042,7 @@ class PatternStore(object):
             return False, "目标位置上没有样板提供者"
         if not isinstance(definition, patterns.PatternDefinition):
             return False, "要安装的必须是一份 PatternDefinition"
-        if (state.device_id == "endernet:assemble_chamber"
+        if (state.device_id == "endernet:assembly_chamber"
                 and definition.mode != patterns.MODE_CRAFTING):
             return False, "装配仓仅接受合成模式的工厂样板"
         if not self.policy.accepts_mode(state.device_id, definition.mode):
@@ -1018,7 +1058,7 @@ class PatternStore(object):
         slot = int(slot)
         if slot < 0 or slot >= state.slot_count:
             return False, "槽位 %d 越界（这台设备有 %d 格）" % (slot, state.slot_count)
-        if state.device_id == "endernet:assemble_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
+        if state.device_id == "endernet:assembly_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
             return False, "该槽不是装配仓样板槽"
         # **不看 `write_slot` 的返回值，一律读回核对。**
         #
@@ -1054,7 +1094,7 @@ class PatternStore(object):
         slot = int(slot)
         if slot < 0 or slot >= state.slot_count:
             return False, "槽位 %d 越界（这台设备有 %d 格）" % (slot, state.slot_count)
-        if state.device_id == "endernet:assemble_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
+        if state.device_id == "endernet:assembly_chamber" and slot not in ASSEMBLE_PATTERN_SLOTS:
             return False, "该槽不是装配仓样板槽"
         # 理由与 `install` 同：返回值只当提示，判据是读回来的内容。
         wrote = bool(adapter.write_slot(slot, None))
@@ -1092,7 +1132,7 @@ class PatternStore(object):
         if not is_pattern_provider(device_id, self.definitions):
             return True
         is_slot = isinstance(slot, int) and not isinstance(slot, bool)
-        if device_id == "endernet:assemble_chamber":
+        if device_id == "endernet:assembly_chamber":
             if not is_slot or not 0 <= slot < ASSEMBLE_CHAMBER_SLOT_COUNT.value:
                 return False
             if slot not in ASSEMBLE_PATTERN_SLOTS:

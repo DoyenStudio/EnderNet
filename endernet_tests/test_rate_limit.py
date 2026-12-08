@@ -167,7 +167,7 @@ class _FakeQueue(object):
 
 
 class BlockUseFixture(unittest.TestCase, _FakeClockFixture):
-    BLOCK = "endernet:common_terminal_panel"
+    BLOCK = "endernet:common_terminal"
 
     def setUp(self):
         from endernet.server.adapters.events import ServerEventBinder

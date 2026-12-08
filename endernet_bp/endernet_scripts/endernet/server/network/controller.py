@@ -28,7 +28,9 @@
 依赖方向只有「运行时 → 主控」一条。
 """
 
-from ...common.identity import DeviceRef, NodeKey, ref_key  # noqa: F401（供 # type: 注释）
+from ...common.definitions import ORDER_MIN_CONTROLLER_TIER
+from ...common.identity import DeviceRef  # noqa: F401 (仅用于 # type: 注释)
+from ...common.identity import ref_key
 from ...common.protocol import (
     BlockReason,
     CommandKind,
@@ -814,7 +816,7 @@ def compose_device_status(
             None,
             version=version,
             ui_applicable=not catalog.is_controller(device_id),
-            reasons=[BlockReason(Reason.PART_NOT_ON_CABLE, "面板没有接在光缆上")],
+            reasons=[BlockReason(Reason.PART_NOT_ON_CABLE, "面板未连接光缆")],
         )
 
     reasons = []
@@ -833,7 +835,7 @@ def compose_device_status(
     else:
         blockers = component_blockers(topology, node_key)
         if snapshot.component_of(node_key) is not None:
-            blockers.append(BlockReason(Reason.MASTER_ABSENT, "网络中没有可用的控制器"))
+            blockers.append(BlockReason(Reason.MASTER_ABSENT, "未连接控制器"))
         run_state = run_state_of(tuple(blockers))
         master_instance_id = None
         master_device_id = None
@@ -862,7 +864,7 @@ def compose_device_status(
             reasons.append(
                 BlockReason(
                     Reason.CONTROLLER_DOES_NOT_SERVE,
-                    "当前控制器不支持此设备",
+                    "控制器等级不足，%s" % (verdict.detail,),
                 )
             )
 
@@ -917,8 +919,9 @@ class MasterController(object):
         policy=None,
         ledger=None,
         session_check=None,
+        wireless_resolver=None,
     ):
-        # type: (DeviceRef, object, object, object, object, object, str, object, RequestLedger, object) -> None
+        # type: (DeviceRef, object, object, object, object, object, str, object, RequestLedger, object, object) -> None
         self.ref = ref
         self.instance_id = "%s#%d" % (ref.as_key(), ref.generation)
         self.runtime = runtime
@@ -934,6 +937,7 @@ class MasterController(object):
         #: `distance_ok`」。注入真实的校验器即可启用 `SESSION_INVALID`——
         #: 比在这里假装有一张会话表要诚实。
         self.session_check = session_check
+        self._wireless_resolver = wireless_resolver
         self._recovering = False
         self.tick_count = 0
         self.stats = {"submitted": 0, "admitted": 0, "rejected": 0, "blocked": 0, "stale": 0}
@@ -1108,9 +1112,18 @@ class MasterController(object):
                 version,
             )
 
+        # 便携无线终端虚拟引用解析：拓扑/带宽/主控归属按绑定的 4 级主骨干耦合口核验，
+        # 型号支持按实际终端种类核验；`command.device_ref` 仍保留玩家独占虚拟引用，
+        # 以便合成终端与样板终端隔离每名玩家的九宫格与样板槽。
+        wireless_resolved = (
+            self._wireless_resolver(ref) if self._wireless_resolver is not None else None
+        )
+        admit_ref = wireless_resolved[0] if wireless_resolved is not None else ref
+        wireless_target_id = wireless_resolved[1] if wireless_resolved is not None else None
+
         # 4 目标设备属于本网络。尚未归属（component 为 None）不在这里判——
         #   那是「还不知道」，交给第 7 条的待确认处理，不是「走错门」。
-        component_id = self.topology.snapshot().component_id_of(ref.node_key)
+        component_id = self.topology.snapshot().component_id_of(admit_ref.node_key)
         if component_id is not None and component_id != self.component_id:
             return None, CommandResult.rejected(
                 request_id,
@@ -1171,7 +1184,7 @@ class MasterController(object):
             )
 
         # 7 拓扑判定。原样透传它的 blocked / stale，不在这里改判。
-        verdict = self.topology.validate(ref, command.topology_version)
+        verdict = self.topology.validate(admit_ref, command.topology_version)
         if not verdict.allowed:
             result = (
                 CommandResult.stale(request_id, verdict.reasons, version)
@@ -1193,7 +1206,11 @@ class MasterController(object):
         # 9 型号支持。「拥有主控」不等于「支持全部功能」：
         #   DOS 控制器不认总线，那台设备连得上但用不了。
         #   面板（阶段 D）按它自己的型号判，与对应整方块终端同一口径。
-        target, target_id = self.catalog.resolve(self.registry, ref)
+        if wireless_target_id is not None:
+            target = self.registry.get_by_ref(admit_ref)
+            target_id = wireless_target_id
+        else:
+            target, target_id = self.catalog.resolve(self.registry, ref)
         if target is None:
             return None, CommandResult.stale(
                 request_id,
@@ -1213,8 +1230,8 @@ class MasterController(object):
                 version,
             )
 
-        # DOS 能使用普通/合成终端，但不支持它们发出的订单与预览请求。
-        if (record.device_id == "endernet:dos_network_endpoint"
+        # DOS（1 档）能使用通用、合成终端，但不处理它们发出的订单与预览请求。
+        if (self.catalog.controller_tier_of(record.device_id) < ORDER_MIN_CONTROLLER_TIER
                 and command.kind == CommandKind.ORDER):
             return None, CommandResult.rejected(
                 request_id,
@@ -1242,7 +1259,7 @@ class MasterController(object):
                 )
 
         # 11 设备带宽。三态：未获额度、待确认都**不放行**。
-        bandwidth = self.admission.status_of(ref)
+        bandwidth = self.admission.status_of(admit_ref)
         if bandwidth.ok is not True:
             reasons = list(bandwidth.reasons)
             if bandwidth.state == BandwidthState.UNKNOWN:

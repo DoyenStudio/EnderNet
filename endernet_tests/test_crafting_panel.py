@@ -209,7 +209,7 @@ class Screen(object):
         self.scrolls = {}
         self.controls = {}
         for name, definition in (("endernet_recipe_choice_window", "endernet_crafting_terminal_panel.load_recipe_window"),
-                                 ("endernet_order_detail", "endernet_factoric_terminal_panel.order_description_window"),
+                                 ("endernet_order_detail", "endernet_factory_terminal_panel.order_description_window"),
                                  ("endernet_item_list_window", "endernet_windows.item_list_window"),
                                  ("endernet_select_item_window", "endernet_windows.select_item_window")):
             path = slot_layout.full_path("/" + name)
@@ -785,7 +785,8 @@ class TestImportFlow(CraftingFixture):
         self.assertTrue(self.craft.on_import())
         self.assertEqual(len(self.picker_calls), 1)
         ids, callback = self.picker_calls[0]
-        self.assertEqual(sorted(ids), ["minecraft:sand", "minecraft:stone"])
+        # 选择窗按需拉网络来源：交过去的是提供函数，取一次看内容
+        self.assertEqual(sorted(ids()), ["minecraft:sand", "minecraft:stone"])
         self.assertIsNotNone(callback)
 
     def cache_feed(self, view):
@@ -962,7 +963,7 @@ class TestFailures(CraftingFixture):
         self.assertIn("清空", text)
 
     def test_no_capacity_says_the_backpack_is_full(self):
-        self.assertEqual(self.run_rejected(Reason.NO_CAPACITY), "背包放不下")
+        self.assertEqual(self.run_rejected(Reason.NO_CAPACITY), "背包空间不足")
 
     def test_no_recipe_and_insufficient_stock_are_distinct(self):
         no_recipe = self.run_rejected(Reason.CRAFT_NO_RECIPE)
@@ -1260,7 +1261,7 @@ class TestRegistration(unittest.TestCase):
         """
         self.assertEqual(
             crafting_panel.CraftingPanel._screen_key,
-            TERMINAL_SCREENS.get("endernet:crafting_terminal_panel"))
+            TERMINAL_SCREENS.get("endernet:crafting_terminal"))
         self.assertIn(crafting_panel.CraftingPanel._screen_key, REGISTERED_KEYS)
         # 通用终端也在册：两条都注册了，定义表才有资格列两条。
         from endernet_bp.endernet_scripts.endernet.client.ui.terminal.panel import (
@@ -1268,7 +1269,7 @@ class TestRegistration(unittest.TestCase):
         )
         self.assertEqual(
             CommonTerminalPanel._screen_key,
-            TERMINAL_SCREENS.get("endernet:common_terminal_panel"))
+            TERMINAL_SCREENS.get("endernet:common_terminal"))
 
     def test_register_screens_returns_both_panels(self):
         from testsupport import registered_device_screens as register_screens

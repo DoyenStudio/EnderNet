@@ -73,6 +73,7 @@ from ...common.protocol import (
     MSG_SESSION_CLOSE,
     MSG_SESSION_OPEN,
     MSG_SNAPSHOT_REQUEST,
+    VIEW_DEVICE,
     VIEW_ITEM,
     VIEW_ORDER,
 )
@@ -84,6 +85,7 @@ from .device_config import (
     build_config_message,
     read_config,
 )
+from .device_info import build_info_message, read_info
 from .device_status import (
     DeviceStatusSubscriptions,
     build_status_message,
@@ -144,6 +146,32 @@ ORDER_ACTIONS = {
     # （网络未获准时预览会被拒）——那是记录在案的后果，不是意外。
     "preview_request": ("preview_request", (("key", "target"), ("count", "amount"))),
     "preview_cancel": ("preview_cancel", ()),
+}
+
+#: 客户端允许通过 `MSG_COMMAND` 发起的动作白名单（按 `session.view_kind` 严格隔离）。
+#: 内部存储原语（`insert` / `extract` / `reserve` / `release` / `mount` / `unmount` /
+#: `port_stage` / `port_dispatch` / `port_clear` / `snapshot` 等）**永远不得出现在此表**。
+_VIEW_ITEM_ACTIONS = frozenset((
+    "inv_take", "inv_put", "inv_split", "inv_merge", "inv_swap", "inv_quick_move",
+    "slot_click", "slot_batch", "grid_move", "cursor_return", "cursor_drop",
+    "craft_import", "craft_take", "craft_clear", "craft_fill",
+    "template_mode", "template_cell_put", "template_import",
+    "template_universal_import", "template_mei_import",
+    "template_cell_clear", "template_clear", "template_cell_count",
+    "template_encode", "template_input_put", "template_input_take",
+    "template_output_take",
+    "order_submit", "preview_request", "preview_cancel",
+))
+_VIEW_ORDER_ACTIONS = frozenset((
+    "order_cancel", "order_submit", "preview_request", "preview_cancel",
+))
+_VIEW_DEVICE_ACTIONS = frozenset((
+    "port_configure",
+))
+CLIENT_ACTIONS_BY_VIEW = {
+    VIEW_ITEM: _VIEW_ITEM_ACTIONS,
+    VIEW_ORDER: _VIEW_ORDER_ACTIONS,
+    VIEW_DEVICE: _VIEW_DEVICE_ACTIONS,
 }
 
 # -- 运行时变化导致的注销原因 ----------------------------------------------
@@ -611,7 +639,9 @@ class TerminalSyncHub(object):
         order_of=None,
         preview_of=None,
         port_of=None,
+        info_of=None,
         return_cursor=None,
+        on_session_closed=None,
     ):
         self.registry = registry if registry is not None else SessionRegistry()
         self.policy = policy if policy is not None else SyncPolicy()
@@ -639,10 +669,15 @@ class TerminalSyncHub(object):
         #: 接口设备的配置视图（11-07）。与 `_status_of` 同一地位：**按设备取**。
         #: 非接口设备取到 `None`，那条消息就不发（见 `read_config`）。
         self._port_of = port_of if port_of is not None else _no_port
+        #: 设备界面上的数（2026-11-18）：网络供能、本机耗能、进度与数据行。**按设备取**，
+        #: 控制器也有；读不到就不发。
+        self._info_of = info_of if info_of is not None else _no_port
         self.port = port
         self._return_cursor = return_cursor
+        self._on_session_closed = on_session_closed
         self._subs = {}
         self._inventory_sent = {}
+        self._inventory_fast_sig = {}
         #: 每会话上一次发出去的工作台状态，用来做变化去重。与
         #: `_inventory_sent` 一样在 `_forget` 里清。
         self._craft_sent = {}
@@ -661,6 +696,8 @@ class TerminalSyncHub(object):
         #: 接口配置（11-07）。与 `status` 逐行同形：每会话「上次发出去的
         #: 配置」，用来做变化去重；同样是**按设备**的，不是按网络的。
         self.config = PortConfigSubscriptions()
+        #: 设备界面数据（2026-11-18），去重与 `status` 同一个类。
+        self.info = DeviceStatusSubscriptions()
         self._rotation = RotationCursor()
         self._next_batch = 1
         self._next_snapshot = 1
@@ -739,6 +776,8 @@ class TerminalSyncHub(object):
             #: 读配置或编消息抛异常的次数。**与「没发」分开计**：非接口设备
             #: 本来就不发（那是正常的），而这里涨说明是故障。
             "config_errors": 0,
+            #: 设备界面数据编消息抛异常的次数（2026-11-18）。
+            "info_errors": 0,
         }
 
     # -- 装配 ----------------------------------------------------------
@@ -1038,6 +1077,17 @@ class TerminalSyncHub(object):
         表现为「按了一次之后这个界面再也发不出命令」。
         """
         self.stats["commands"] += 1
+        allowed_actions = CLIENT_ACTIONS_BY_VIEW.get(session.view_kind, frozenset())
+        if message.action not in allowed_actions:
+            self.stats["command_rejected"] += 1
+            refused = CommandResult.rejected(
+                message.request_id,
+                [BlockReason(Reason.UNSUPPORTED, u"当前视图不支持动作 %r" % (message.action,))],
+            )
+            self._send(
+                session, CommandResultMessage(message.request_id, refused.to_dict())
+            )
+            return None
         payload = dict(message.payload())
         # **`port_configure` 有意留在 `STORAGE`，不改成 `CONFIGURE`。**
         # 两张表的分工是「按内容归属路由」：只有工厂那几条要换服务。
@@ -1068,6 +1118,7 @@ class TerminalSyncHub(object):
                 distance_ok=True,
                 session_id=session.session_id,
                 received_tick=frame or 0,
+                client_origin=True,
             ),
             payload=payload,
             topology_version=None,
@@ -1194,6 +1245,7 @@ class TerminalSyncHub(object):
                 # 面板开物品视图、其余设备面板开 `VIEW_DEVICE`，两种都要它。
                 # 非接口设备读不到，这一句自然什么都不发。
                 self._publish_device_config(session)
+                self._publish_device_info(session)
         return self._publish_network(subs, frame)
 
     def _publish_inventory(self, session):
@@ -1209,7 +1261,17 @@ class TerminalSyncHub(object):
             cursor_of = getattr(provider, "cursor_of", None)
             adapter = cursor_of(session.player_id) if cursor_of is not None else None
             cursor = adapter.snapshot(endpoint.adapter) if adapter is not None else None
-            view = endpoint.inventory_view()
+            try:
+                view = endpoint.inventory_view(include_keys=False)
+            except TypeError:
+                view = endpoint.inventory_view()
+            fast_sig = (
+                view["revision"],
+                tuple((r["slot"], r["count"], r["version"]) for r in view["slots"]),
+                cursor,
+            )
+            if self._inventory_fast_sig.get(session.session_id) == fast_sig:
+                return
             rows = [dict(slot=row["slot"], canonical=row["canonical"],
                          count=row["count"], slot_version=row["version"])
                     for row in view["slots"]]
@@ -1219,9 +1281,11 @@ class TerminalSyncHub(object):
             return
         payload = message.to_dict()
         if self._inventory_sent.get(session.session_id) == payload:
+            self._inventory_fast_sig[session.session_id] = fast_sig
             return
         if self._send(session, message):
             self._inventory_sent[session.session_id] = payload
+            self._inventory_fast_sig[session.session_id] = fast_sig
 
     def _publish_craft_state(self, session):
         # type: (object) -> None
@@ -1447,6 +1511,27 @@ class TerminalSyncHub(object):
         if self._send(session, message):
             self.config.remember(session.session_id, payload)
             self.stats["config_states"] += 1
+
+    def _publish_device_info(self, session):
+        # type: (object) -> None
+        """把这台会话自己的设备界面上的数推给客户端（2026-11-18）。
+
+        与 `_publish_device_status` 同形：读不到就不发，内容不变就不重发。数据随网络
+        供需变化，变化去重让稳态下一帧一个包都不发。
+        """
+        view = read_info(session.device_ref, self._info_of)
+        if view is None:
+            return
+        try:
+            message = build_info_message(view)
+        except Exception:
+            self.stats["info_errors"] += 1
+            return
+        payload = message.to_dict()
+        if self.info.unchanged(session.session_id, payload):
+            return
+        if self._send(session, message):
+            self.info.remember(session.session_id, payload)
 
     def _advance_transfer(self, session, subs, frame):
         # type: (object, object, int) -> None
@@ -1819,9 +1904,12 @@ class TerminalSyncHub(object):
     def _forget(self, session):
         # type: (object) -> None
         sent = self._inventory_sent.pop(session.session_id, None)
+        self._inventory_fast_sig.pop(session.session_id, None)
         if (sent and "cursor" in sent and self._return_cursor is not None
                 and session.close_reason not in ("player_left", "player_died")):
             self._return_cursor(session.player_id)
+        if self._on_session_closed is not None:
+            self._on_session_closed(session)
         self._craft_sent.pop(session.session_id, None)
         self._template_sent.pop(session.session_id, None)
         self._order_sent.pop(session.session_id, None)
@@ -1837,6 +1925,7 @@ class TerminalSyncHub(object):
         # 不复用），而是 `config.count()` 说谎——「关屏后订阅归零」这条
         # 上机判据就落不下来。
         self.config.drop(session.session_id)
+        self.info.drop(session.session_id)
         subs = self._subs.get(session.network_id)
         if subs is None:
             return
@@ -2124,6 +2213,7 @@ class TerminalSyncHub(object):
         report["rotation"] = self._rotation.describe()
         report["device_status"] = self.status.diagnostics()
         report["port_config"] = self.config.diagnostics()
+        report["device_info"] = self.info.diagnostics()
         return report
 
 

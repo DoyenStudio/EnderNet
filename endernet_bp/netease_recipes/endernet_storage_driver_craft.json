@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:storage_driver_craft"
         },
@@ -10,34 +10,27 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
-                "data": 0
-            },
-            {
-                "item": "minecraft:chest"
-            },
-            {
-                "item": "minecraft:chest"
-            },
-            {
-                "item": "endernet:logic_chip",
-                "data": 0
-            },
-            {
-                "item": "endernet:logic_chip",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "GNG",
+            "HMH"
+        ],
+        "key": {
+            "G": {
                 "item": "endernet:resonance_glass",
                 "data": 0
             },
-            {
-                "item": "endernet:resonance_glass",
+            "H": {
+                "item": "minecraft:chest"
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "N": {
+                "item": "endernet:network_core",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:storage_driver",
             "data": 0,

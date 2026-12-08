@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:wireless_connector_craft"
         },
@@ -10,28 +10,37 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:reinforced_end_casing",
+        "pattern": [
+            "SWS",
+            "DMD",
+            "AEA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
                 "data": 0
             },
-            {
+            "D": {
                 "item": "endernet:ender_dense_cable",
                 "data": 0
             },
-            {
-                "item": "endernet:ender_dense_cable",
-                "data": 0
-            },
-            {
-                "item": "endernet:wireless_resonance_core",
-                "data": 0
-            },
-            {
+            "E": {
                 "item": "endernet:engineering_chip",
                 "data": 0
+            },
+            "M": {
+                "item": "endernet:subspace_casing",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
+                "data": 0
+            },
+            "W": {
+                "item": "endernet:ender_wave_emitter",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:wireless_connector",
             "data": 0,

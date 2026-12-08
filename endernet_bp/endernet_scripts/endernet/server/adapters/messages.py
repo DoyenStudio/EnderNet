@@ -358,30 +358,38 @@ class AdapterSyncPort(object):
             self.binder.register(event_type, lambda event: handler(event.id))
 
     def on_player_death(self, handler, respawn):
-        base = getattr(self.events(), "ServerEvent", None)
+        events_mod = self.events()
+        base = getattr(events_mod, "ServerEvent", None)
         if base is None:
             return
+        cache_key = ("death", id(events_mod))
+        entry = _EVENT_CLASSES.get(cache_key)
+        cached = entry[1] if (entry is not None and entry[0] is events_mod) else None
+        if cached is None:
+            class DeathEvent(base):
+                name = "PlayerDieEvent"
 
-        class DeathEvent(base):
-            name = "PlayerDieEvent"
+                @classmethod
+                def unmarshal(cls, data):
+                    event = cls()
+                    event.id = data.get("id", "") if isinstance(data, dict) else ""
+                    return event
 
-            @classmethod
-            def unmarshal(cls, data):
-                event = cls()
-                event.id = data["id"]
-                return event
+            class RespawnEvent(DeathEvent):
+                name = "PlayerRespawnFinishServerEvent"
 
-        class RespawnEvent(DeathEvent):
-            name = "PlayerRespawnFinishServerEvent"
+                @classmethod
+                def unmarshal(cls, data):
+                    event = cls()
+                    event.id = data.get("playerId", "") if isinstance(data, dict) else ""
+                    return event
 
-            @classmethod
-            def unmarshal(cls, data):
-                event = cls()
-                event.id = data["playerId"]
-                return event
+            cached = (DeathEvent, RespawnEvent)
+            _EVENT_CLASSES[cache_key] = (events_mod, cached)
 
-        self.binder.register(DeathEvent, lambda event: handler(event.id))
-        self.binder.register(RespawnEvent, lambda event: respawn(event.id))
+        death_cls, respawn_cls = cached
+        self.binder.register(death_cls, lambda event: handler(getattr(event, "id", "")))
+        self.binder.register(respawn_cls, lambda event: respawn(getattr(event, "id", "")))
 
     def on_player_leave(self, handler):
         # type: (object) -> int

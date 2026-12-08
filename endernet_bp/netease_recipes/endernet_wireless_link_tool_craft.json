@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:wireless_link_tool_craft"
         },
@@ -10,24 +10,24 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "minecraft:iron_ingot",
+        "pattern": [
+            " Y ",
+            "ALA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_steel_ingot",
                 "data": 0
             },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:ender_eye",
-                "data": 0
-            },
-            {
+            "L": {
                 "item": "endernet:logic_chip",
                 "data": 0
+            },
+            "Y": {
+                "item": "minecraft:ender_eye",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:wireless_link_tool",
             "data": 0,

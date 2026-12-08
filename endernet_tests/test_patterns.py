@@ -828,13 +828,13 @@ class TestPolicy(ValidationCase):
             self.policy.accepts_mode("endernet:bus_template_io", MODE_CRAFTING)
         )
         self.assertFalse(
-            self.policy.accepts_mode("endernet:assemble_chamber", MODE_FACTORY)
+            self.policy.accepts_mode("endernet:assembly_chamber", MODE_FACTORY)
         )
 
     def test_any_scope_accepts_everything(self):
         policy = PatternPolicy(kind_scope=KindScope.ANY)
         self.assertTrue(policy.accepts_mode("endernet:bus_template_io", MODE_CRAFTING))
-        self.assertTrue(policy.accepts_mode("endernet:assemble_chamber", MODE_FACTORY))
+        self.assertTrue(policy.accepts_mode("endernet:assembly_chamber", MODE_FACTORY))
 
     def test_unknown_policy_values_are_rejected(self):
         with self.assertRaises(ValueError):

@@ -4,5 +4,23 @@
     "skeleton": "skeleton/endernet_network_overlay.json",
     "material": "endernet_network_overlay",
     "dy_load": true
+  },
+  "endernet_nanite_swarm": {
+    "mesh": "mesh/endernet_nanite_swarm.json",
+    "skeleton": "skeleton/endernet_nanite_swarm.json",
+    "material": "endernet_nanite_swarm",
+    "dy_load": true
+  },
+  "endernet_singularity_bh": {
+    "mesh": "mesh/endernet_singularity_bh.json",
+    "skeleton": "skeleton/endernet_singularity_bh.json",
+    "material": "endernet_singularity_bh",
+    "dy_load": true
+  },
+  "endernet_hologram_error": {
+    "mesh": "mesh/endernet_singularity_bh.json",
+    "skeleton": "skeleton/endernet_singularity_bh.json",
+    "material": "endernet_hologram_error",
+    "dy_load": true
   }
 }

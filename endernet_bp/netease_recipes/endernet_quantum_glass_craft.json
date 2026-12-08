@@ -1,0 +1,38 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:quantum_glass_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "GBG",
+            "BSB",
+            "GBG"
+        ],
+        "key": {
+            "B": {
+                "item": "endernet:quantum_glass_substrate",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:quantum_glass",
+            "data": 0,
+            "count": 4
+        }
+    }
+}

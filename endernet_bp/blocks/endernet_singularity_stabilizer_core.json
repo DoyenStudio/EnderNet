@@ -1,0 +1,51 @@
+{
+    "format_version": "1.21.70",
+    "minecraft:block": {
+        "description": {
+            "identifier": "endernet:singularity_stabilizer_core",
+            "category": "endernet",
+            "traits": {
+                "minecraft:placement_direction": {
+                    "enabled_states": [
+                        "minecraft:cardinal_direction"
+                    ],
+                    "y_rotation_offset": 180.0
+                }
+            },
+            "base_block": "netease_container"
+        },
+        "components": {
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 2.0
+            },
+            "netease:tier": {
+                "destroy_special": true,
+                "digger": "pickaxe",
+                "level": 2
+            },
+            "minecraft:geometry": {
+                "identifier": "minecraft:geometry.full_block"
+            },
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "endernet:singularity_stabilizer_core_all",
+                    "render_method": "opaque"
+                }
+            },
+            "netease:listen_block_remove": {
+                "value": true
+            },
+            "netease:custom_tips": {
+                "value": "\n§7奇点核心：无上限量子存储"
+            },
+            "netease:block_entity": {
+                "tick": false
+            },
+            "netease:block_container": {
+                "custom_description": "奇点稳定器核心",
+                "screen_name": "endernet_mb_singularity.main",
+                "container_size": 2
+            }
+        }
+    }
+}

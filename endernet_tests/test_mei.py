@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import testsupport  # noqa: F401
 from endernet.client import mei
+from test_cable_blocks import scripts_module
 from endernet.common.materials import MACHINE_BLOCKS, MACHINE_RECIPES
 from endernet.server.production.machine import fuel_item, FUEL_TICKS, GENERATOR_RATE
 
@@ -187,32 +188,131 @@ class MeiUiDependencyTests(unittest.TestCase):
 
     def test_three_recipe_layouts_keep_real_animation_masks_and_mei_hover(self):
         documents = registered_ui_documents()
-        for namespace in ('EnderNetMei', 'EnderNetMeiCharge', 'EnderNetMeiFuel'):
-            reference = namespace + '.content_panel'
-            generating = namespace == 'EnderNetMeiFuel'
-            with self.subTest(namespace=namespace):
-                power_mask = local_ui_path(documents, reference, 'power/bar/mask')
-                self.assertEqual(power_mask['type'], 'image')
-                texture = power_mask['texture']
-                self.assertTrue(texture.startswith('textures/endernet/'), texture)
-                self.assertTrue(os.path.isfile(os.path.join(
-                    testsupport.REPO_ROOT, 'endernet_rp', texture + '.png')), texture)
-                info = local_ui_path(documents, reference, 'power/info')
-                overlay = next(key for entry in info['controls'] for key in entry
-                               if key.split('@', 1)[0] == 'overlay')
-                self.assertEqual(overlay, 'overlay@mei_common.slot_overlay')
-                progress = 'body/flame/mask' if generating else 'body/progress/mask'
-                self.assertEqual(local_ui_path(documents, reference, progress)['type'], 'image')
-                if generating:
-                    self.assertEqual(local_ui_path(documents, reference, 'body/input')['type'], 'panel')
-                    slot = local_ui_path(documents, reference, 'body/input')
+        for layout in mei.ROW_LAYOUTS:
+            reference = layout.namespace + '.content_panel'
+            generating = layout.generating
+            with self.subTest(namespace=layout.namespace):
+                if layout.powered:
+                    power_mask = local_ui_path(documents, reference, 'power/bar/mask')
+                    self.assertEqual(power_mask['type'], 'image')
+                    texture = power_mask['texture']
+                    self.assertTrue(texture.startswith('textures/endernet/'), texture)
+                    self.assertTrue(os.path.isfile(os.path.join(
+                        testsupport.REPO_ROOT, 'endernet_rp', texture + '.png')), texture)
+                    info = local_ui_path(documents, reference, 'power/info')
+                    overlay = next(key for entry in info['controls'] for key in entry
+                                   if key.split('@', 1)[0] == 'overlay')
+                    self.assertEqual(overlay, 'overlay@mei_common.slot_overlay')
+                else:
+                    # 灌注器不耗 EN：页上没有能量条
+                    with self.assertRaises(AssertionError):
+                        local_ui_path(documents, reference, 'power/bar/mask')
+                self.assertEqual(local_ui_path(documents, reference, 'body/progress/mask')['type'], 'image')
+                self.assertEqual(local_ui_path(documents, reference, 'body/mode')['type'], 'label')
+                for index in range(layout.inputs):
+                    slot = local_ui_path(documents, reference, 'body/input%d' % index)
                     self.assertIn('0@mei_common.item_panel', slot['controls'][0])
+                if layout.output:
+                    slot = local_ui_path(documents, reference, 'body/output')
+                    self.assertIn('0@mei_common.item_panel', slot['controls'][0])
+
+    def test_recipe_pages_are_generated(self):
+        """配方页由 `scripts/gen_mei_recipes.py` 按 `mei.ROW_LAYOUTS` 生成，仓库里的就是生成的那份，
+        `_ui_defs` 里 mei_recipes 下只登记生成的这几份。"""
+        generator = scripts_module('gen_mei_recipes')
+        outputs = generator.documents()
+        self.assertEqual(len(outputs), len(mei.ROW_LAYOUTS) + 1)
+        for relative, expected in outputs.items():
+            with open(os.path.join(testsupport.REPO_ROOT, 'endernet_rp', relative), encoding='utf-8') as handle:
+                self.assertEqual(json.load(handle), expected, relative)
+        with open(os.path.join(testsupport.REPO_ROOT, 'endernet_rp', 'ui', '_ui_defs.json'),
+                  encoding='utf-8') as handle:
+            defs = json.load(handle)['ui_defs']
+        self.assertEqual(sorted(entry for entry in defs if entry.startswith(generator.UI_DIR + '/')),
+                         sorted(outputs))
+
+    def test_recipe_rows_are_compact_and_inside_their_panel(self):
+        """矮行（高 44）按钮横排在下方（照 SkyBlueTech MetalHammer / MEI 切石机页）；
+        高行（高 68，压印机/热压机）按钮竖排在右边（照 SkyBlueTech Compressor）。
+        格子、进度、能量条都在内容区里，原料格数够这台机器最多的配方用。"""
+        documents = registered_ui_documents()
+        common = documents['endernet_recipe_common']
+        bar = common['energy_meter']['controls'][0]['bar']
+        self.assertEqual(bar['size'], ['100%+-2px', '100%+-2px'])
+        mask = bar['controls'][1]['mask']
+        self.assertNotIn('tiled', mask)
+        self.assertEqual(mask['size'], ['100%', '100%'])
+        font_scale = common['mode_label'].get('font_scale_factor', 1.0)
+        self.assertEqual(font_scale, 0.8)
+        for layout in mei.ROW_LAYOUTS:
+            with self.subTest(machine=layout.machine):
+                width, height = layout.size
+                x, y, w, h = layout.energy_bar
+                self.assertEqual((h - 2 - 1) % 3, 0, '刻度区按整格 3 像素')
+                self.assertEqual(height, 68 if layout.stacked else 44)
+                if layout.horizontal_buttons:
+                    self.assertEqual(layout.size, (188, 44))
+                    self.assertEqual(layout.panel_size, (188, 64))
+                else:
+                    self.assertEqual(layout.size, (154, 68))
+                    self.assertEqual(layout.panel_size, (188, 72))
+                page = documents[layout.namespace]
+                self.assertEqual(
+                    page['PREVIEW@mei_recipe_common.preview']['$recipe_content_template'],
+                    layout.namespace + '.content_panel',
+                )
+                panel = page['recipe@mei_recipe_common.recipe_panel']
+                self.assertEqual(panel['size'], list(layout.panel_size))
+                self.assertEqual(panel['size'][0], 188)
+                wrapper = panel['controls'][0]['wrapper']
+                self.assertEqual(wrapper['size'], [width, height])
+                buttons = [key for entry in wrapper['controls'] for key in entry if key.startswith('buttons@')]
+                self.assertEqual(buttons, ['buttons@mei_recipe_common.buttons_panel_'
+                                           + ('horizontal' if layout.horizontal_buttons else 'vertical')])
+                body = local_ui_path(documents, layout.namespace + '.content_panel', 'body')
+                for entry in body['controls']:
+                    name, control = next(iter(entry.items()))
+                    if 'offset' not in control:
+                        continue
+                    left, top = control['offset']
+                    size = control.get('size') or local_ui_instance(documents, name, control).get('size')
+                    if isinstance(size, list) and all(isinstance(v, int) for v in size):
+                        self.assertLessEqual(left + size[0], width - x, name)
+                        self.assertLessEqual(top + size[1], height - y, name)
+                mode_ctrl = local_ui_path(documents, layout.namespace + '.content_panel', 'body/mode')
+                avail_text_w = width - mode_ctrl['offset'][0] - mei.PAD
+                texts = [mei.recipe_text({'mode': r.mode, 'ticks': r.duration_ticks, 'power': r.power_en})
+                         for r in MACHINE_RECIPES if r.machine == layout.machine]
+                if layout.machine == mei.GENERATOR:
+                    texts.append(mei.recipe_text(
+                        {'mode': 'generate', 'ticks': FUEL_TICKS, 'power': GENERATOR_RATE}))
+                for raw_text in texts:
+                    clean = re.sub(r'§[0-9a-fk-or]', '', raw_text)
+                    est_w = sum(10.0 if ord(ch) >= 0x4e00 else (3.0 if ch in ' .·' else 6.0)
+                                for ch in clean) * font_scale
+                    self.assertLessEqual(est_w, avail_text_w, (layout.machine, raw_text))
+                most = max([len(r.inputs) for r in MACHINE_RECIPES if r.machine == layout.machine] or [1])
+                self.assertEqual(layout.inputs, most)
+                self.assertIn(layout.machine, [machine.id for machine in MACHINE_BLOCKS])
+
+    def test_inscriber_page_stacks_inputs_like_the_machine(self):
+        """压印机配方行照机器界面：主料（输入 0）在中间、与进度箭头和产物同一行，副料 1 / 2 在上 / 下。"""
+        documents = registered_ui_documents()
+        layout = mei.LAYOUT_OF['endernet:resonance_inscriber']
+        self.assertTrue(layout.stacked)
+        reference = layout.namespace + '.content_panel'
+        main = local_ui_path(documents, reference, 'body/input0')['offset']
+        top = local_ui_path(documents, reference, 'body/input1')['offset']
+        bottom = local_ui_path(documents, reference, 'body/input2')['offset']
+        self.assertEqual({main[0], top[0], bottom[0]}, {main[0]})
+        self.assertEqual((top[1] + 20, bottom[1] - 20), (main[1], main[1]))
+        self.assertEqual(local_ui_path(documents, reference, 'body/output')['offset'][1], main[1])
 
 
 class MeiRecipesTests(unittest.TestCase):
     def test_optional_slots_hide_parent_outside_mei_visibility_binding(self):
         path = os.path.join(testsupport.REPO_ROOT, 'endernet_rp', 'ui', 'endernet',
-                            'mei_recipes', 'processing.json')
+                            'mei_recipes', 'resonance_inscriber_recipes.json')
         with open(path, encoding='utf-8') as handle:
             page = json.load(handle)
         content = dict(next(iter(control.items())) for control in page['content_panel']['controls'])
@@ -225,17 +325,20 @@ class MeiRecipesTests(unittest.TestCase):
 
     def test_all_machine_recipes_keep_identity_counts_and_modes(self):
         ctx = context()
+        # 1.20+/3.10 引擎里爆裂紫颂果的运行时 ID 是 minecraft:popped_chorus_fruit，不是旧别名 chorus_fruit_popped
+        ctx.Registry.ItemFactory.missing.add(('minecraft:chorus_fruit_popped', 0))
         actual = {}
         for machine in MACHINE_BLOCKS:
             actual.update((r.Id, r) for r in mei.build_recipes(ctx, machine.id))
         self.assertEqual(len(actual), len(MACHINE_RECIPES) + 1)
+        self.assertEqual(ctx.Log.warn.call_count, 0)
         for spec in MACHINE_RECIPES:
             recipe = actual[spec.id]
             self.assertEqual(recipe.Type, spec.machine)
             self.assertEqual([(v.stacks[0][0], v.amount) for v in recipe.Inputs], list(spec.inputs))
             self.assertEqual(recipe.Outputs[0].stacks, [(spec.output, 0, spec.count)])
             self.assertEqual(recipe.Outputs[0].amount, spec.count)
-            self.assertEqual(recipe.Data, dict(mode=spec.mode, ticks=spec.duration_ticks, power=spec.power_fe))
+            self.assertEqual(recipe.Data, dict(mode=spec.mode, ticks=spec.duration_ticks, power=spec.power_en))
 
     def test_fuel_is_queryable_with_exact_aux_and_no_fake_output(self):
         recipe = mei.build_recipes(context(), mei.GENERATOR)[0]
@@ -250,11 +353,12 @@ class MeiRecipesTests(unittest.TestCase):
 
     def test_missing_input_skips_whole_recipe_not_a_free_recipe(self):
         ctx = context()
-        ctx.Registry.ItemFactory.missing.add(('endernet:silicon', 0))
+        ctx.Registry.ItemFactory.missing.add(('endernet:silicon_plate', 0))
         recipes = mei.build_recipes(ctx, 'endernet:resonance_inscriber')
-        self.assertEqual(len(recipes), 4)
-        self.assertNotIn('assemble', [r.Data['mode'] for r in recipes])
-        self.assertEqual(ctx.Log.warn.call_count, 3)
+        # 封装三条芯片 + 谐振闪存阵要硅板；压印硅板那条的产物也是它，共跳过 5 条（13 - 5 = 8）
+        self.assertEqual(len(recipes), 8)
+        self.assertEqual([r.Data['mode'] for r in recipes].count('assemble'), 1)
+        self.assertEqual(ctx.Log.warn.call_count, 5)
 
     def test_unavailable_charcoal_alias_preserves_coal_aux_one(self):
         ctx = context()
@@ -270,14 +374,40 @@ class MeiRecipesTests(unittest.TestCase):
         for _ in range(2):
             extension = cls()
             extension.OnRegister(ctx)
-            self.assertEqual(len(registry.categories), 3)
-            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 7])
+            self.assertEqual(len(registry.categories), 6)
+            self.assertEqual(sorted(len(s.recipes) for s in registry.sources.values()), [1, 1, 5, 8, 9, 13])
             for name, category in registry.categories.items():
                 self.assertEqual(category.stations, [(name, 0, 1)])
                 self.assertIn(name, registry.scripts)
             extension.OnUnload(ctx)
             extension.OnUnload(ctx)
             self.assertEqual((registry.categories, registry.sources, registry.scripts), ({}, {}, {}))
+
+    def test_assembly_recipes_use_the_crafting_grid_page(self):
+        """装配仓专用配方借 MEI 工作台的九宫格页：有序配方、空位是空原料，工作台台面是装配仓。"""
+        ctx = context()
+        ctx.Registry.ItemFactory.missing.add(('minecraft:chorus_fruit_popped', 0))
+
+        class ShapedRecipe(Recipe):
+            def __init__(self, recipe_type, inputs, outputs, width, height, pattern, catalysts=None,
+                         data=None, recipe_id=None):
+                Recipe.__init__(self, recipe_type, inputs, outputs, recipe_id, data)
+                self.Width, self.Height, self.Pattern = width, height, pattern
+
+        ctx.Types.get_recipe_class = {'ShapedRecipe': ShapedRecipe}.get
+        extension = mei.build_extension(object)()
+        extension.OnRegister(ctx)
+        registry = ctx.Registry.SourceRegistry
+        category = registry.categories[mei.ASSEMBLY_CATEGORY]
+        self.assertEqual(category.control_def, mei.CRAFTING_GRID_DEF)
+        self.assertEqual(category.stations, [(mei.ASSEMBLY_STATION, 0, 1)])
+        recipe = registry.sources[mei.ASSEMBLY_CATEGORY].recipes[0]
+        self.assertEqual((recipe.Type, recipe.Width, recipe.Height), (mei.ASSEMBLY_CATEGORY, 3, 3))
+        self.assertEqual(len(recipe.Inputs), 9)
+        self.assertEqual(recipe.GetPrimaryOutput().stacks, [('endernet:ender_wave_emitter', 0, 1)])
+        self.assertIn(mei.ASSEMBLY_CATEGORY, registry.scripts)
+        extension.OnUnload(ctx)
+        self.assertNotIn(mei.ASSEMBLY_CATEGORY, registry.categories)
 
     def test_category_conflict_does_not_remove_foreign_registration(self):
         ctx = context()
@@ -322,8 +452,9 @@ class MeiRecipesTests(unittest.TestCase):
     def test_ui_slots_energy_tooltips_and_animation(self):
         ctx = context()
         for machine in MACHINE_BLOCKS:
-            generating = machine.id == mei.GENERATOR
-            script_cls = mei.build_ui_script(ctx, generating)
+            layout = mei.LAYOUT_OF[machine.id]
+            generating = layout.generating
+            script_cls = mei.build_ui_script(ctx, layout)
             for recipe in mei.build_recipes(ctx, machine.id):
                 controls = {}
                 def get_control(path):
@@ -332,32 +463,56 @@ class MeiRecipesTests(unittest.TestCase):
                 script.Recipe = recipe
                 script.RecipeControl = NS(GetChildByPath=get_control)
                 script.OnCreate()
-                for i in range(1 if generating else 3):
-                    if not generating:
-                        controls['body/input%d' % i].SetVisible.assert_called_with(i < len(recipe.Inputs))
+                for i in range(layout.inputs):
+                    controls['body/input%d' % i].SetVisible.assert_called_with(i < len(recipe.Inputs))
                     self.assertIs(script.InputPanel(i)[1], recipe.Inputs[i] if i < len(recipe.Inputs) else None)
+                text = controls['body/mode'].asLabel().SetText.call_args.args[0].decode('utf-8')
+                unit = 'EN'
+                self.assertTrue(text.startswith(mei.MODE_LABELS[recipe.Data['mode']] + u'\u00a78'), text)
+                self.assertIn(u'%g 秒' % (recipe.Data['ticks'] / 20.0), text)
+                controls['body/progress/mask'].asImage().SetClipDirection.assert_called_with(layout.clip)
                 if not generating:
-                    controls['body/mode'].asLabel().SetText.assert_called_with(mei.MODE_LABELS[recipe.Data['mode']].encode('utf-8'))
                     self.assertIs(script.OutputPanel(0)[1], recipe.GetPrimaryOutput())
                 else:
                     self.assertFalse(hasattr(script, 'OutputPanel'))
+                self.assertEqual(script.period, min(100, recipe.Data['ticks'] // 4))
+                if not layout.powered:
+                    # 灌注器烧末影粉：文字不写功率，没有能量条与耗能悬停
+                    self.assertNotIn(u'/t', text)
+                    self.assertFalse(hasattr(script, 'PowerPanel'))
+                    self.assertNotIn('power/bar/mask', controls)
+                    script.OnAnimTick(script.period)
+                    continue
+                self.assertIn(u'%d %s/t' % (recipe.Data['power'], unit), text)
                 power = script.PowerPanel(0)
                 self.assertTrue(power.OverlayControlVisible)
-                unit = 'EN' if generating else 'FE'
                 self.assertIn(('%d %s/t' % (recipe.Data['power'], unit)).encode('utf-8'), power.HoverText)
                 self.assertIn(('%d %s' % (recipe.Data['power'] * recipe.Data['ticks'], unit)).encode('utf-8'), power.HoverText)
                 self.assertIn(mei.MODE_LABELS[recipe.Data['mode']].encode('utf-8'), script.ProgressPanel(0).HoverText)
                 mask = controls['power/bar/mask']
-                initial = mask.SetFullSize.call_args.args[1]['relativeValue']
-                self.assertAlmostEqual(initial, 0 if generating else 51.0 / 52)
+                axis, pos_data = mask.SetFullSize.call_args.args
+                self.assertEqual(axis, 'y')
+                self.assertEqual(pos_data['followType'], 'parent')
+                self.assertEqual(pos_data['absoluteValue'], 0.0)
+                initial = pos_data['relativeValue']
+                # 满格是整格 × 3 像素：刻度区高 34 是 33 / 34，高 58 是 57 / 58
+                inner = layout.energy_bar[3] - 2
+                full = float(inner - 1) / inner
+                self.assertAlmostEqual(initial, 0 if generating else full)
                 script.OnAnimTick(script.period)
-                final = mask.SetFullSize.call_args.args[1]['relativeValue']
-                self.assertAlmostEqual(final, 51.0 / 52 if generating else 0)
-                progress = controls['body/flame/mask' if generating else 'body/progress/mask'].asImage()
+                axis, pos_data = mask.SetFullSize.call_args.args
+                self.assertEqual(axis, 'y')
+                self.assertEqual(pos_data['followType'], 'parent')
+                self.assertEqual(pos_data['absoluteValue'], 0.0)
+                final = pos_data['relativeValue']
+                self.assertAlmostEqual(final, full if generating else 0)
+                progress = controls['body/progress/mask'].asImage()
                 progress.SetSpriteClipRatio.assert_called_with(1 if generating else 0)
                 script.OnAnimTick(script.period + 1)
-                self.assertEqual(mask.SetFullSize.call_args.args[1]['relativeValue'], initial)
-                self.assertEqual(script.period, 100 if generating else 20)
+                self.assertEqual(
+                    mask.SetFullSize.call_args.args[1],
+                    {'followType': 'parent', 'relativeValue': initial, 'absoluteValue': 0.0},
+                )
                 power.Destroy()
 
 
@@ -488,7 +643,9 @@ class MeiTemplateTransferTests(unittest.TestCase):
         self.assertFalse(factory.kwargs['accepts'](Recipe('crafting_table', [], [])))
         self.assertTrue(factory.kwargs['accepts'](Recipe('furnace', [], [])))
         self.assertEqual(crafting.args[1].GRID, (3, 3))
-        self.assertEqual(crafting.kwargs['categories'], ['crafting_table'])
+        self.assertEqual(crafting.kwargs['categories'], ['crafting_table', mei.ASSEMBLY_CATEGORY])
+        self.assertFalse(factory.kwargs['accepts'](Recipe(mei.ASSEMBLY_CATEGORY, [], [])),
+                         '装配仓专用配方按合成样板导入')
         extension.OnUnload(ctx)
         extension.OnUnload(ctx)
         self.assertEqual([c.args[0] for c in transfers.Unregister.call_args_list], ['factory', 'crafting'])
@@ -510,13 +667,15 @@ class MeiTemplateTransferTests(unittest.TestCase):
         extension.OnUnload(ctx)
 
     def test_machine_pages_enable_import_but_fuel_without_output_stays_disabled(self):
-        for name, ignored in [('processing', False), ('charger', False), ('fuel', True)]:
+        for name, ignored in [('resonance_inscriber_recipes', False), ('resonance_charger_recipes', False),
+                              ('resonance_generator_recipes', True)]:
             path = os.path.join(testsupport.REPO_ROOT, 'endernet_rp', 'ui', 'endernet',
                                 'mei_recipes', name + '.json')
             with open(path, encoding='utf-8') as handle:
                 page = json.load(handle)
             wrapper = page['recipe@mei_recipe_common.recipe_panel']['controls'][0]['wrapper']
-            buttons = wrapper['controls'][1]['buttons@mei_recipe_common.buttons_panel_vertical']
+            buttons = next(value for entry in wrapper['controls'] for key, value in entry.items()
+                           if key.startswith('buttons@'))
             self.assertEqual(buttons['$plus_button_ignored'], ignored)
 
 

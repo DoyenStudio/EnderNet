@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 64,
+            "netease:customtips": {
+                "value": "\n§7紫颂果与紫水晶烧结稳态结晶"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:resonance_stabilizer_crystal"
+        }
+    }
+}

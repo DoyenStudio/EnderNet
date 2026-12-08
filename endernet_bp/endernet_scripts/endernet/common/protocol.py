@@ -433,6 +433,7 @@ class CommandSource(object):
         "distance_ok",
         "session_id",
         "received_tick",
+        "client_origin",
     )
 
     def __init__(
@@ -443,6 +444,7 @@ class CommandSource(object):
         distance_ok=True,
         session_id="",
         received_tick=0,
+        client_origin=False,
     ):
         self.player_id = player_id
         self.device_ref = device_ref
@@ -450,6 +452,7 @@ class CommandSource(object):
         self.distance_ok = distance_ok
         self.session_id = session_id
         self.received_tick = received_tick
+        self.client_origin = bool(client_origin)
 
     def to_dict(self):
         # type: () -> dict
@@ -1153,6 +1156,10 @@ MSG_PREVIEW_CHUNK = "preview_chunk"
 #: 这条说「玩家把它配成了什么样」。两条都按会话的设备身份发，因此任何一台
 #: 设备的屏都能同时收到；非接口设备收不到这一条（服务端读不到就不发）。
 MSG_PORT_CONFIG = "port_config"
+#: 一台设备界面上要显示的数：网络供能、本机耗能、进度与数据行（2026-11-18）。服务端
+#: 单向推，见 `DeviceInfoMessage`。与 `MSG_DEVICE_STATUS` 分开：那条只回答「能不能
+#: 干活」，控制器收不到；这条每台有界面的设备都收得到，包括控制器。
+MSG_DEVICE_INFO = "device_info"
 
 CLIENT_TO_SERVER_KINDS = frozenset(
     [
@@ -1182,6 +1189,7 @@ SERVER_TO_CLIENT_KINDS = frozenset(
         MSG_PREVIEW_STATE,
         MSG_PREVIEW_CHUNK,
         MSG_PORT_CONFIG,
+        MSG_DEVICE_INFO,
     ]
 )
 
@@ -1207,11 +1215,12 @@ def require_count(value, name):
     return value
 
 
-def require_text(value, name):
-    # type: (object, str) -> str
-    """非空文本校验。空串对身份类字段永远是错的（它等于「没说」）。"""
-    if not isinstance(value, _TEXT_TYPES) or not value:
-        raise ValueError("%s 必须是非空文本，得到 %r" % (name, value))
+def require_text(value, name, allow_empty=False):
+    # type: (object, str, bool) -> str
+    """文本校验。默认不收空串：空串对身份类字段永远是错的（它等于「没说」）；
+    说明文字这类可以为空的字段传 `allow_empty=True`。"""
+    if not isinstance(value, _TEXT_TYPES) or (not value and not allow_empty):
+        raise ValueError("%s 必须是%s文本，得到 %r" % (name, "" if allow_empty else "非空", value))
     return value
 
 
@@ -3381,6 +3390,108 @@ class PortConfigMessage(SyncMessage):
         )
 
 
+#: `DeviceInfoMessage.energy` 的字段。前四个是 EN/t 或 EN 的整数，算不出时为 None。
+DEVICE_ENERGY_FIELDS = ("demand", "supplied", "own", "stored", "power_ok")
+#: 数据行上限：界面最多画这么多行。
+DEVICE_INFO_MAX_ROWS = 5
+
+
+class DeviceInfoMessage(SyncMessage):
+    """一台设备界面上要显示的数（2026-11-18）。全量快照，内容不变就不重发。
+
+    - `energy`：所在网络的供能，None 表示这台设备不在任何网络里。`demand` 网络需求、
+      `supplied` 本刻实际供上的、`own` 本机耗能、`stored` 网络里接入口与发电机存着的
+      EN，单位 EN/t 或 EN，算不出时为 None；`power_ok` 是能源服务的判定（真 / 假 /
+      待确认 None）。界面的能量条画「供能满足度」= `supplied ÷ demand`。
+    - `rows`：`[名目, 数值]` 文本对，界面按顺序画，最多 `DEVICE_INFO_MAX_ROWS` 行。
+    - `progress`：进度条或箭头，0～1；没有进度可言时为 None。
+    """
+
+    kind = MSG_DEVICE_INFO
+    __slots__ = ("device_id", "generation", "energy", "rows", "progress", "pattern_outputs")
+
+    FIELDS = ("kind", "device_id", "generation", "energy", "rows", "progress")
+    OPTIONAL_FIELDS = ("pattern_outputs",)
+
+    def __init__(self, device_id, generation, energy=None, rows=(), progress=None, pattern_outputs=None):
+        self.device_id = device_id
+        self.generation = generation
+        self.energy = dict(energy) if energy is not None else None
+        self.rows = [list(row) for row in rows]
+        self.progress = progress
+        if pattern_outputs is not None:
+            self.pattern_outputs = dict(
+                (str(k), [str(v[0]), int(v[1]) if len(v) > 1 else 0])
+                for k, v in pattern_outputs.items()
+            )
+        else:
+            self.pattern_outputs = None
+        if settings.DEBUG:
+            self._validate(self.to_dict())
+
+    @classmethod
+    def _validate(cls, data):
+        # type: (dict) -> None
+        require_text(data["device_id"], "device_info.device_id")
+        _require_count(data["generation"], "device_info.generation")
+        energy = data["energy"]
+        if energy is not None:
+            if not isinstance(energy, dict):
+                raise TypeError("device_info.energy 必须是字典或 None")
+            _require_fields(energy, DEVICE_ENERGY_FIELDS, "device_info.energy")
+            for field in DEVICE_ENERGY_FIELDS[:-1]:
+                if energy[field] is not None:
+                    require_count(energy[field], "device_info.energy." + field)
+            if energy["power_ok"] not in (True, False, None):
+                raise ValueError("device_info.energy.power_ok 只能是真、假或 None")
+        rows = data["rows"]
+        if not isinstance(rows, (list, tuple)) or len(rows) > DEVICE_INFO_MAX_ROWS:
+            raise ValueError("device_info.rows 必须是至多 %d 行的列表" % DEVICE_INFO_MAX_ROWS)
+        for row in rows:
+            if (not isinstance(row, (list, tuple)) or len(row) != 2
+                    or not all(isinstance(text, _TEXT_TYPES) for text in row)):
+                raise TypeError("device_info.rows 的每一行必须是 [名目, 数值] 两段文本")
+        progress = data["progress"]
+        if progress is not None and (isinstance(progress, bool) or not isinstance(progress, (int, float))
+                                     or not 0 <= progress <= 1):
+            raise ValueError("device_info.progress 必须是 0～1 或 None")
+        pat = data.get("pattern_outputs")
+        if pat is not None:
+            if not isinstance(pat, dict):
+                raise TypeError("device_info.pattern_outputs 必须是字典或 None")
+            for k, v in pat.items():
+                if not isinstance(k, _TEXT_TYPES) or not isinstance(v, (list, tuple)) or len(v) != 2:
+                    raise TypeError("device_info.pattern_outputs 条目必须是 str -> [item_id, aux]")
+                require_text(v[0], "device_info.pattern_outputs.item_id")
+                _require_count(v[1], "device_info.pattern_outputs.aux")
+
+    def to_dict(self, descriptions=None):
+        # type: (object) -> dict
+        out = {
+            "kind": self.kind,
+            "device_id": self.device_id,
+            "generation": self.generation,
+            "energy": dict(self.energy) if self.energy is not None else None,
+            "rows": [list(row) for row in self.rows],
+            "progress": self.progress,
+        }
+        if self.pattern_outputs is not None:
+            out["pattern_outputs"] = dict((k, list(v)) for k, v in self.pattern_outputs.items())
+        return out
+
+    @classmethod
+    def from_dict(cls, data, descriptions=None):
+        # type: (dict, object) -> DeviceInfoMessage
+        if not isinstance(data, dict):
+            raise TypeError("device_info 必须是字典，得到 %r" % (type(data),))
+        allowed = cls.FIELDS + (cls.OPTIONAL_FIELDS if "pattern_outputs" in data else ())
+        _require_fields(data, allowed, "device_info")
+        cls._validate(data)
+        return cls(data["device_id"], data["generation"], energy=data["energy"],
+                   rows=data["rows"], progress=data["progress"],
+                   pattern_outputs=data.get("pattern_outputs"))
+
+
 def _build_sync_message_types(classes):
     # type: (tuple) -> dict
     """建立 `kind -> 类` 注册表，并**当场拒绝重复的种类名**。
@@ -3425,6 +3536,7 @@ _SYNC_MESSAGE_TYPES = _build_sync_message_types(
         PreviewStateMessage,
         PreviewChunkMessage,
         PortConfigMessage,
+        DeviceInfoMessage,
     )
 )
 

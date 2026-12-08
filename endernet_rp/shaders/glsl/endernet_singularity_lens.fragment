@@ -1,0 +1,153 @@
+// __multiversion__
+precision highp float;
+#include "fragmentVersionCentroidUV.h"
+#include "uniformPerFrameConstants.h"
+#include "uniformWorldConstants.h"
+#include "uniformExtraVectorConstants.h"
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+LAYOUT_BINDING(1) uniform sampler2D TEXTURE_1;
+LAYOUT_BINDING(2) uniform sampler2D TEXTURE_2;
+
+// 由 CreatePostProcess.SetParameter 动态注入：
+// EXTRA_VECTOR1: (bhWorldX, bhWorldY, bhWorldZ, bhRadius)
+// EXTRA_VECTOR2: (strength, distToCam, aspectRatio, blend[0..1])
+uniform vec3 CAMERA_POSITION;
+
+void main() {
+    vec4 baseColor = texture2D(TEXTURE_0, uv);
+    float rawBlend = clamp(EXTRA_VECTOR2.w, 0.0, 1.0);
+    if (rawBlend < 0.003) {
+        gl_FragColor = baseColor;
+        return;
+    }
+
+    vec3 bhWorld = EXTRA_VECTOR1.xyz;
+    float bhRadius = max(EXTRA_VECTOR1.w, 0.6);
+    float strength = clamp(EXTRA_VECTOR2.x, 0.0, 1.5);
+    float aspect = max(EXTRA_VECTOR2.z, 0.5);
+
+    vec3 bhRel = bhWorld - CAMERA_POSITION;
+    vec4 bhClip = PROJ * WORLDVIEW * vec4(bhRel, 1.0);
+    if (bhClip.w <= 0.25) {
+        gl_FragColor = baseColor;
+        return;
+    }
+
+    // 近裁剪面平滑淡出 + 距离缓冲曲线（easeOutCubic 展开/坍缩半径，彻底消除临界跳变）
+    float nearFade = smoothstep(0.28, 1.35, bhClip.w);
+    float vis = rawBlend * rawBlend * (3.0 - 2.0 * rawBlend) * nearFade;
+    if (vis < 0.003) {
+        gl_FragColor = baseColor;
+        return;
+    }
+    float invVis = 1.0 - vis;
+    float grow = mix(0.22, 1.0, 1.0 - invVis * invVis * invVis);
+
+    vec2 bhUv = (bhClip.xy / bhClip.w) * 0.5 + 0.5;
+    float bhDepthNdc = (bhClip.z / bhClip.w) * 0.5 + 0.5;
+
+    float projScale = abs(PROJ[1][1]);
+    float screenR = clamp((projScale * bhRadius * grow) / max(bhClip.w, 0.5) * 0.5, 0.0025, 0.36);
+    float influenceR = screenR * 4.2;
+
+    vec2 delta = uv - bhUv;
+    vec2 deltaAspect = vec2(delta.x * aspect, delta.y);
+    float d = length(deltaAspect);
+    if (d >= influenceR) {
+        gl_FragColor = baseColor;
+        return;
+    }
+
+    // 归一化黑洞局部坐标（|p| = 1.0 对应黑洞特征半径 screenR）
+    vec2 p = deltaAspect / max(screenR, 0.0004);
+    float r = length(p);
+
+    // 距离自适应深度遮挡判定：近距与 80~128 格远距均保持前景戴森球柱体准确遮挡黑洞
+    float sceneDepth = texture2D(TEXTURE_2, uv).r;
+    float depthSpan = 0.0022 / max(bhClip.w * 0.14, 1.0);
+    float frontOcc = smoothstep(bhDepthNdc - depthSpan, bhDepthNdc - depthSpan * 0.18, sceneDepth);
+    float warpDepthAllow = mix(0.22, 1.0, frontOcc);
+
+    // 1. 周围方块引力透镜扭曲（随 vis 柔顺淡入淡出）
+    vec3 outRgb = baseColor.rgb;
+    float normD = d / influenceR;
+    float edgeFade = 1.0 - normD;
+    edgeFade = edgeFade * edgeFade * (3.0 - 2.0 * edgeFade);
+    float outsideEH = smoothstep(0.46, 0.88, r);
+    float effStrength = strength * vis;
+
+    if (d > 0.0004 && outsideEH > 0.005) {
+        float einstein = (screenR * screenR) / max(d * d + screenR * screenR * 0.42, 0.0005);
+        float ripple = 1.0 + 0.05 * sin(r * 3.8 - TIME * (6.2831853 / 210.0) * 32.0);
+        float warpMag = min(einstein * edgeFade * outsideEH * effStrength * warpDepthAllow * 0.13 * ripple, screenR * 0.55);
+        vec2 dirA = deltaAspect / d;
+        vec2 tangA = vec2(-dirA.y, dirA.x);
+        vec2 shiftA = (-dirA * warpMag) + (tangA * warpMag * 0.16 * edgeFade);
+        vec2 shiftUv = vec2(shiftA.x / aspect, shiftA.y);
+        vec2 wUv = clamp(uv + shiftUv, vec2(0.002), vec2(0.998));
+        vec2 cOff = shiftUv * 0.035;
+        outRgb = vec3(
+            texture2D(TEXTURE_0, clamp(wUv + cOff, vec2(0.002), vec2(0.998))).r,
+            texture2D(TEXTURE_0, wUv).g,
+            texture2D(TEXTURE_0, clamp(wUv - cOff, vec2(0.002), vec2(0.998))).b
+        );
+    }
+
+    // 2. 纯 #version 100 兼容 3D 黑洞本体 + 光子球爱因斯坦亮环 + 旋转倾斜双拱吸积盘
+    // 旋转 16° 倾角
+    float ca = 0.9613;
+    float sa = 0.2756;
+    vec2 rp = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
+    float spin = TIME * (6.2831853 / 210.0) * 36.0;
+
+    // 2a. 倾斜赤道吸积盘（正面掠过黑洞赤道的高亮等离子流）
+    vec2 diskCoord = vec2(rp.x, rp.y * 4.2);
+    float rDisk = length(diskCoord);
+    float diskAngle = atan(diskCoord.y, diskCoord.x);
+    float diskSwirl = 0.68 + 0.22 * sin(diskAngle * 3.0 - rDisk * 4.5 + spin)
+                    + 0.10 * sin(diskAngle * 6.0 - rDisk * 8.0 + spin * 1.6);
+    float diskBand = smoothstep(0.42, 0.68, rDisk) * (1.0 - smoothstep(1.15, 2.35, rDisk));
+    float diskThin = exp(-pow(rp.y / (0.14 + 0.05 * rDisk), 2.0));
+    float frontMask = smoothstep(-0.18, 0.12, -rp.y) * 0.55 + 0.45;
+    float doppler = clamp(1.0 - 0.36 * (rp.x / max(rDisk, 0.4)), 0.62, 1.48);
+
+    // 2b. 引力透镜翻折形成的上下双拱吸积盘（黑洞背面吸积盘被强引力弯折到上下方）
+    float archRadial = exp(-pow((r - 0.70) / 0.24, 2.0));
+    float archPolar = smoothstep(0.10, 0.68, abs(rp.y) / max(r, 0.01));
+    float archSwirl = 0.72 + 0.28 * sin(atan(rp.y, rp.x) * 4.0 + spin * 0.85 - r * 5.0);
+    float archIntensity = archRadial * archPolar * archSwirl * 0.88;
+
+    // 2c. 锐利光子球亮环（紧贴事件视界外缘的白紫高能环）
+    float photonRing = exp(-pow((r - 0.54) / 0.068, 2.0)) * 1.45;
+    float outerAura = exp(-pow((r - 0.72) / 0.55, 2.0)) * 0.35 * edgeFade;
+
+    // 等离子配色：内缘炽白金 -> 中层量子品红紫 -> 外缘终界电光青
+    vec3 cHot = vec3(1.00, 0.95, 0.92);
+    vec3 cViolet = vec3(0.76, 0.24, 1.00);
+    vec3 cCyan = vec3(0.14, 0.84, 1.00);
+
+    float rn = clamp((rDisk - 0.50) / 1.75, 0.0, 1.0);
+    vec3 diskCol = mix(cHot, cViolet, smoothstep(0.0, 0.38, rn));
+    diskCol = mix(diskCol, cCyan, smoothstep(0.42, 0.95, rn));
+
+    vec3 archCol = mix(cViolet, cHot, smoothstep(0.4, 1.0, archRadial)) * 0.85 + cCyan * 0.18;
+    vec3 ringCol = mix(cViolet, cHot, clamp(photonRing * 0.8, 0.0, 1.0));
+
+    // 2d. 纯黑事件视界阴影（随 vis 柔顺显现，且受前景戴森球深度遮挡）
+    float ehMask = (1.0 - smoothstep(0.43, 0.51, r)) * frontOcc * vis;
+    vec3 voidBlack = vec3(0.010, 0.004, 0.022);
+    outRgb = mix(outRgb, voidBlack, ehMask);
+
+    // 叠加正面吸积盘（掠过视界前方）+ 上下引力双拱 + 光子环
+    float eqEnergy = diskBand * diskThin * diskSwirl * doppler * frontMask * 1.45;
+    vec3 emissive = (diskCol * eqEnergy + archCol * archIntensity + ringCol * photonRing + cViolet * outerAura)
+                  * effStrength * frontOcc;
+
+    // 正面赤道盘压过黑洞中部，呈现标志性跨视界光带
+    float crossBand = diskBand * diskThin * smoothstep(-0.08, 0.10, -rp.y) * frontOcc;
+    outRgb = mix(outRgb, diskCol * 1.15, clamp(crossBand * 0.65 * effStrength, 0.0, 0.85));
+    outRgb += emissive * 0.82;
+
+    gl_FragColor = vec4(outRgb, 1.0);
+}

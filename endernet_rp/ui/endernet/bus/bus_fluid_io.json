@@ -5,7 +5,7 @@
         "controls": [
             {
                 "flying_item_renderer@common.flying_item_renderer": {
-                    "layer": 11,
+                    "layer": 30,
                     "size": [
                         0,
                         0
@@ -32,6 +32,21 @@
                         0,
                         0
                     ]
+                }
+            },
+            {
+                "device_status_popup@endernet_windows.device_status_window_basic": {
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "bindings": [
+                        {
+                            "binding_condition": "always",
+                            "binding_name": "#EnderNetDeviceStatus.popup_visible",
+                            "binding_name_override": "#visible",
+                            "binding_type": "global"
+                        }
+                    ],
+                    "layer": 40
                 }
             },
             {
@@ -119,7 +134,7 @@
                     ],
                     "layer": 0,
                     "size": [
-                        174,
+                        176,
                         200
                     ]
                 }

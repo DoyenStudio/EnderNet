@@ -16,6 +16,9 @@
   `common_device_{top,side,bottom}.png`；
 - `model`：模型贴图由 User 在 Blockbench 里画，本脚本不生成。
 
+**离线占位**（2026-11-20）：有离线外观的设备（`DefinitionSet.status_values_of`）缺 `_offline` 图时，从在线图
+推一张：照作者画离线图的做法，只把彩色的功能区（饱和度高的像素）去色压暗，机壳不动。同样只补缺的。
+
 图形与调色板按 EnderNet 美术基调（亮色、AE2 向）绘制，本脚本就是它的权威实现。
 只依赖标准库（`_png.py`），不需要 PIL。
 """
@@ -26,16 +29,22 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _console import use_utf8_stdout  # noqa: E402
-from _png import png_bytes  # noqa: E402
+import colorsys  # noqa: E402
+
+from _png import png_bytes, read_png  # noqa: E402
 from gen_blocks import (  # noqa: E402
     COMMON_DEVICE_TEXTURES,
     LAYOUT_FRONT,
     LAYOUT_MODEL,
     LAYOUT_UNIFORM,
     REPO,
+    STATUS_OFFLINE,
+    STATUS_ONLINE,
     common_device_texture,
     front_texture,
     layout_of,
+    status_texture,
+    textures_of,
     uniform_texture,
 )
 
@@ -45,6 +54,11 @@ if SCRIPTS_ROOT not in sys.path:
     sys.path.insert(0, SCRIPTS_ROOT)
 
 from endernet.common.definitions import DefinitionSet  # noqa: E402
+from endernet.common.materials import MACHINE_BLOCKS  # noqa: E402
+
+#: 正面贴图归 `gen_material_textures.py` 画的设备（生产机器）。这里不画它们的正面，`--check` 只核对
+#: 文件在不在；三张通用机壳仍由本工具负责。
+OWNED_BY_MATERIAL_TEXTURES = frozenset(spec.id for spec in MACHINE_BLOCKS)
 
 SIZE = 16
 
@@ -245,6 +259,24 @@ def f_tiny():
     t.pts(((6, 7), (9, 7), (6, 8), (9, 8)), "net0")
     t.rect(7, 7, 2, 2, "k0")
     t.set(3, 12, "S:net")
+    return t
+
+
+def f_ender():
+    """末影网络控制器：DOS 那只末影之眼外加四角谐振节点（无线、P2P 的远程连接）。"""
+    t = chassis()
+    t.rect(1, 1, 14, 14, "k1")
+    t.pts(((2, 2), (13, 2), (2, 13), (13, 13)), "net1")
+    t.pts(((3, 3), (12, 3), (3, 12), (12, 12)), "net2")
+    t.h(0, 7, 2, "k0").h(0, 8, 2, "net2").h(14, 7, 2, "k0").h(14, 8, 2, "net2")
+    lens = {5: (5, 10), 6: (4, 11), 7: (3, 12), 8: (3, 12), 9: (4, 11), 10: (5, 10)}
+    for y in sorted(lens):
+        a, b = lens[y]
+        t.h(a, y, b - a + 1, "net2").set(a, y, "net1").set(b, y, "net1")
+    t.h(6, 5, 4, "net1").h(6, 10, 4, "net1")
+    for y in range(6, 10):
+        t.h(6, y, 4, "net0")
+    t.v(7, 6, 4, "k0").v(8, 6, 4, "k0")
     return t
 
 
@@ -506,28 +538,29 @@ def f_wireless():
 #: 设备 -> 功能图形。`uniform` 画进 `<短名>_all`，`front` 画进 `<短名>_front`；
 #: 存储驱动器是模型，不在表里。
 #:
-#: DOS 与小型控制器**互换**：User 2026-11-05 把两者的贴图对调了，占位图跟着对调，
-#: 免得补出来的图和手绘图对不上。
+#: DOS / 小型 / 末影三档控制器占位画法与作者手绘大中小眼对应：
+#: 1 档 DOS（小眼 f_tiny）、2 档小型（中眼 f_ender）、3 档末影（大眼 f_dos）。
 DESIGNS = {
     "endernet:transcriber": f_transcriber,
     "endernet:storage_transfer": f_storage_transfer,
-    "endernet:dos_network_endpoint": f_tiny,
-    "endernet:tiny_network_endpoint": f_dos,
+    "endernet:dos_network_controller": f_tiny,
+    "endernet:tiny_network_controller": f_ender,
+    "endernet:ender_network_controller": f_dos,
     "endernet:network_baseband_8": lambda: f_baseband(8),
     "endernet:network_baseband_16": lambda: f_baseband(16),
     "endernet:network_baseband_32": lambda: f_baseband(32),
     "endernet:bus_item_io": lambda: f_slots("item", False),
     "endernet:bus_fluid_io": lambda: f_slots("fluid", True),
-    "endernet:bus_item_input_io": lambda: f_port("item", "in", False),
-    "endernet:bus_item_output_io": lambda: f_port("item", "out", False),
-    "endernet:bus_fluid_input_io": lambda: f_port("fluid", "in", True),
-    "endernet:bus_fluid_output_io": lambda: f_port("fluid", "out", True),
+    "endernet:bus_item_input": lambda: f_port("item", "in", False),
+    "endernet:bus_item_output": lambda: f_port("item", "out", False),
+    "endernet:bus_fluid_input": lambda: f_port("fluid", "in", True),
+    "endernet:bus_fluid_output": lambda: f_port("fluid", "out", True),
     "endernet:bus_template_io": f_template_io,
-    "endernet:common_terminal_panel": lambda: terminal(_common_screen),
-    "endernet:crafting_terminal_panel": lambda: terminal(_crafting_screen),
-    "endernet:template_terminal_panel": lambda: terminal(_template_screen),
-    "endernet:factoric_terminal_panel": lambda: terminal(_factory_screen),
-    "endernet:assemble_chamber": f_assembler,
+    "endernet:common_terminal": lambda: terminal(_common_screen),
+    "endernet:crafting_terminal": lambda: terminal(_crafting_screen),
+    "endernet:template_terminal": lambda: terminal(_template_screen),
+    "endernet:factory_terminal": lambda: terminal(_factory_screen),
+    "endernet:assembly_chamber": f_assembler,
     "endernet:parallel_processor": f_processor,
     "endernet:parallel_processor_connector": f_connector,
     "endernet:memory_slot": f_memory_slot,
@@ -561,9 +594,46 @@ def outputs(devices):
         if layout == LAYOUT_UNIFORM:
             add(uniform_texture(device_id)[1], DESIGNS[device_id])
         elif layout == LAYOUT_FRONT:
-            add(front_texture(device_id)[1], DESIGNS[device_id])
+            if device_id not in OWNED_BY_MATERIAL_TEXTURES:
+                add(front_texture(device_id)[1], DESIGNS[device_id])
             for face, _ in COMMON_DEVICE_TEXTURES:
                 add(common_device_texture(face)[1], COMMON_PAINTERS[face])
+    return out
+
+
+#: 离线占位：饱和度高于它的像素算功能区，去色后亮度乘 `OFFLINE_DIM`（作者的离线图约 0.74）
+OFFLINE_SATURATION = 0.25
+OFFLINE_DIM = 0.74
+
+
+def offline_pixel(pixel):
+    # type: (tuple) -> tuple
+    red, green, blue, alpha = pixel
+    if not alpha:
+        return pixel
+    _hue, light, saturation = colorsys.rgb_to_hls(red / 255.0, green / 255.0, blue / 255.0)
+    if saturation <= OFFLINE_SATURATION:
+        return pixel
+    gray = int(round(light * OFFLINE_DIM * 255))
+    return (gray, gray, gray, alpha)
+
+
+def offline_rows(rows):
+    return [[offline_pixel(tuple(pixel)) for pixel in row] for row in rows]
+
+
+def offline_outputs(definitions):
+    """需要的离线占位：`[(离线图路径, 在线图路径)]`，去重。模型布局的由作者画，不推。"""
+    out = []
+    seen = set()
+    for device_id in sorted(definitions.devices):
+        if STATUS_OFFLINE not in definitions.status_values_of(device_id) or layout_of(device_id) == LAYOUT_MODEL:
+            continue
+        for _key, path in textures_of(device_id, (STATUS_ONLINE,)):
+            target = status_texture(("", path), STATUS_OFFLINE)[1]
+            if target not in seen:
+                seen.add(target)
+                out.append((target, path))
     return out
 
 
@@ -578,7 +648,8 @@ def main(argv=None):
 
     devices = sorted(DefinitionSet().devices)
     undesigned = [
-        d for d in devices if layout_of(d) != LAYOUT_MODEL and d not in DESIGNS
+        d for d in devices
+        if layout_of(d) != LAYOUT_MODEL and d not in DESIGNS and d not in OWNED_BY_MATERIAL_TEXTURES
     ]
     if undesigned:
         print("这些设备还没有占位画法：%r" % (undesigned,))
@@ -598,6 +669,24 @@ def main(argv=None):
             os.makedirs(directory)
         with open(full, "wb") as handle:
             handle.write(png_bytes(painter().pixels(args.theme)))
+        written.append(os.path.relpath(full, REPO))
+
+    for device_id in sorted(OWNED_BY_MATERIAL_TEXTURES):
+        full = os.path.join(RP_ROOT, *(front_texture(device_id)[1] + ".png").split("/"))
+        if not os.path.isfile(full):
+            missing.append(os.path.relpath(full, REPO) + "（由 gen_material_textures.py 生成）")
+
+    # 离线占位排在在线图之后：在线图这一轮刚补上的也能推
+    for path, source in offline_outputs(DefinitionSet()):
+        full = os.path.join(RP_ROOT, *(path + ".png").split("/"))
+        online = os.path.join(RP_ROOT, *(source + ".png").split("/"))
+        if os.path.isfile(full):
+            continue
+        missing.append(os.path.relpath(full, REPO) + "（离线占位）")
+        if args.check or not os.path.isfile(online):
+            continue
+        with open(full, "wb") as handle:
+            handle.write(png_bytes(offline_rows(read_png(online))))
         written.append(os.path.relpath(full, REPO))
 
     if args.check:

@@ -148,7 +148,7 @@ class PortConfigModel(object):
         `shared/control_api.py`），改名单要用 `name`。
         """
         entries = self.value("filter", ()) or ()
-        if self.device_id == "endernet:bus_item_input_io":
+        if self.device_id == "endernet:bus_item_input":
             lists = self.value("item_filters")
             if lists is not None:
                 entries = lists.get(self.filter_mode(), [])
@@ -217,7 +217,7 @@ class PortConfigModel(object):
         intent = {
             "filter": [ResourceKey.item(name).to_dict() for name in names]
         }
-        if self.device_id == "endernet:bus_item_input_io":
+        if self.device_id == "endernet:bus_item_input":
             intent["filter_mode"] = self.filter_mode()
         return intent
 
@@ -231,7 +231,7 @@ class PortConfigModel(object):
             return self.notice
         if not self.ready():
             return "等待设备配置"
-        if self.device_id == "endernet:bus_item_output_io":
+        if self.device_id == "endernet:bus_item_output":
             return "缓存开启" if self.cache_enabled() else "缓存关闭，仅可取出"
         if not self.filter_names():
             return "空黑名单：全部吸取" if self.filter_mode() == "blacklist" else "空白名单：不主动吸取"

@@ -167,10 +167,17 @@ class StorageTransferService(object):
     def view(self, ref):
         return self.views.get(self._identity(ref))
 
-    def summary(self, ref):
+    def rows(self, ref):
+        """界面数据行：首行是状态（界面上常显那一行），其余进悬停。"""
         view = self.view(ref)
         if view is None:
-            return "等待转储器确认"
-        return "%s 单位物/s | %d EN/t\n%s\n剩余：%s" % (
-            format_units(view["rate_micro"]), view["demand"], view["hint"],
-            " / ".join(format_units(amount) for amount in view["slots"]))
+            return [["状态", "等待转储器确认"]]
+        return [
+            ["状态", view["hint"]],
+            ["速率", "%s 单位物/s" % format_units(view["rate_micro"])],
+            ["剩余", " / ".join(format_units(amount) for amount in view["slots"])],
+        ]
+
+    def working(self, ref):
+        view = self.view(ref)
+        return bool(view is not None and view["hint"] == "转储中")

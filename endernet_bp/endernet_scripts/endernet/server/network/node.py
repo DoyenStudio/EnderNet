@@ -28,10 +28,13 @@
 from ...common.definitions import (
     CATEGORY_ASSEMBLY,
     CATEGORY_BASEBAND,
+    CATEGORY_BASEBAND_COUPLER,
     CATEGORY_BUS,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CATEGORY_ENERGY_INPUT,
+    CATEGORY_MULTIBLOCK_PORT,
+    CATEGORY_PRODUCTION,
     CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
     CATEGORY_PROCESSOR_CONNECTOR,
@@ -145,7 +148,10 @@ class PortRuleSet(object):
         CATEGORY_MEMORY: frozenset([PortKind.NETWORK]),
         CATEGORY_ASSEMBLY: frozenset([PortKind.NETWORK]),
         CATEGORY_ENERGY_INPUT: frozenset([PortKind.NETWORK]),
+        CATEGORY_PRODUCTION: frozenset([PortKind.NETWORK]),
         CATEGORY_WIRELESS: frozenset([PortKind.NETWORK]),
+        CATEGORY_MULTIBLOCK_PORT: frozenset([PortKind.NETWORK]),
+        CATEGORY_BASEBAND_COUPLER: frozenset([PortKind.NETWORK]),
         CATEGORY_PROCESSOR_CONNECTOR: frozenset(
             [PortKind.DEVICE_LINK, PortKind.PROCESSOR]
         ),

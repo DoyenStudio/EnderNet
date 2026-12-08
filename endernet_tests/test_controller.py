@@ -59,8 +59,8 @@ from endernet.server.network.services import (
 from endernet.server.runtime.events import NormalizedEvent
 
 BB8 = "endernet:network_baseband_8"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 DRIVER = "endernet:storage_driver"
 #: `blocks.md` 没有给出这个型号的带宽占用，因此它的带宽判定是「未知」
 #: 而不是 0。用来验证「未确认不等于可以」。
@@ -597,7 +597,7 @@ class TestMasterLoaded(ControllerFixture):
         self.assertFalse(verdict.allowed)
         self.assertIn(Reason.UNLOADED_MEMBER, verdict.reason_codes())
         self.assertIn(
-            "网络中有 2 台设备所在区块未加载", [reason.detail for reason in verdict.reasons]
+            "有 2 台设备区块未加载", [reason.detail for reason in verdict.reasons]
         )
 
     def test_command_is_blocked_when_the_master_chunk_is_unloaded(self):
@@ -861,7 +861,7 @@ class TestControllerServes(ControllerFixture):
 
 class TestDosTerminalOrders(ControllerFixture):
     controller_device = DOS
-    target_device = "endernet:common_terminal_panel"
+    target_device = "endernet:common_terminal"
 
     def builders(self):
         builders = ControllerFixture.builders(self)
@@ -869,7 +869,7 @@ class TestDosTerminalOrders(ControllerFixture):
         return builders
 
     def test_dos_refuses_preview_and_submit_from_supported_terminals(self):
-        for terminal in ("endernet:common_terminal_panel", "endernet:crafting_terminal_panel"):
+        for terminal in ("endernet:common_terminal", "endernet:crafting_terminal"):
             self.remove(self.TARGET, self.target_device)
             self.place(self.TARGET, terminal)
             self.target_device = terminal
@@ -946,11 +946,12 @@ class TestAssemblyProfileGuard(ControllerFixture):
 
 
 class TestChainBandwidth(ControllerFixture):
-    #: 紧挨着基带、带宽占用在 `blocks.md` 中未列出的设备（R10）。
+    #: 紧挨着基带、带宽占用未配置的设备（R10；连接器临时当样例）。
     UNKNOWN = key(14, 64, 0)
 
     def setUp(self):
         ControllerFixture.setUp(self)
+        testsupport.unconfigured_bandwidth(self, CONNECTOR)
         self.place(self.UNKNOWN, CONNECTOR)
 
     def test_the_device_really_is_unconfirmed(self):
@@ -1149,6 +1150,7 @@ class TestDeviceStatus(ControllerFixture):
 
     def test_unconfirmed_bandwidth_is_pending(self):
         """带宽未知同样算待确认，而不是「看起来正常」。"""
+        testsupport.unconfigured_bandwidth(self, CONNECTOR)
         unknown = key(14, 64, 0)
         self.place(unknown, CONNECTOR)
         status = self.server.application.device_status(self.ref_of(unknown))

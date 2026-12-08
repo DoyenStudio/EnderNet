@@ -18,18 +18,34 @@
 """
 
 from ...common.definitions import (
+    CONFIG_CARD_ID,
     CONTAINER_SCREENS,
     ENERGY_INPUT_ID,
+    INFO_SCREENS,
+    REMOTE_MODEM_IDS,
     SIX_WAY_ITEM_PORTS,
     TEMPLATE_PORT_ID,
     TERMINAL_OPEN_LIMIT_SECONDS,
     TERMINAL_SCREENS,
+    WIRELESS_TERMINAL_IDS,
+    WRENCH_ID,
 )
 from ...common.channels import identity_payload
+from ...common.channels.multiblock_ui import (
+    MULTIBLOCK_CONTAINER_CORE_SCREENS,
+    MULTIBLOCK_PORT_UI_SCREENS,
+)
 from ...common.rate_limit import PlayerRateLimiter
 from ...common.identity import ChunkKey, NodeKey
+from ...common.multiblock_palette import ALL_MONITORED_BLOCK_IDS, CORE_BLOCK_IDS
 from ...common.resources import normalize_engine_item
 from .channels import send_device_identity
+from .multiblock import (
+    accepts_multiblock_container_put,
+    drop_industrial_matrix_overflow_items,
+    drop_nano_matrix_overflow_items,
+    handle_core_right_click,
+)
 from ..interaction import BlockUse, Openers, OpenTarget, UseGuard
 from ..runtime import EventKind, NormalizedEvent, WakeSet
 
@@ -153,6 +169,8 @@ class ToolDeltaEventApi(object):
         # 被放下、物品会被用掉（做法同蔚蓝科技的 `BaseClicker`）；伪原版交互的
         # 其余拦截也在这里（`use_guard`）。
         self.ServerItemUseOnEvent = events_module.ServerItemUseOnEvent
+        # 手持便携无线终端右键空气打开终端
+        self.ServerItemTryUseEvent = events_module.ServerItemTryUseEvent
 
         # --- 容器变更（任务 07 的样板槽发现）---------------------------
         #
@@ -236,6 +254,14 @@ class ServerEventBinder(object):
         ports=None,
         energy_inputs=None,
         template_fluids=None,
+        production=None,
+        multiblocks=None,
+        open_multiblock_ui=None,
+        open_multiblock_port_ui=None,
+        open_multiblock_container_ui=None,
+        on_multiblock_container_changed=None,
+        on_wireless_terminal_use=None,
+        on_remote_modem_inspect=None,
     ):
         self.queue = queue
         self.world = world
@@ -267,6 +293,18 @@ class ServerEventBinder(object):
         self.ports = ports
         self.energy_inputs = energy_inputs
         self.template_fluids = template_fluids
+        #: 生产机器（`adapters/production.ProductionService`）。方块实体 tick、容器四事件、拆除、
+        #: 尝试拆除、区块卸载各转一行给它；为 None 时什么都不转。
+        self.production = production
+        #: T4 多方块管理器（`server/multiblock/manager.MultiblockManager`）。放置、拆除、
+        #: 区块加载/卸载与右键核心方块转发至此；为 None 时什么都不转。
+        self.multiblocks = multiblocks
+        self.open_multiblock_ui = open_multiblock_ui
+        self.open_multiblock_port_ui = open_multiblock_port_ui
+        self.open_multiblock_container_ui = open_multiblock_container_ui
+        self.on_multiblock_container_changed = on_multiblock_container_changed
+        self.on_wireless_terminal_use = on_wireless_terminal_use
+        self.on_remote_modem_inspect = on_remote_modem_inspect
         #: 玩家维度解析。默认是引擎实现；注入替身即可在离线测试里走通
         #: 「自定义容器事件没有维度」那条路径——而插槽拒收正挂在它上面。
         self.player_dimension = (
@@ -359,6 +397,8 @@ class ServerEventBinder(object):
             set(self.definitions.devices.keys())
             | set(self.definitions.cables.keys())
             | set(self.definitions.part_holders.keys())
+            | set(self.definitions.multiblock_ports.keys())
+            | set(ALL_MONITORED_BLOCK_IDS)
         )
 
     def bind(self):
@@ -434,6 +474,10 @@ class ServerEventBinder(object):
         def on_item_use_on(event):
             self._on_item_use_on(event)
 
+        @self.listen(api.ServerItemTryUseEvent)
+        def on_item_try_use(event):
+            self._on_item_try_use(event)
+
         # --- 容器变更（07）--------------------------------------------
         # 四条都只做一件事：**把位置标脏**。顺序不定、一条动作可能派发多条，
         # 因此这里一条都不拿来推断状态（见 `ToolDeltaEventApi.__init__` 的说明）。
@@ -446,6 +490,8 @@ class ServerEventBinder(object):
         @self.listen(api.PlayerTryPutCustomContainerItemServerEvent)
         def on_custom_put(event):
             self._count("custom_container_put")
+            if self.production is not None:
+                self.production.on_container(event, self._player_dimension(event.playerId), True, False)
             self._on_custom_put(event)
 
         @self.listen(api.PlayerTryRemoveCustomContainerItemServerEvent)
@@ -453,6 +499,8 @@ class ServerEventBinder(object):
             # **取出永远不拦。** 拒收只针对「不该进来的东西」；
             # 连拿都拿不出来会让玩家对着一块卡住的方块无计可施。
             self._count("custom_container_remove")
+            if self.production is not None:
+                self.production.on_container(event, self._player_dimension(event.playerId), False, False)
             self._flush_transcriber_display(self._player_dimension(event.playerId), event.x, event.y, event.z)
             self._mark_container_dirty(
                 self._player_dimension(event.playerId),
@@ -468,7 +516,17 @@ class ServerEventBinder(object):
             # 被动接口不受影响：`accepts_put` 对非提供者一律放行，
             # 而那正是 06「外部物流往本地缓冲里塞东西」的通道。
             self._count("custom_container_push_in")
-            if not self._container_stores() and self.ports is None:
+            if self.production is not None:
+                self.production.on_container(event, event.dimension, True, True)
+            if self.multiblocks is not None:
+                mb_key = NodeKey(event.dimension, event.x, event.y, event.z)
+                mb = self.multiblocks.machine_at(mb_key)
+                if mb is not None and getattr(mb, "blueprint_id", "") in ("nano_matrix", "industrial_matrix"):
+                    # 分页样板矩阵核心禁止漏斗自动写入，防止翻页竞态或非预期覆写。
+                    event.cancel()
+                    self._count("multiblock_hopper_rejected")
+                    return
+            if not self._container_stores() and self.ports is None and self.multiblocks is None:
                 return
             # `getattr` 而不是直接取：引擎回调里抛异常会一路回到引擎，
             # 而这里离 bootstrap 的兜底很远。字段缺失时按「读不出物品名」
@@ -481,8 +539,17 @@ class ServerEventBinder(object):
 
         @self.listen(api.ItemPullOutCustomContainerServerEvent)
         def on_hopper_out(event):
-            # 漏出同样是「取出」，只标脏、不拦。
+            # 漏出同样是「取出」，但分页多方块样板核心须拦住漏斗偷抽当前页样板。
             self._count("custom_container_pull_out")
+            if self.production is not None:
+                self.production.on_container(event, event.dimension, False, True)
+            if self.multiblocks is not None:
+                mb_key = NodeKey(event.dimension, event.x, event.y, event.z)
+                mb = self.multiblocks.machine_at(mb_key)
+                if mb is not None and getattr(mb, "blueprint_id", "") in ("nano_matrix", "industrial_matrix"):
+                    event.cancel()
+                    self._count("multiblock_hopper_rejected")
+                    return
             self._flush_transcriber_display(event.dimension, event.x, event.y, event.z)
             self._mark_container_dirty(
                 event.dimension, (event.x, event.y, event.z),
@@ -533,6 +600,8 @@ class ServerEventBinder(object):
 
     def _on_place(self, dimension, x, y, z, block_name, source):
         self._count("place")
+        if self.multiblocks is not None:
+            self.multiblocks.on_block_placed(dimension, (x, y, z), block_name)
         if not self._is_ours(block_name):
             return
         # 朝向不在这里读：补查路径（区块加载）也需要同一个朝向，
@@ -544,10 +613,21 @@ class ServerEventBinder(object):
 
     def _on_remove(self, dimension, x, y, z, block_name):
         self._count("remove")
+        if self.multiblocks is not None:
+            if block_name in ("endernet:nano_matrix_core", "endernet:industrial_matrix_core"):
+                mb = self.multiblocks.machine_at(NodeKey(dimension, x, y, z))
+                if mb is not None and hasattr(mb, "overflow_items_for_drop"):
+                    if block_name == "endernet:industrial_matrix_core":
+                        drop_industrial_matrix_overflow_items(mb)
+                    else:
+                        drop_nano_matrix_overflow_items(mb)
+            self.multiblocks.on_block_removed(dimension, (x, y, z), block_name)
         if block_name == ENERGY_INPUT_ID and self.energy_inputs is not None:
             self.energy_inputs.unload(NodeKey(dimension, x, y, z))
         if block_name == TEMPLATE_PORT_ID and self.template_fluids is not None:
             self.template_fluids.unload(NodeKey(dimension, x, y, z))
+        if self.production is not None:
+            self.production.on_removed(dimension, x, y, z)
         if not self._is_ours(block_name):
             return
         self.queue.push(
@@ -566,6 +646,8 @@ class ServerEventBinder(object):
     def _on_try_destroy(self, dimension, x, y, z, block_name):
         self._flush_transcriber_display(dimension, x, y, z)
         self._count("try_destroy")
+        if self.production is not None:
+            self.production.on_try_destroy(dimension, x, y, z, block_name)
         if not self._is_ours(block_name):
             return
         # 只是「尝试」，方块还在：交给生命周期发一条待裁决的变化。
@@ -597,6 +679,8 @@ class ServerEventBinder(object):
 
     def _on_chunk_loaded(self, dimension, chunk_x, chunk_z, block_entities):
         self._count("chunk_loaded")
+        if self.multiblocks is not None:
+            self.multiblocks.on_chunk_loaded(dimension, chunk_x, chunk_z, block_entities)
         chunk_key = ChunkKey(dimension, chunk_x, chunk_z)
         entries = [
             entry for entry in (block_entities or ())
@@ -609,11 +693,15 @@ class ServerEventBinder(object):
 
     def _on_chunk_unloaded(self, dimension, chunk_x, chunk_z):
         self._count("chunk_unloaded")
+        if self.multiblocks is not None:
+            self.multiblocks.on_chunk_unloaded(dimension, chunk_x, chunk_z)
         chunk_key = ChunkKey(dimension, chunk_x, chunk_z)
         if self.energy_inputs is not None:
             self.energy_inputs.unload_chunk(chunk_key)
         if self.template_fluids is not None:
             self.template_fluids.unload_chunk(chunk_key)
+        if self.production is not None:
+            self.production.on_chunk_unloaded(dimension, chunk_x, chunk_z)
         self.world.note_chunk_unloaded(chunk_key)
         self.queue.push(NormalizedEvent.chunk_unloaded(chunk_key, tick=self._tick()))
 
@@ -662,15 +750,16 @@ class ServerEventBinder(object):
         """
         if dimension is None or position is None:
             return False
-        stores = self._container_stores()
-        if not stores:
-            return False
         try:
             x, y, z = position
         except (TypeError, ValueError):
             return False
         node_key = NodeKey(dimension, x, y, z)
         marked = False
+        if getattr(self, "on_multiblock_container_changed", None) is not None:
+            if self.on_multiblock_container_changed(node_key):
+                marked = True
+        stores = self._container_stores()
         for store in stores:
             if self._mark_store(store, node_key, slot):
                 marked = True
@@ -704,7 +793,7 @@ class ServerEventBinder(object):
         自定义容器的两条玩家事件**都不带维度**，只能从交互的玩家推出来；
         推不出来就放弃这一次（不猜一个维度，见 `_player_dimension`）。
         """
-        if not self._container_stores() and self.ports is None:
+        if not self._container_stores() and self.ports is None and self.multiblocks is None:
             return
         dimension = self._player_dimension(event.playerId)
         if dimension is None:
@@ -730,6 +819,21 @@ class ServerEventBinder(object):
         **每个 store 都要问**：各自对不属于自己的设备一律放行，因此
         「谁拒了」这件事不需要在这里再判一次设备类型。
         """
+        if getattr(self, "multiblocks", None) is not None:
+            mb_ok = accepts_multiblock_container_put(
+                self.multiblocks,
+                node_key,
+                getattr(event, "collectionIndex", None),
+                _item_data(item),
+            )
+            if mb_ok is False:
+                event.cancel()
+                self._count("multiblock_slot_rejected")
+                return True
+            if mb_ok is True:
+                # 放入事件在引擎真正写入槽位之前派发，不能在此同步读容器（会读到旧空槽）；
+                # 真正提交后由 ContainerItemChangedServerEvent 与 drain_port_containers 同步。
+                return False
         record = self.registry.get(node_key)
         if record is None:
             return False
@@ -785,6 +889,8 @@ class ServerEventBinder(object):
         兜底（`SchedulerService` 的 `PollBackoff`）。
         """
         self._count("block_entity_tick")
+        if self.production is not None:
+            self.production.on_block_entity_tick(dimension, x, y, z, block_name)
         if not self._is_ours(block_name):
             return
         self.wakes.add(EventKind.BLOCK_ENTITY_TICK, NodeKey(dimension, x, y, z))
@@ -848,15 +954,98 @@ class ServerEventBinder(object):
         block_name = getattr(event, "blockName", "")
         if not block_name:
             return
-        from ...common.definitions import NETWORK_VISUALIZER_ID
-        if self._use_of(event, getattr(event, "playerId", "")).item_id == NETWORK_VISUALIZER_ID:
+        use = self._use_of(event, getattr(event, "playerId", ""))
+        rule = self.use_guard.check_block_use(use, lambda: self._is_sneaking(use.player_id))
+        if rule is not None:
+            self._count("block_use_" + rule)
             event.cancel()
             return
         container_key = CONTAINER_SCREENS.get(block_name)
         if container_key is not None:
             self._on_container_block_use(event, container_key)
             return
-        use = self._use_of(event, getattr(event, "playerId", ""))
+        if (self.open_multiblock_port_ui is not None
+                and block_name in MULTIBLOCK_PORT_UI_SCREENS
+                and not self._is_sneaking(use.player_id)):
+            self.open_multiblock_port_ui(
+                use.player_id,
+                NodeKey(use.dimension, use.pos[0], use.pos[1], use.pos[2]),
+                block_name,
+            )
+            return
+        if (self.on_remote_modem_inspect is not None
+                and block_name in REMOTE_MODEM_IDS
+                and not self._is_sneaking(use.player_id)):
+            held_item = self._held_item_id(use.player_id, use.item_id)
+            if held_item not in (CONFIG_CARD_ID, WRENCH_ID) and held_item not in WIRELESS_TERMINAL_IDS:
+                event.cancel()
+                if self._open_limiter.allow(use.player_id):
+                    self.on_remote_modem_inspect(
+                        use.player_id,
+                        NodeKey(use.dimension, use.pos[0], use.pos[1], use.pos[2]),
+                    )
+                return
+        if self.multiblocks is not None and block_name in CORE_BLOCK_IDS:
+            held_item = self._held_item_id(use.player_id, use.item_id)
+            if held_item in WIRELESS_TERMINAL_IDS and self.on_wireless_terminal_use is not None:
+                event.cancel()
+                self._count("wireless_terminal_block_use")
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=self._is_sneaking(use.player_id),
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=block_name,
+                )
+                return
+            if held_item == CONFIG_CARD_ID:
+                event.cancel()
+                return
+            if self._is_sneaking(use.player_id):
+                self._count("block_use_sneaking")
+                return
+            if held_item == WRENCH_ID:
+                event.cancel()
+                return
+            if block_name in MULTIBLOCK_CONTAINER_CORE_SCREENS:
+                key = NodeKey(use.dimension, use.pos[0], use.pos[1], use.pos[2])
+                machine = self.multiblocks.machine_at(key)
+                if machine is None:
+                    self.multiblocks.on_block_placed(use.dimension, use.pos, block_name)
+                    self.multiblocks.detector.flush_dirty()
+                    machine = self.multiblocks.machine_at(key)
+                if machine is not None:
+                    self.multiblocks.inspect_core(key, core_block_id=block_name)
+                if machine is not None and machine.formed:
+                    if self.open_multiblock_container_ui is not None:
+                        self.open_multiblock_container_ui(use.player_id, key, block_name)
+                    self._count("multiblock_core_inspected")
+                    return
+                event.cancel()
+                handle_core_right_click(
+                    self.multiblocks,
+                    use.player_id,
+                    use.dimension,
+                    use.pos,
+                    item_id=use.item_id,
+                    open_ui=None,
+                )
+                return
+            event.cancel()
+            if not self._open_limiter.allow(use.player_id):
+                self._count("block_use_limited")
+                return
+            if handle_core_right_click(
+                self.multiblocks,
+                use.player_id,
+                use.dimension,
+                use.pos,
+                item_id=use.item_id,
+                open_ui=self.open_multiblock_ui,
+            ):
+                self._count("multiblock_core_inspected")
+            return
         target = self.openers.claim(use)
         if target is None:
             # 本模组的其它方块或原版方块被右键：正常现象，不计入诊断，
@@ -893,9 +1082,10 @@ class ServerEventBinder(object):
         答案；查不到（区块刚加载、还没被发现）就是「认领了、这次打不开」。
 
         另三个终端方块（合成/样板/工厂）的界面键都在 `TERMINAL_SCREENS` 里，没有就不认领——
-        退回通用终端就是替它们悄悄定案。
+        退回通用终端就是替它们悄悄定案。没有容器的网络设备（控制器、处理器、能源）的信息屏
+        （`INFO_SCREENS`）走同一条路，参数同形。
         """
-        ui_key = TERMINAL_SCREENS.get(use.block)
+        ui_key = TERMINAL_SCREENS.get(use.block) or INFO_SCREENS.get(use.block)
         if ui_key is None:
             return None
         record = self.registry.get(use.node_key())
@@ -917,11 +1107,57 @@ class ServerEventBinder(object):
         其余条件都对上时才读。
         """
         use = self._use_of(event, getattr(event, "entityId", ""))
+        held_item = use.item_id or self._held_item_id(use.player_id)
+        if held_item in WIRELESS_TERMINAL_IDS and self.on_wireless_terminal_use is not None:
+            sneaking = self._is_sneaking(use.player_id)
+            if sneaking and (use.block in CORE_BLOCK_IDS or use.block in INFO_SCREENS):
+                self._count("wireless_terminal_item_use_on")
+                event.cancel()
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=True,
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=use.block,
+                )
+                return
+            if (not sneaking
+                    and use.block not in CORE_BLOCK_IDS
+                    and use.block not in CONTAINER_SCREENS
+                    and use.block not in MULTIBLOCK_PORT_UI_SCREENS
+                    and self.openers.claim(use) is None):
+                self._count("wireless_terminal_item_use_on")
+                event.cancel()
+                self.on_wireless_terminal_use(
+                    use.player_id,
+                    held_item,
+                    sneaking=False,
+                    target_dim=use.dimension,
+                    target_pos=use.pos,
+                    target_block=use.block,
+                )
+                return
         rule = self.use_guard.check(use, lambda: self._is_sneaking(use.player_id))
         if rule is None:
             return
         self._count("item_use_on_" + rule)
         event.cancel()
+
+    def _on_item_try_use(self, event):
+        if self.on_wireless_terminal_use is None:
+            return
+        player_id = getattr(event, "playerId", "")
+        item_id = _item_name(getattr(event, "item", None)) or self._held_item_id(player_id)
+        if item_id not in WIRELESS_TERMINAL_IDS:
+            return
+        self._count("wireless_terminal_try_use")
+        event.cancel()
+        self.on_wireless_terminal_use(
+            player_id,
+            item_id,
+            sneaking=self._is_sneaking(player_id),
+        )
 
     def _use_of(self, event, player_id):
         # type: (object, str) -> BlockUse
@@ -943,6 +1179,20 @@ class ServerEventBinder(object):
         # type: (str) -> bool
         from ....tooldelta.api.server.player import IsSneaking
         return bool(IsSneaking(player_id))
+
+    @staticmethod
+    def _held_item_id(player_id, fallback=""):
+        # type: (str, str) -> str
+        if fallback:
+            return fallback
+        try:
+            from mod.server.extraServerApi import GetEngineCompFactory
+            item = GetEngineCompFactory().CreateItem(player_id).GetPlayerItem(2, 0)
+            if isinstance(item, dict) and item.get("newItemName"):
+                return str(item["newItemName"])
+        except Exception:
+            pass
+        return ""
 
     @staticmethod
     def _player_eye(player_id):

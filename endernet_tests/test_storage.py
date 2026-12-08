@@ -66,9 +66,9 @@ from endernet.server.storage.medium import (
 from endernet.server.storage.service import StorageService
 
 TAPE = "endernet:singleside_tape"
-FLOPPY = "endernet:softdisk_1k"
-HARDDISK = "endernet:harddisk_1k"
-BIG_TAPE = "endernet:database_compressed_tape"
+FLOPPY = "endernet:softdisk_standard"
+HARDDISK = "endernet:hdd_mk1"
+BIG_TAPE = "endernet:archive_tape"
 
 STONE = ResourceKey.item("minecraft:stone")
 DIRT = ResourceKey.item("minecraft:dirt")
@@ -507,10 +507,12 @@ class TestMediumRules(Fixture):
 
     def test_large_capacity_stays_exact(self):
         """大容量数量范围不得溢出或丢精度。"""
-        big = Medium.create("m", BIG_TAPE, self.definitions, ample_policy())
-        spec = self.definitions.get_medium(BIG_TAPE)
+        big = Medium.create("m", "endernet:quantum_disk_mk3", self.definitions, ample_policy())
+        spec = self.definitions.get_medium("endernet:quantum_disk_mk3")
         self.assertEqual(big.capacity_micro(), spec.capacity_units * 50)
-        self.assertEqual(spec.capacity_units, 2 ** 30)
+        self.assertEqual(spec.capacity_units, 268435456)
+        archive = Medium.create("a", BIG_TAPE, self.definitions, ample_policy())
+        self.assertEqual(archive.capacity_micro(), 1048576 * 50)
 
     def test_unreadable_payloads_are_preserved_not_emptied(self):
         """未知版本、缺型号：一律原样保留并禁止交易。"""
@@ -1304,8 +1306,8 @@ class TestDriverNetworkAccess(unittest.TestCase):
             container_provider=self.containers, energy_policy=EnergyPolicy.dev_stand_in())
         self.server.start(bind_engine=False)
         self.place(key(0), "endernet:network_baseband_8")
-        self.place(key(1), "endernet:tiny_network_endpoint")
-        self.terminal = self.place(key(-1), "endernet:common_terminal_panel")
+        self.place(key(1), "endernet:tiny_network_controller")
+        self.terminal = self.place(key(-1), "endernet:common_terminal")
         self.place(key(0, 65), "endernet:creative_energy_source")
         self.runtime = self.server.runtimes.runtime_for(self.terminal)
         self.storage = self.runtime.services.get("storage")
@@ -1377,7 +1379,7 @@ class TestDriverNetworkAccess(unittest.TestCase):
         互不合池，要让它们抢同一份带宽就得挂在同一条线路上。
         """
         self.place(key(0, 64, 1), "endernet:ender_glass_cable")
-        self.place(key(-1, 64, 1), "endernet:common_terminal_panel")
+        self.place(key(-1, 64, 1), "endernet:common_terminal")
         first = self.place(key(0, 63, 1), DRIVER_DEVICE_ID)
         second = self.place(key(0, 64, 2), DRIVER_DEVICE_ID)
         last = self.place(key(0, 65, 1), DRIVER_DEVICE_ID)
@@ -1439,7 +1441,7 @@ class TestAssembly(unittest.TestCase):
         self.server.push(NormalizedEvent.place(key(0), "endernet:network_baseband_8"))
         self.server.push(NormalizedEvent.place(key(1), "endernet:network_baseband_8"))
         self.server.push(
-            NormalizedEvent.place(key(1, 65), "endernet:tiny_network_endpoint")
+            NormalizedEvent.place(key(1, 65), "endernet:tiny_network_controller")
         )
         self.server.push(NormalizedEvent.place(key(0, 65), DRIVER_DEVICE_ID))
         return self.server.tick()

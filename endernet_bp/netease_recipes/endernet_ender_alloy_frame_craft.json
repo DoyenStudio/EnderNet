@@ -1,0 +1,38 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:ender_alloy_frame_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "ACA",
+            "CQC",
+            "ACA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "Q": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:ender_alloy_frame",
+            "data": 0,
+            "count": 4
+        }
+    }
+}

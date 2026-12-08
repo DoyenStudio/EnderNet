@@ -34,7 +34,7 @@
 
 import heapq
 
-from ...common.identity import DeviceRef  # noqa: F401（供 # type: 注释与 matches_ref）
+from ...common.identity import DeviceRef  # noqa: F401 (供 # type: 注释与 matches_ref)
 
 try:  # pragma: no cover - 仅在 Python 3 下成立
     from time import perf_counter as _perf_counter
@@ -60,14 +60,12 @@ def default_timer():
     """
     if _perf_counter is not None:
         return _perf_counter()
-    try:
-        import timeit
+    import time
 
-        return timeit.default_timer()
-    except ImportError:  # pragma: no cover - 网易沙箱走这条
-        import time
-
-        return time.time()
+    clock_fn = getattr(time, "clock", None)
+    if callable(clock_fn):
+        return clock_fn()
+    return time.time()
 
 
 class TaskKind(object):

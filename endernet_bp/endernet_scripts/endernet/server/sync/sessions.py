@@ -176,6 +176,9 @@ class SessionContext(object):
         "player_dimension",
         "player_position",
         "blocker",
+        "max_distance",
+        "anchor_position",
+        "allow_cross_dimension",
     )
 
     def __init__(
@@ -189,6 +192,9 @@ class SessionContext(object):
         player_dimension=None,
         player_position=None,
         blocker=None,
+        max_distance=None,
+        anchor_position=None,
+        allow_cross_dimension=False,
     ):
         self.player_id = player_id
         #: 该位置上**当前**存在的那一次实例；设备已不在时为 None。
@@ -203,6 +209,12 @@ class SessionContext(object):
         #: 没有为 None。例如挂在面板底座上的面板（2026-11-10）：「面板没有接在光缆上」，
         #: 而不是由它推出来的「网络中没有可用的控制器」。
         self.blocker = blocker
+        #: 可选覆盖交互半径（便携无线终端按主骨干/中继信号覆盖半径判定）
+        self.max_distance = float(max_distance) if max_distance is not None else None
+        #: 可选距离校验基准坐标（中继覆盖时为中继塔坐标，默认为设备自身坐标）
+        self.anchor_position = tuple(anchor_position) if anchor_position is not None else None
+        #: 跨维中继覆盖时允许玩家维度与绑定主控维度不同
+        self.allow_cross_dimension = bool(allow_cross_dimension)
 
 
 def within_reach(anchor, position, policy):
@@ -511,16 +523,17 @@ class SessionRegistry(object):
                 Reason.SESSION_INVALID,
                 "不在同一维度，无法使用该设备",
             )
-        if context.player_dimension != context.record_ref.node_key.dimension:
+        if not context.allow_cross_dimension and context.player_dimension != context.record_ref.node_key.dimension:
             return SessionCheckResult.refused(
                 Reason.SESSION_INVALID,
                 "不在同一维度，无法使用该设备",
             )
 
         if not self._position_ok(context):
+            limit = context.max_distance if context.max_distance is not None else self.policy.max_interaction_distance
             return SessionCheckResult.refused(
                 Reason.OUT_OF_RANGE,
-                "距离设备太远 (最远 %g 格)" % (self.policy.max_interaction_distance,),
+                "距离设备太远 (最远 %g 格)" % (limit,),
             )
 
         if context.blocker is not None:
@@ -544,8 +557,20 @@ class SessionRegistry(object):
         # type: (SessionContext) -> bool
         if context.record_ref is None:
             return False
+        anchor = (
+            context.anchor_position
+            if context.anchor_position is not None
+            else context.record_ref.node_key.as_tuple()
+        )
+        if context.max_distance is not None:
+            if context.player_position is None:
+                return not self.policy.require_position
+            dx = float(context.player_position[0]) - (float(anchor[0]) + 0.5)
+            dy = float(context.player_position[1]) - (float(anchor[1]) + 0.5)
+            dz = float(context.player_position[2]) - (float(anchor[2]) + 0.5)
+            return (dx * dx + dy * dy + dz * dz) <= (context.max_distance * context.max_distance)
         return within_reach(
-            context.record_ref.node_key.as_tuple(),
+            anchor,
             context.player_position,
             self.policy,
         )

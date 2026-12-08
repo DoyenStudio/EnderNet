@@ -185,15 +185,15 @@ CONFIG_ACTIONS = frozenset([
 
 #: 面给玩家的失败原因。**只列界面必须点出来的那几条**，其余退化成空串。
 REASON_TEXTS = {
-    Reason.TEMPLATE_CELL_LOCKED: u"这一格在当前模式下不能改",
-    Reason.TEMPLATE_CONFIG_INVALID: u"当前配置还构不成一块样板",
-    Reason.SLOT_OCCUPIED: u"那一格已经有别的东西了",
-    Reason.NO_CAPACITY: u"背包放不下",
-    Reason.OUT_OF_RANGE: u"数量或格子不对",
-    Reason.STALE_VERSION: u"配置刚被别人改过，等界面刷新后再试",
-    Reason.PATTERN_KIND_MISMATCH: u"输入槽只收工厂样板",
-    Reason.PATTERN_NOT_A_TEMPLATE: u"那不是本模组的样板",
-    Reason.INSUFFICIENT_STOCK: u"背包那一格里没有这块样板",
+    Reason.TEMPLATE_CELL_LOCKED: u"当前模式不可修改此格",
+    Reason.TEMPLATE_CONFIG_INVALID: u"样板配置不完整",
+    Reason.SLOT_OCCUPIED: u"目标槽位非空",
+    Reason.NO_CAPACITY: u"背包空间不足",
+    Reason.OUT_OF_RANGE: u"数量或槽位无效",
+    Reason.STALE_VERSION: u"配置已变更，请重试",
+    Reason.PATTERN_KIND_MISMATCH: u"仅支持放入工厂样板",
+    Reason.PATTERN_NOT_A_TEMPLATE: u"无效的样板物品",
+    Reason.INSUFFICIENT_STOCK: u"背包中找不到该样板",
 }
 
 #: 留多少条回执供诊断。与 `panel.RECEIPT_MEMORY` 同一口径与同一理由。
@@ -681,9 +681,9 @@ class TemplateView(object):
         # type: (bool) -> object
         """MEI 的检查会缓存，实际提交前也要重新核对会话与在途编辑。"""
         if self.is_unavailable() or self.revision < 0:
-            return u"样板终端尚未就绪，请重新打开"
+            return u"终端未就绪，请重开"
         if include_pending and self._requests:
-            return u"请等待样板终端完成当前操作"
+            return u"请等待当前操作完成"
         return None
 
     def on_mei_import(self, config):

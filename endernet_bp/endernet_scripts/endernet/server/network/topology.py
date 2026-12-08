@@ -52,11 +52,13 @@ import heapq
 
 from ...common.definitions import (
     CATEGORY_BASEBAND,
+    CATEGORY_BASEBAND_COUPLER,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CATEGORY_PROCESSOR,
     CATEGORY_PROCESSOR_CONNECTOR,
     CATEGORY_WIRELESS,
+    REMOTE_MODEM_IDS,
     TUNNEL_PART_ID,
     UNCONFIGURED,
 )
@@ -111,8 +113,8 @@ class BasebandState(object):
 #: 基带核心包围盒每轴的上限（13 §3：「包围盒每轴 ≤ 7」）。
 CORE_MAX_SPAN = 7
 
-#: 不进线路树的分类：基带是根所在的核心，主控只贴核心、不在任何线路上。
-_CORE_CATEGORIES = frozenset([CATEGORY_BASEBAND, CATEGORY_CONTROLLER])
+#: 不进线路树的分类：基带是根所在的核心，主控与骨干基带耦合口只贴核心、不在任何线路上。
+_CORE_CATEGORIES = frozenset([CATEGORY_BASEBAND, CATEGORY_CONTROLLER, CATEGORY_BASEBAND_COUPLER])
 #: 线路树上按本档容量承载、自身不占带宽的分类：光缆与无线连接器（同致密光缆一档）。
 _CARRIER_CATEGORIES = frozenset([CATEGORY_CABLE, CATEGORY_WIRELESS])
 
@@ -243,13 +245,13 @@ class CoreVerdict(object):
 
 #: 核心违规的原因码与玩家话（13 §3 的表）。
 _CORE_REASONS = {
-    BasebandState.NONE: (Reason.BASEBAND_NONE, "网络中没有网络基带"),
+    BasebandState.NONE: (Reason.BASEBAND_NONE, "缺少网络基带"),
     BasebandState.TOO_LARGE: (
         Reason.BASEBAND_TOO_LARGE,
-        "网络基带超出 %d×%d×%d 的范围" % (CORE_MAX_SPAN, CORE_MAX_SPAN, CORE_MAX_SPAN),
+        "基带超出 %d×%d×%d 限制" % (CORE_MAX_SPAN, CORE_MAX_SPAN, CORE_MAX_SPAN),
     ),
-    BasebandState.SPLIT: (Reason.BASEBAND_SPLIT, "网络里有多组互不相连的网络基带"),
-    BasebandState.CROSS: (Reason.BASEBAND_CROSS, "网络基带不能摆成十字形"),
+    BasebandState.SPLIT: (Reason.BASEBAND_SPLIT, "存在多组分离的基带"),
+    BasebandState.CROSS: (Reason.BASEBAND_CROSS, "基带不可摆成十字形"),
 }
 
 
@@ -361,18 +363,18 @@ class ComponentInfo(_SortedMixin):
 
     def reason_list(self):
         out = list(self.reasons)
-        unloaded_text = "网络中有 %d 台设备所在区块未加载" % (
+        unloaded_text = "有 %d 台设备区块未加载" % (
             len(self.members) - len(self.loaded_members),
         )
         if self.pending:
-            out.append(BlockReason(Reason.REBUILDING, "网络正在刷新，请稍候"))
+            out.append(BlockReason(Reason.REBUILDING, "网络刷新中"))
         if self.controller_state == ControllerState.NONE:
-            out.append(BlockReason(Reason.NO_CONTROLLER, "网络中没有控制器"))
+            out.append(BlockReason(Reason.NO_CONTROLLER, "缺少控制器"))
         elif self.controller_state == ControllerState.CONFLICT:
             out.append(
                 BlockReason(
                     Reason.CONTROLLER_CONFLICT,
-                    "网络中有 %d 个控制器，只能保留一个" % (len(self.controllers),),
+                    "控制器冲突（共 %d 个）" % (len(self.controllers),),
                 )
             )
         elif self.controller_state == ControllerState.UNKNOWN and self.partial:
@@ -383,7 +385,7 @@ class ComponentInfo(_SortedMixin):
             code, text = _CORE_REASONS[core_state]
             out.append(BlockReason(code, text))
         if self.controller_attached is False:
-            out.append(BlockReason(Reason.CONTROLLER_DETACHED, "控制器没有贴着网络基带"))
+            out.append(BlockReason(Reason.CONTROLLER_DETACHED, "控制器未贴靠基带"))
         if self.partial and self.controller_state != ControllerState.UNKNOWN:
             # 2026-11-09 作者改定：有成员所在区块未加载，整网离线（见 `is_runnable`）。
             out.append(BlockReason(Reason.UNLOADED_MEMBER, unloaded_text))
@@ -1241,6 +1243,8 @@ class TopologyService(object):
         self.step_budget = int(step_budget)
         #: 远程连边的提供者（`add_remote_links`）：P2P 隧道、无线连接器
         self._remote_providers = []
+        #: 远程信道接入器（终界光猫）动态线路根容量提供者（可选）
+        self._modem_provider = None
 
         #: 图版本。每次发布加一。
         self.version = 0
@@ -1323,6 +1327,11 @@ class TopologyService(object):
         """
         if provider not in self._remote_providers:
             self._remote_providers.append(provider)
+
+    def set_modem_provider(self, provider):
+        # type: (object) -> None
+        """登记远程信道接入器动态根容量提供者（`root_capacity_quarters(node_key) -> int`）。"""
+        self._modem_provider = provider
 
     def mark_all_dirty(self):
         # type: () -> int
@@ -1540,6 +1549,7 @@ class TopologyService(object):
         info = {}
         basebands = []
         controllers = []
+        controller_groups = {}
         cables = []
         for key in cursor["members"]:
             record = self.registry.get(key)
@@ -1549,10 +1559,17 @@ class TopologyService(object):
             info[key] = (record, definition)
             if definition.category == CATEGORY_BASEBAND:
                 basebands.append(key)
-            elif definition.category == CATEGORY_CONTROLLER:
-                controllers.append(key)
-            elif definition.category == CATEGORY_CABLE:
-                cables.append(key)
+            else:
+                cid = _active_controller_identity(record, definition)
+                if cid is not None:
+                    group = controller_groups.get(cid)
+                    if group is None:
+                        group = []
+                        controller_groups[cid] = group
+                        controllers.append(group)
+                    group.append(key)
+                elif definition.category == CATEGORY_CABLE:
+                    cables.append(key)
 
         parts_by_host = {}
         hosted = {}
@@ -1582,6 +1599,26 @@ class TopologyService(object):
                         neighbor,
                         definition.id,
                         _capacity_of(definition),
+                    )
+                )
+
+        # 远程信道接入器（32u/64u 光猫）：在已获准主骨干宏域频道池额度时，作为独立线路树根对外供道
+        if self._modem_provider is not None:
+            for key in sorted(info.keys(), key=_as_key):
+                _rec, definition = info[key]
+                if definition.id not in REMOTE_MODEM_IDS:
+                    continue
+                cap_q = int(self._modem_provider.root_capacity_quarters(key) or 0)
+                if cap_q <= 0:
+                    continue
+                roots.append(
+                    LineRoot(
+                        "modem:%d:%d,%d,%d" % (key.dimension, key.x, key.y, key.z),
+                        key,
+                        "up",
+                        key,
+                        definition.id,
+                        cap_q,
                     )
                 )
 
@@ -1623,10 +1660,19 @@ class TopologyService(object):
         if definition.category == CATEGORY_PROCESSOR:
             self._discover_processor_group(cursor, key, parent, root_id, depth)
             return
-        if definition.category in _CARRIER_CATEGORIES:
+        if definition.category in _CARRIER_CATEGORIES or definition.id in REMOTE_MODEM_IDS:
             kind = LineKind.CABLE
-            capacity = _capacity_of(definition)
-            rank = (0, 0 if capacity is UNCONFIGURED else -capacity)
+            if definition.id in REMOTE_MODEM_IDS and self._modem_provider is not None:
+                capacity = int(self._modem_provider.root_capacity_quarters(key) or 0)
+                if capacity <= 0:
+                    capacity = _capacity_of(definition)
+            else:
+                capacity = _capacity_of(definition)
+            if capacity is UNCONFIGURED:
+                cap_rank = 0
+            else:
+                cap_rank = 0 - int(capacity)
+            rank = (0, cap_rank)
         else:
             kind = LineKind.DEVICE
             capacity = cursor["passthrough"]
@@ -2121,6 +2167,7 @@ class TopologyService(object):
             members = sorted(bucket, key=_as_key)
             basebands = []
             controllers = []
+            controller_groups = {}
             loaded = []
             for key in members:
                 record = self.registry.get(key)
@@ -2128,21 +2175,39 @@ class TopologyService(object):
                     continue
                 if record.loaded:
                     loaded.append(key)
-                category = self.definitions.category_of(record.device_id)
-                if category == CATEGORY_BASEBAND:
+                definition = self.definitions.get(record.device_id)
+                if definition.category == CATEGORY_BASEBAND:
                     basebands.append(key)
-                elif category == CATEGORY_CONTROLLER:
-                    controllers.append(record.ref)
+                else:
+                    cid = _active_controller_identity(record, definition)
+                    if cid is not None:
+                        group = controller_groups.get(cid)
+                        if group is None:
+                            group = []
+                            controller_groups[cid] = group
+                            controllers.append(group)
+                        group.append(record)
+            baseband_set = set(basebands)
+            controller_refs = []
+            for group in controllers:
+                chosen = group[0]
+                for rec in group:
+                    linked = self.link_state(rec.node_key).linked
+                    if any(nk in baseband_set for nk in linked):
+                        chosen = rec
+                        if rec.loaded:
+                            break
+                controller_refs.append(chosen.ref)
             pending = component_id in self._pending_components
             infos[component_id] = ComponentInfo(
                 component_id,
                 self.version,
                 members,
                 basebands,
-                controllers,
+                controller_refs,
                 loaded,
                 pending,
-                _controller_state(controllers, len(loaded), len(members), pending),
+                _controller_state(controller_refs, len(loaded), len(members), pending),
                 core=self._cores.get(component_id),
             )
         return infos
@@ -2359,6 +2424,23 @@ class TopologyService(object):
         return report
 
 
+def _active_controller_identity(record, definition):
+    # type: (object, object) -> object
+    """该设备当前是否作为网络主控参与计数。返回去重身份键或 None。
+
+    单方块控制器永远按自身位置计 1 台；终界骨干中枢的基带耦合端口仅在所属骨干
+    成型为主骨干（`config["backbone_master"]` 非空）时按核心位置去重计 1 台，
+    从而使主骨干与旧控制器、双主骨干共存时触发标准的 `ControllerState.CONFLICT`。
+    """
+    if definition.category == CATEGORY_CONTROLLER:
+        return ("block", record.node_key.as_key())
+    if definition.category == CATEGORY_BASEBAND_COUPLER:
+        master_core = (record.config or {}).get("backbone_master")
+        if master_core:
+            return ("backbone", tuple(master_core))
+    return None
+
+
 def _controller_state(controllers, loaded_count, member_count, pending):
     # type: (list, int, int, bool) -> str
     """按实例数量判定分量状态。
@@ -2400,10 +2482,16 @@ def _validate_core(basebands, controllers, adjacency):
     baseband_set = set(basebands)
     attached = None
     if controllers:
-        attached = all(
-            any(neighbor in baseband_set for neighbor in adjacency.get(controller, ()))
-            for controller in controllers
-        )
+        def _controller_group_attached(entry):
+            if isinstance(entry, (list, tuple)):
+                return any(
+                    neighbor in baseband_set
+                    for member in entry
+                    for neighbor in adjacency.get(member, ())
+                )
+            return any(neighbor in baseband_set for neighbor in adjacency.get(entry, ()))
+
+        attached = all(_controller_group_attached(controller) for controller in controllers)
     if not basebands:
         return CoreVerdict(BasebandState.NONE, controller_attached=attached)
 

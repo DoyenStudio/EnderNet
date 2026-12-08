@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:display_component_craft"
         },
@@ -10,32 +10,28 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "GLG",
+            "RCR"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:resonance_crystal",
+                "data": 0
+            },
+            "G": {
                 "item": "endernet:resonance_glass",
                 "data": 0
             },
-            {
-                "item": "endernet:resonance_glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
-                "item": "minecraft:redstone",
-                "data": 0
-            },
-            {
+            "L": {
                 "item": "minecraft:glowstone_dust",
                 "data": 0
             },
-            {
-                "item": "endernet:logic_chip",
+            "R": {
+                "item": "minecraft:redstone",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:display_component",
             "data": 0,

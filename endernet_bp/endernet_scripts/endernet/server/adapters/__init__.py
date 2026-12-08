@@ -10,7 +10,7 @@ from .interaction import engine_play_sound
 from .messages import AdapterSyncPort
 from .order_notifications import notify_order_completed
 from .persistence_engine import EngineExtraDataBackend
-from .recipes import EngineRecipeSource
+from .recipes import AssemblyRecipeSource, EngineRecipeSource
 from .template_tips import resource_display_name
 from .world import ToolDeltaWorldAdapter
 
@@ -20,6 +20,7 @@ __all__ = [
     "AdapterSyncPort",
     "notify_order_completed",
     "EngineExtraDataBackend",
+    "AssemblyRecipeSource",
     "EngineRecipeSource",
     "resource_display_name",
     "ToolDeltaWorldAdapter",

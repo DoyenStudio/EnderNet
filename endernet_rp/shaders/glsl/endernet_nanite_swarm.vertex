@@ -1,0 +1,79 @@
+// __multiversion__
+#include "vertexVersionCentroidUV.h"
+#include "uniformWorldConstants.h"
+#include "uniformExtraVectorConstants.h"
+
+attribute POS4 POSITION;
+
+varying vec4 swarmColor;
+varying vec2 dotUv;
+
+// EXTRA_VECTOR1: (radius, speed, intensity, tier)
+// EXTRA_VECTOR2: (animTimeSec, 0.0, 0.0, 0.0)
+float hash11(float p) {
+    return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
+}
+
+void main() {
+    float pid = floor(((POSITION.z + 0.8) / 1.6) * 84.0 + 0.5);
+    float h1 = hash11(pid + 1.0);
+    float h2 = hash11(pid + 29.3);
+    float h3 = hash11(pid + 73.7);
+    float h4 = hash11(pid + 149.1);
+
+    float radius = max(EXTRA_VECTOR1.x, 1.0) * 1.95;
+    float speed = max(EXTRA_VECTOR1.y, 0.35);
+    float intensity = clamp(EXTRA_VECTOR1.z, 0.0, 1.5);
+    float tier = EXTRA_VECTOR1.w;
+    float t = EXTRA_VECTOR2.x * speed;
+
+    float phase = t * (0.9 + h1 * 1.6) + h2 * 6.2831853;
+    float phase2 = t * (0.65 + h3 * 1.3) + h4 * 6.2831853;
+
+    vec3 offset;
+    float shell = mod(pid, 3.0);
+    if (shell < 0.5) {
+        // 环绕龙门外臂与顶部的高速量子蜂群环
+        float r = radius * (0.78 + 0.36 * h2);
+        float tilt = (h3 - 0.5) * 1.15;
+        float x = cos(phase) * r;
+        float z = sin(phase) * r;
+        float y = 0.70 + sin(phase * 2.0 + h4 * 6.2831853) * 1.10 + x * tilt * 0.35;
+        offset = vec3(x, y, z);
+    } else if (shell < 1.5) {
+        // 穿梭于四臂龙门间的 3D 利萨如编织微粒流
+        float r = radius * (0.68 + 0.46 * h4);
+        offset = vec3(
+            sin(phase) * r,
+            0.65 + cos(phase2) * 1.55,
+            sin(phase * 0.5 + phase2) * r
+        );
+    } else {
+        // 向顶冠与中心装配点俯冲汇聚的脉冲蜂群微粒
+        float pulse = 0.5 + 0.5 * sin(phase2);
+        float r = radius * (0.48 + 0.78 * pulse * pulse);
+        float theta = phase;
+        float phi = (h3 - 0.30) * 1.85;
+        offset = vec3(
+            cos(theta) * cos(phi) * r,
+            0.95 + sin(phi) * r * 0.75,
+            sin(theta) * cos(phi) * r
+        );
+    }
+
+    POS4 centerView = WORLDVIEW * vec4(offset, 1.0);
+    float twinkle = 0.72 + 0.28 * sin(phase * 3.0 + h4 * 6.2831853);
+    float dotSize = (0.15 + 0.11 * h4) * twinkle * (0.45 + 0.55 * intensity);
+    centerView.xy += POSITION.xy * dotSize;
+    gl_Position = PROJ * centerView;
+
+    dotUv = POSITION.xy * 2.0;
+    vec3 colCyan = vec3(0.06, 0.94, 1.00);
+    vec3 colViolet = vec3(0.84, 0.28, 1.00);
+    vec3 colGold = vec3(1.00, 0.86, 0.38);
+    vec3 baseCol = mix(colCyan, colViolet, smoothstep(0.18, 0.82, h1));
+    if (tier > 1.5 && h4 > 0.74) {
+        baseCol = mix(baseCol, colGold, 0.62);
+    }
+    swarmColor = vec4(baseCol, intensity * twinkle);
+}

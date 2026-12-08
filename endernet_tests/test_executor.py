@@ -46,7 +46,7 @@ GEAR = ResourceKey.item("minecraft:iron_gear")
 CASING = ResourceKey.item("minecraft:iron_casing")
 
 BASEBAND = "endernet:network_baseband_8"
-CONTROLLER = "endernet:tiny_network_endpoint"
+CONTROLLER = "endernet:tiny_network_controller"
 ENERGY = "endernet:creative_energy_source"
 DRIVER = "endernet:storage_driver"
 CONNECTOR = "endernet:parallel_processor_connector"
@@ -54,7 +54,7 @@ PROCESSOR = "endernet:parallel_processor"
 MEMORY = "endernet:memory_slot"
 TEMPLATE_DEVICE = "endernet:bus_template_io"
 
-DISK = "endernet:database_compressed_tape"
+DISK = "endernet:ssd_mk2"
 
 
 def key(x, y=64, z=0):
@@ -1714,13 +1714,13 @@ class TestAssemblyChamber(OneLevel):
         step.slot = 0
         step.digest = "x"
         step.index = 0
-        step.device_id = "endernet:assemble_chamber"
+        step.device_id = "endernet:assembly_chamber"
         step.op_id = None
         step.inputs = []
         step.execution_id = None
         step.status = StepStatus.WAITING_INPUTS
         # 借一台真的装配仓节点来问那句判定。
-        self.place(key(9, 30), "endernet:assemble_chamber")
+        self.place(key(9, 30), "endernet:assembly_chamber")
         self.server.tick()
         step.node_key = key(9, 30).as_key()
         port, blocker = self.service.executor._port_for(step)

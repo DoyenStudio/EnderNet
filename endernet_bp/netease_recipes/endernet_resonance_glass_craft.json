@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:resonance_glass_craft"
         },
@@ -10,44 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "minecraft:glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:glass",
-                "data": 0
-            },
-            {
-                "item": "minecraft:quartz",
-                "data": 0
-            },
-            {
-                "item": "minecraft:quartz",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "GQG",
+            "DCA",
+            "GQG"
+        ],
+        "key": {
+            "A": {
                 "item": "minecraft:amethyst_shard",
                 "data": 0
             },
-            {
+            "C": {
                 "item": "endernet:resonance_crystal",
                 "data": 0
             },
-            {
+            "D": {
                 "item": "minecraft:dye",
                 "data": 6
+            },
+            "G": {
+                "item": "minecraft:glass",
+                "data": 0
+            },
+            "Q": {
+                "item": "minecraft:quartz",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:resonance_glass",
             "data": 0,

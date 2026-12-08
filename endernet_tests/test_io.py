@@ -96,8 +96,8 @@ DIRT = ResourceKey.item("minecraft:dirt")
 WATER = ResourceKey.fluid("minecraft:water")
 
 BUS = "endernet:bus_item_io"
-INPUT = "endernet:bus_item_input_io"
-OUTPUT_DEVICE = "endernet:bus_item_output_io"
+INPUT = "endernet:bus_item_input"
+OUTPUT_DEVICE = "endernet:bus_item_output"
 TEMPLATE_DEVICE = "endernet:bus_template_io"
 FLUID_BUS = "endernet:bus_fluid_io"
 
@@ -253,12 +253,12 @@ class PortFixture(unittest.TestCase):
 class TestRoleTables(unittest.TestCase):
     def test_every_bus_device_has_a_role(self):
         self.assertEqual(sorted(ROLE_OF), [
-            "endernet:bus_fluid_input_io",
+            "endernet:bus_fluid_input",
             "endernet:bus_fluid_io",
-            "endernet:bus_fluid_output_io",
-            "endernet:bus_item_input_io",
+            "endernet:bus_fluid_output",
+            "endernet:bus_item_input",
             "endernet:bus_item_io",
-            "endernet:bus_item_output_io",
+            "endernet:bus_item_output",
             "endernet:bus_template_io",
         ])
 
@@ -1752,7 +1752,7 @@ class TestTemplatePort(PortFixture):
 
     def test_busy_machine_does_not_redirect_materials_into_assembly_chamber(self):
         self.configure()
-        self.registry.add(self.target_ref, "endernet:assemble_chamber")
+        self.registry.add(self.target_ref, "endernet:assembly_chamber")
         # 装配仓已有另一配方的原料；相同资源仍不能被外部投料叠加。
         self.box.set_slot(0, ContainerEntry(STONE, 1))
         up = neighbor_key(self.state.node_key, "up")
@@ -2108,7 +2108,7 @@ class BootstrapFixture(unittest.TestCase):
         """基带 0..offset，控制器与电源挂在上面，驱动器与接口各占一格。"""
         for x in range(0, offset + 1):
             self.place(key(x), "endernet:network_baseband_8")
-        self.place(key(1, 65), "endernet:tiny_network_endpoint")
+        self.place(key(1, 65), "endernet:tiny_network_controller")
         self.place(key(0, 65), "endernet:creative_energy_source")
         self.place(key(2, 65), "endernet:storage_driver")
         # 驱动器那 10 格：**槽位占用的权威是容器**（2026-10-04）。
@@ -2148,7 +2148,7 @@ class BootstrapFixture(unittest.TestCase):
     def mount_a_disk(self, request_id="mount"):
         return self.submit(
             request_id, self.ref_at(key(2, 65)), "mount",
-            slot=0, model_id="endernet:database_compressed_tape",
+            slot=0, model_id="endernet:ssd_mk2",
         )
 
     def accrue_quota(self, ticks=10 ** 6):
@@ -2606,7 +2606,7 @@ class TestTemplatePortThroughTheMaster(BootstrapFixture):
 
     def test_push_inputs_to_assembly_requires_order_path(self):
         """装配仓必须由带租约的订单推进，裸投料不能绕过租约。"""
-        self.build_network(port_device="endernet:assemble_chamber")
+        self.build_network(port_device="endernet:assembly_chamber")
         state = self.server.patterns.get(key(3))
         self.assertIsNotNone(state, "装配仓也是样板提供者")
         receipt = state.provider_port.push_inputs("exec-1", [(STONE, 1)])

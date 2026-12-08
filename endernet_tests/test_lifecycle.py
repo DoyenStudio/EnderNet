@@ -15,7 +15,7 @@ from endernet.server.runtime.lifecycle import ChangeKind, DeviceLifecycle
 BB8 = "endernet:network_baseband_8"
 BB16 = "endernet:network_baseband_16"
 DRIVER = "endernet:storage_driver"
-TERMINAL = "endernet:common_terminal_panel"
+TERMINAL = "endernet:common_terminal"
 
 
 def key(x, y=64, z=0, dimension=0):
@@ -397,13 +397,13 @@ class TestFacingResolution(LifecycleFixture):
 
     def test_place_resolves_facing_from_world(self):
         lifecycle, world = self._lifecycle_with_facings({key(0).as_key(): "south"})
-        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_endpoint"))
+        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_controller"))
         self.assertEqual(self.registry.get(key(0)).facing, "south")
 
     def test_event_supplied_facing_wins(self):
         lifecycle, world = self._lifecycle_with_facings({key(0).as_key(): "north"})
         lifecycle.handle(
-            NormalizedEvent.place(key(0), "endernet:tiny_network_endpoint", facing="east")
+            NormalizedEvent.place(key(0), "endernet:tiny_network_controller", facing="east")
         )
         self.assertEqual(self.registry.get(key(0)).facing, "east")
         self.assertEqual(world.facing_queries, [], "事件已带朝向时不应再查世界")
@@ -418,7 +418,7 @@ class TestFacingResolution(LifecycleFixture):
                 chunk,
                 block_entities=[
                     {"posX": 1, "posY": 64, "posZ": 2,
-                     "blockName": "endernet:tiny_network_endpoint"}
+                     "blockName": "endernet:tiny_network_controller"}
                 ],
             )
         )
@@ -447,7 +447,7 @@ class TestFacingResolution(LifecycleFixture):
     def test_facing_read_failure_does_not_block_registration(self):
         """读朝向失败只能退化为无方向，不能把设备整个丢掉。"""
         lifecycle, world = self._lifecycle_with_facings({}, facing_raises=True)
-        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_endpoint"))
+        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_controller"))
         record = self.registry.get(key(0))
         self.assertIsNotNone(record, "朝向读取失败不应阻断注册")
         self.assertIsNone(record.facing)
@@ -455,7 +455,7 @@ class TestFacingResolution(LifecycleFixture):
     def test_no_world_adapter_is_tolerated(self):
         """离线场景可以不传 world，此时朝向为 None 而不是报错。"""
         lifecycle = DeviceLifecycle(self.defs, self.registry, self.catalog)
-        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_endpoint"))
+        lifecycle.handle(NormalizedEvent.place(key(0), "endernet:tiny_network_controller"))
         self.assertIsNone(self.registry.get(key(0)).facing)
 
 

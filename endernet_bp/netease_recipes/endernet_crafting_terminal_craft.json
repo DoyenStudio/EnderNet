@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:crafting_terminal_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " D ",
+            "LTA",
+            " M "
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:calculation_chip",
+                "data": 0
+            },
+            "D": {
+                "item": "endernet:display_component",
+                "data": 0
+            },
+            "L": {
+                "item": "endernet:logic_chip",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "T": {
+                "item": "minecraft:crafting_table",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:crafting_terminal",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

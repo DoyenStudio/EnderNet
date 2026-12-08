@@ -1,35 +1,51 @@
 {
-    "endernet:assemble_chamber": {
+    "endernet:anchor_coil_block": {
+        "textures": "endernet:anchor_coil_block_all",
+        "sound": "stone"
+    },
+    "endernet:anchor_spire_cap": {
+        "textures": "endernet:anchor_spire_cap_all",
+        "sound": "stone"
+    },
+    "endernet:assembly_chamber": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:assemble_chamber_front",
+            "north": "endernet:assembly_chamber_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:bus_fluid_input_io": {
-        "textures": "endernet:bus_fluid_input_io_all",
+    "endernet:backbone_matrix_core": {
+        "textures": "endernet:backbone_matrix_core_all",
+        "sound": "stone"
+    },
+    "endernet:baseband_coupling_port": {
+        "textures": "endernet:baseband_coupling_port_all",
+        "sound": "stone"
+    },
+    "endernet:bus_fluid_input": {
+        "textures": "endernet:bus_fluid_input_all",
         "sound": "stone"
     },
     "endernet:bus_fluid_io": {
         "textures": "endernet:bus_fluid_io_all",
         "sound": "stone"
     },
-    "endernet:bus_fluid_output_io": {
-        "textures": "endernet:bus_fluid_output_io_all",
+    "endernet:bus_fluid_output": {
+        "textures": "endernet:bus_fluid_output_all",
         "sound": "stone"
     },
-    "endernet:bus_item_input_io": {
+    "endernet:bus_item_input": {
         "textures": {
-            "up": "endernet:bus_item_input_io_top",
-            "down": "endernet:bus_item_input_io_bottom",
-            "north": "endernet:bus_item_input_io_side",
-            "south": "endernet:bus_item_input_io_side",
-            "east": "endernet:bus_item_input_io_side",
-            "west": "endernet:bus_item_input_io_side"
+            "up": "endernet:bus_item_input_top",
+            "down": "endernet:bus_item_input_bottom",
+            "north": "endernet:bus_item_input_side",
+            "south": "endernet:bus_item_input_side",
+            "east": "endernet:bus_item_input_side",
+            "west": "endernet:bus_item_input_side"
         },
         "sound": "stone"
     },
@@ -37,14 +53,14 @@
         "textures": "endernet:bus_item_io_all",
         "sound": "stone"
     },
-    "endernet:bus_item_output_io": {
+    "endernet:bus_item_output": {
         "textures": {
-            "up": "endernet:bus_item_output_io_top",
-            "down": "endernet:bus_item_output_io_bottom",
-            "north": "endernet:bus_item_output_io_side",
-            "south": "endernet:bus_item_output_io_side",
-            "east": "endernet:bus_item_output_io_side",
-            "west": "endernet:bus_item_output_io_side"
+            "up": "endernet:bus_item_output_top",
+            "down": "endernet:bus_item_output_bottom",
+            "north": "endernet:bus_item_output_side",
+            "south": "endernet:bus_item_output_side",
+            "east": "endernet:bus_item_output_side",
+            "west": "endernet:bus_item_output_side"
         },
         "sound": "stone"
     },
@@ -52,44 +68,56 @@
         "textures": "endernet:bus_template_io_all",
         "sound": "stone"
     },
-    "endernet:common_terminal_panel": {
+    "endernet:chunk_anchor_core": {
+        "textures": "endernet:chunk_anchor_core_all",
+        "sound": "stone"
+    },
+    "endernet:common_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:common_terminal_panel_front",
+            "north": "endernet:common_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:common_terminal_part": {
+    "endernet:common_terminal_panel": {
+        "sound": "stone"
+    },
+    "endernet:crafting_terminal": {
+        "textures": {
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom",
+            "north": "endernet:crafting_terminal_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side"
+        },
         "sound": "stone"
     },
     "endernet:crafting_terminal_panel": {
-        "textures": {
-            "up": "endernet:common_device_top",
-            "down": "endernet:common_device_bottom",
-            "north": "endernet:crafting_terminal_panel_front",
-            "south": "endernet:common_device_side",
-            "east": "endernet:common_device_side",
-            "west": "endernet:common_device_side"
-        },
-        "sound": "stone"
-    },
-    "endernet:crafting_terminal_part": {
         "sound": "stone"
     },
     "endernet:creative_energy_source": {
         "textures": "endernet:creative_energy_source_all",
         "sound": "stone"
     },
-    "endernet:dos_network_endpoint": {
-        "textures": "endernet:dos_network_endpoint_all",
+    "endernet:dense_channel_modem": {
+        "textures": "endernet:dense_channel_modem_all",
+        "sound": "stone"
+    },
+    "endernet:dos_network_controller": {
+        "textures": "endernet:dos_network_controller_all",
         "sound": "stone"
     },
     "endernet:end_resonance_ore": {
         "textures": "endernet:end_resonance_ore_all",
+        "sound": "stone"
+    },
+    "endernet:ender_alloy_frame": {
+        "textures": "endernet:ender_alloy_frame_all",
         "sound": "stone"
     },
     "endernet:ender_cable": {
@@ -109,22 +137,73 @@
             "identifier": "endernet:ender_cable_panels"
         }
     },
+    "endernet:ender_infuser": {
+        "textures": {
+            "north": "endernet:ender_infuser_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side",
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom"
+        },
+        "sound": "stone"
+    },
+    "endernet:ender_network_controller": {
+        "textures": "endernet:ender_network_controller_all",
+        "sound": "stone"
+    },
     "endernet:energy_input_interface": {
         "textures": "endernet:energy_input_interface_all",
         "sound": "stone"
     },
-    "endernet:factoric_terminal_panel": {
+    "endernet:entangled_memory_unit": {
+        "textures": "endernet:entangled_memory_unit_all",
+        "sound": "stone"
+    },
+    "endernet:entangled_parallel_unit": {
+        "textures": "endernet:entangled_parallel_unit_all",
+        "sound": "stone"
+    },
+    "endernet:entropy_annihilation_core": {
+        "textures": "endernet:entropy_annihilation_core_all",
+        "sound": "stone"
+    },
+    "endernet:entropy_reactor_core": {
+        "textures": "endernet:entropy_reactor_core_all",
+        "sound": "stone"
+    },
+    "endernet:factory_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:factoric_terminal_panel_front",
+            "north": "endernet:factory_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:factoric_terminal_part": {
+    "endernet:factory_terminal_panel": {
+        "sound": "stone"
+    },
+    "endernet:gravity_containment_ring": {
+        "textures": "endernet:gravity_containment_ring_all",
+        "sound": "stone"
+    },
+    "endernet:holographic_pattern_vault": {
+        "textures": "endernet:holographic_pattern_vault_all",
+        "sound": "stone"
+    },
+    "endernet:hyper_nanite_core": {
+        "textures": "endernet:hyper_nanite_core_all",
+        "sound": "stone"
+    },
+    "endernet:industrial_matrix_core": {
+        "textures": "endernet:industrial_matrix_core_all",
+        "sound": "stone"
+    },
+    "endernet:mass_intake_port": {
+        "textures": "endernet:mass_intake_port_all",
         "sound": "stone"
     },
     "endernet:memory_slot": {
@@ -133,6 +212,26 @@
             "hand_model_use_client_entity": false,
             "identifier": "endernet:memory_slot_modules"
         }
+    },
+    "endernet:molecular_overclock_unit": {
+        "textures": "endernet:molecular_overclock_unit_all",
+        "sound": "stone"
+    },
+    "endernet:multiblock_io_port": {
+        "textures": "endernet:multiblock_io_port_all",
+        "sound": "stone"
+    },
+    "endernet:multiblock_network_port": {
+        "textures": "endernet:multiblock_network_port_all",
+        "sound": "stone"
+    },
+    "endernet:nanite_swarm_core": {
+        "textures": "endernet:nanite_swarm_core_all",
+        "sound": "stone"
+    },
+    "endernet:nano_matrix_core": {
+        "textures": "endernet:nano_matrix_core_all",
+        "sound": "stone"
     },
     "endernet:network_baseband_16": {
         "textures": "endernet:network_baseband_16_all",
@@ -164,6 +263,54 @@
             "identifier": "endernet:ender_cable_panels"
         }
     },
+    "endernet:proc_charger_core": {
+        "textures": "endernet:proc_charger_core_all",
+        "sound": "stone"
+    },
+    "endernet:proc_fabricator_core": {
+        "textures": "endernet:proc_fabricator_core_all",
+        "sound": "stone"
+    },
+    "endernet:proc_hot_press_core": {
+        "textures": "endernet:proc_hot_press_core_all",
+        "sound": "stone"
+    },
+    "endernet:proc_infuser_core": {
+        "textures": "endernet:proc_infuser_core_all",
+        "sound": "stone"
+    },
+    "endernet:proc_inscriber_core": {
+        "textures": "endernet:proc_inscriber_core_all",
+        "sound": "stone"
+    },
+    "endernet:quantum_cluster_core": {
+        "textures": "endernet:quantum_cluster_core_all",
+        "sound": "stone"
+    },
+    "endernet:quantum_coupler": {
+        "textures": "endernet:quantum_coupler_all",
+        "sound": "stone"
+    },
+    "endernet:quantum_glass": {
+        "textures": "endernet:quantum_glass_all",
+        "sound": "glass"
+    },
+    "endernet:quantum_memory_unit": {
+        "textures": "endernet:quantum_memory_unit_all",
+        "sound": "stone"
+    },
+    "endernet:quantum_parallel_unit": {
+        "textures": "endernet:quantum_parallel_unit_all",
+        "sound": "stone"
+    },
+    "endernet:remote_channel_modem": {
+        "textures": "endernet:remote_channel_modem_all",
+        "sound": "stone"
+    },
+    "endernet:resonance_capacitor_block": {
+        "textures": "endernet:resonance_capacitor_block_all",
+        "sound": "stone"
+    },
     "endernet:resonance_charger": {
         "textures": {
             "north": "endernet:resonance_charger_front",
@@ -175,9 +322,24 @@
         },
         "sound": "stone"
     },
+    "endernet:resonance_fuel_core": {
+        "textures": "endernet:resonance_fuel_core_all",
+        "sound": "stone"
+    },
     "endernet:resonance_generator": {
         "textures": {
             "north": "endernet:resonance_generator_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side",
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom"
+        },
+        "sound": "stone"
+    },
+    "endernet:resonance_hot_press": {
+        "textures": {
+            "north": "endernet:resonance_hot_press_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side",
@@ -195,6 +357,29 @@
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom"
         },
+        "sound": "stone"
+    },
+    "endernet:resonance_medium_fabricator": {
+        "textures": {
+            "north": "endernet:resonance_medium_fabricator_front",
+            "south": "endernet:common_device_side",
+            "east": "endernet:common_device_side",
+            "west": "endernet:common_device_side",
+            "up": "endernet:common_device_top",
+            "down": "endernet:common_device_bottom"
+        },
+        "sound": "stone"
+    },
+    "endernet:routing_accelerator_core": {
+        "textures": "endernet:routing_accelerator_core_all",
+        "sound": "stone"
+    },
+    "endernet:singularity_matter_port": {
+        "textures": "endernet:singularity_matter_port_all",
+        "sound": "stone"
+    },
+    "endernet:singularity_stabilizer_core": {
+        "textures": "endernet:singularity_stabilizer_core_all",
         "sound": "stone"
     },
     "endernet:storage_driver": {
@@ -215,22 +400,22 @@
         },
         "sound": "stone"
     },
-    "endernet:template_terminal_panel": {
+    "endernet:template_terminal": {
         "textures": {
             "up": "endernet:common_device_top",
             "down": "endernet:common_device_bottom",
-            "north": "endernet:template_terminal_panel_front",
+            "north": "endernet:template_terminal_front",
             "south": "endernet:common_device_side",
             "east": "endernet:common_device_side",
             "west": "endernet:common_device_side"
         },
         "sound": "stone"
     },
-    "endernet:template_terminal_part": {
+    "endernet:template_terminal_panel": {
         "sound": "stone"
     },
-    "endernet:tiny_network_endpoint": {
-        "textures": "endernet:tiny_network_endpoint_all",
+    "endernet:tiny_network_controller": {
+        "textures": "endernet:tiny_network_controller_all",
         "sound": "stone"
     },
     "endernet:transcriber": {

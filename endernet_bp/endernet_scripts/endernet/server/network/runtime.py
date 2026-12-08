@@ -31,7 +31,7 @@
 from ...common.protocol import BlockReason, Reason
 from ..persistence import Record
 from .controller import (
-    AccessGrant,  # noqa: F401（供 # type: 注释）
+    AccessGrant,  # noqa: F401 (仅用于 # type: 注释)
     MasterController,
     RequestLedger,
     RunState,
@@ -45,7 +45,7 @@ from .controller import (
 from .node import NetworkNode
 from .services import (
     AssemblyProfile,
-    NetworkService,  # noqa: F401（供 # type: 注释）
+    NetworkService,  # noqa: F401 (仅用于 # type: 注释)
     ServiceFactory,
     ServiceId,
 )
@@ -160,8 +160,9 @@ class NetworkRuntime(object):
         repository=None,
         emit=None,
         recovery_gate=None,
+        wireless_resolver=None,
     ):
-        # type: (str, object, object, object, object, object, ServiceFactory, str, object, object, object, object, object, object) -> None
+        # type: (str, object, object, object, object, object, ServiceFactory, str, object, object, object, object, object, object, object) -> None
         self.component_id = component_id
         self.definitions = definitions
         self.registry = registry
@@ -173,11 +174,8 @@ class NetworkRuntime(object):
         self.ledger_policy = ledger_policy
         self.session_check = session_check
         self.repository = repository
-        #: 分阶段恢复的闸门（12-05）。**在闸门开放之前不开放业务**：
-        #: `open_if_ready` 会因此拒绝开启，主控停在恢复中，于是包括设备
-        #: 发起的命令在内的所有存取都被准入链拒掉。默认 `None` = 无闸门
-        #: （离线测试与没有存档的装配零差异）。
         self.recovery_gate = recovery_gate
+        self._wireless_resolver = wireless_resolver
 
         #: **本运行时私有**的服务集合。工厂为每次创建调用一次，
         #: 因此两个独立网络绝不共享服务实例（验收 #4）。
@@ -356,6 +354,7 @@ class NetworkRuntime(object):
             policy=self.policy,
             ledger=RequestLedger(self.ledger_policy),
             session_check=self.session_check,
+            wireless_resolver=self._wireless_resolver,
         )
         # 新绑定的主控先进入恢复中：它的存档还没读回来（12 落地后由恢复
         # 流程结束这一步）。本次没有存档可读，因此在开放业务时立即完成。
@@ -741,6 +740,8 @@ class RuntimeManager(object):
         repository=None,
         scheduler_policy=None,
         recovery_gate=None,
+        status_postprocess=None,
+        wireless_resolver=None,
     ):
         # type: (...) -> None
         self.definitions = definitions
@@ -755,6 +756,9 @@ class RuntimeManager(object):
         self.repository = repository
         #: 分阶段恢复的闸门（12-05）。原样下发给每个运行时。
         self.recovery_gate = recovery_gate
+        #: 可选设备状态后处理钩子（用于把多方块网络端口的真实归属/成型/在线态同步进通用设备状态）。
+        self.status_postprocess = status_postprocess
+        self._wireless_resolver = wireless_resolver
 
         self._runtimes = {}
         self._listeners = []
@@ -878,6 +882,7 @@ class RuntimeManager(object):
             repository=self.repository,
             emit=self._buffer_change,
             recovery_gate=self.recovery_gate,
+            wireless_resolver=self._wireless_resolver,
         )
         runtime._notify(RuntimeChange.CREATED)
         return runtime
@@ -914,6 +919,10 @@ class RuntimeManager(object):
         """
         if ref is None:
             return None
+        if self._wireless_resolver is not None:
+            resolved = self._wireless_resolver(ref)
+            if resolved is not None:
+                return self.runtime_of(resolved[0].node_key)
         return self.runtime_of(ref.node_key)
 
     def device_status(self, ref):
@@ -921,19 +930,25 @@ class RuntimeManager(object):
         """只读设备状态。没有运行时（分量不存在）时也给一份结论。"""
         runtime = self.runtime_for(ref)
         if runtime is not None:
-            return runtime.device_status(ref)
-        return compose_device_status(
-            ref,
-            self.definitions,
-            self.registry,
-            self.catalog,
-            self.topology,
-            self.admission,
-            services=None,
-            profile=self.profile,
-            policy=self.admission.policy,
-            master=None,
-        )
+            status = runtime.device_status(ref)
+        else:
+            status = compose_device_status(
+                ref,
+                self.definitions,
+                self.registry,
+                self.catalog,
+                self.topology,
+                self.admission,
+                services=None,
+                profile=self.profile,
+                policy=self.admission.policy,
+                master=None,
+            )
+        if self.status_postprocess is not None:
+            refined = self.status_postprocess(ref, status)
+            if refined is not None:
+                return refined
+        return status
 
     def add_listener(self, listener):
         # type: (object) -> None

@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:resonance_capacitor_block_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "ACA",
+            "SFS",
+            "ACA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "F": {
+                "item": "endernet:ender_alloy_frame",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:resonance_stabilizer_crystal",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:resonance_capacitor_block",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

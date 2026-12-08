@@ -41,8 +41,8 @@ MSG_PREVIEW_CHUNK = "preview_chunk"
 
 #: 状态说明的兜底文案。
 DETAIL_IDLE = ""
-DETAIL_LOADING = u"正在计算订单所需的原料"
-DETAIL_FAILED = u"这次预览没能算出一份完整的计划，请重新预览"
+DETAIL_LOADING = u"正在计算原料..."
+DETAIL_FAILED = u"规划失败，请重新预览"
 
 
 # -- 绑定名 ---------------------------------------------------------------

@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:network_wrench_craft"
         },
@@ -10,24 +10,21 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "I I",
+            " C ",
+            " I "
+        ],
+        "key": {
+            "C": {
                 "item": "endernet:resonance_crystal",
                 "data": 0
+            },
+            "I": {
+                "item": "minecraft:iron_ingot",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:network_wrench",
             "data": 0,

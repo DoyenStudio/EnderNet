@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:parallel_processor_craft"
         },
@@ -10,32 +10,33 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:reinforced_end_casing",
-                "data": 0
-            },
-            {
+        "pattern": [
+            "CPC",
+            "AMA",
+            "CXC"
+        ],
+        "key": {
+            "A": {
                 "item": "endernet:calculation_chip",
                 "data": 0
             },
-            {
-                "item": "endernet:calculation_chip",
-                "data": 0
-            },
-            {
-                "item": "endernet:engineering_chip",
-                "data": 0
-            },
-            {
+            "C": {
                 "item": "endernet:charged_resonance_crystal",
                 "data": 0
             },
-            {
-                "item": "endernet:charged_resonance_crystal",
+            "M": {
+                "item": "endernet:reinforced_casing",
+                "data": 0
+            },
+            "P": {
+                "item": "endernet:processing_core",
+                "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
                 "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:parallel_processor",
             "data": 0,

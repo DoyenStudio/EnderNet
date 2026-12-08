@@ -43,8 +43,16 @@ from ....common.protocol import (
     TransferStatus,
 )
 from ....common.resources.key import ResourceKey, _require_count
-from ...adapters.containers import ContainerAdapter
+from ...storage.contracts import ContainerAdapter
 from ...persistence.terminals import instance_key, row_key, saved_row
+
+def _slot_key(entry):
+    return entry[0]
+
+
+def _slot_count(entry):
+    return entry[1]
+
 
 #: 网格自身的存档版本。形状变了就加一，恢复时按它决定读还是跳过。
 WORKBENCH_SCHEMA_VERSION = 1
@@ -212,8 +220,8 @@ class WorkbenchGrid(object):
         # type: (ResourceKey) -> int
         total = 0
         for entry in self.slots:
-            if entry is not None and entry[0] == resource_key:
-                total += entry[1]
+            if entry is not None and _slot_key(entry) == resource_key:
+                total += _slot_count(entry)
         return total
 
     def cells(self):
@@ -229,7 +237,8 @@ class WorkbenchGrid(object):
             if entry is None:
                 result.append(None)
             else:
-                result.append((entry[0].name, entry[0].aux, entry[1]))
+                key = _slot_key(entry)
+                result.append((key.name, key.aux, _slot_count(entry)))
         return tuple(result)
 
     # -- 写 ------------------------------------------------------------
@@ -288,17 +297,18 @@ class WorkbenchGrid(object):
 
     def to_dict(self):
         # type: () -> dict
+        slot_rows = []
+        for entry in self.slots:
+            if entry is None:
+                slot_rows.append(None)
+            else:
+                slot_rows.append({"key": _slot_key(entry).to_dict(), "count": _slot_count(entry)})
         return {
             "schema_version": WORKBENCH_SCHEMA_VERSION,
             "revision": self.revision,
             "recipe": self.recipe,
             "recipe_output": self.recipe_output,
-            "slots": [
-                None if entry is None else {
-                    "key": entry[0].to_dict(), "count": entry[1],
-                }
-                for entry in self.slots
-            ],
+            "slots": slot_rows,
         }
 
     @classmethod
@@ -340,8 +350,7 @@ class WorkbenchStore(object):
         #: 根本没有九宫格」和「它的九宫格是空的」在界面上是两回事。
         #: 为 `None` 时不设限（离线夹具与测试直接用它）。
         self._accepts = accepts
-        if key_of is not None:
-            self._key_of = key_of
+        self._key_of = key_of if key_of is not None else self._default_key_of
         #: 活着的设备。
         self._grids = {}
         #: **被拆掉／注销的设备，格子连同里面的东西一起留着。**
@@ -352,7 +361,7 @@ class WorkbenchStore(object):
     # -- 取 ------------------------------------------------------------
 
     @staticmethod
-    def _key_of(ref):
+    def _default_key_of(ref):
         node_key = getattr(ref, "node_key", None)
         if node_key is None:
             raise ValueError("工作台需要一个设备实例身份（DeviceRef）")

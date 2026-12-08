@@ -11,7 +11,19 @@
                         "minecraft:cardinal_direction"
                     ],
                     "y_rotation_offset": 180.0
+                },
+                "minecraft:placement_position": {
+                    "enabled_states": [
+                        "minecraft:block_face",
+                        "minecraft:vertical_half"
+                    ]
                 }
+            },
+            "states": {
+                "endernet:status": [
+                    0,
+                    1
+                ]
             }
         },
         "components": {
@@ -27,6 +39,18 @@
                 "identifier": "minecraft:geometry.full_block"
             },
             "minecraft:material_instances": {
+                "*": {
+                    "texture": "endernet:common_device_side",
+                    "render_method": "opaque"
+                },
+                "up": {
+                    "texture": "endernet:common_device_top",
+                    "render_method": "opaque"
+                },
+                "down": {
+                    "texture": "endernet:common_device_bottom",
+                    "render_method": "opaque"
+                },
                 "north": {
                     "texture": "endernet:resonance_inscriber_front",
                     "render_method": "opaque"
@@ -42,14 +66,6 @@
                 "west": {
                     "texture": "endernet:common_device_side",
                     "render_method": "opaque"
-                },
-                "up": {
-                    "texture": "endernet:common_device_top",
-                    "render_method": "opaque"
-                },
-                "down": {
-                    "texture": "endernet:common_device_bottom",
-                    "render_method": "opaque"
                 }
             },
             "netease:block_entity": {
@@ -64,7 +80,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7粉碎、压印和封装：32 FE/t，每次 4 秒。"
+                "value": "\n§7粉碎、压印与封装（32 EN/t）"
             }
         },
         "permutations": [
@@ -113,6 +129,41 @@
                             90,
                             0
                         ]
+                    }
+                }
+            },
+            {
+                "condition": "q.block_state('endernet:status') == 0 && !(q.block_state('minecraft:block_face') == 'down' && q.block_state('minecraft:vertical_half') == 'bottom')",
+                "components": {
+                    "minecraft:material_instances": {
+                        "*": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_side_offline"
+                        },
+                        "down": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_bottom_offline"
+                        },
+                        "east": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_side_offline"
+                        },
+                        "north": {
+                            "render_method": "opaque",
+                            "texture": "endernet:resonance_inscriber_front_offline"
+                        },
+                        "south": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_side_offline"
+                        },
+                        "up": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_top_offline"
+                        },
+                        "west": {
+                            "render_method": "opaque",
+                            "texture": "endernet:common_device_side_offline"
+                        }
                     }
                 }
             }

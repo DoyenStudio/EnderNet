@@ -22,10 +22,10 @@ class TestAssembly(ReturnsFixture):
     def test_factory_item_in_crafting_mode_is_indexed_and_accepted_in_all_pattern_slots(self):
         pattern = self.patterns[10]
         item = self.server.patterns.template_item(pattern)
-        self.assertEqual(item["newItemName"], "endernet:factorical_template")
+        self.assertEqual(item["newItemName"], "endernet:encoded_template")
         for slot in range(10, 19):
             self.assertTrue(self.server.patterns.accepts_put(
-                "endernet:assemble_chamber", item["newItemName"], slot, item))
+                "endernet:assembly_chamber", item["newItemName"], slot, item))
             self.port_box.write_slot(slot, item)
         self.server.patterns.refresh(self.ref_at(PORT_KEY), force=True)
         state = self.server.patterns.get_by_ref(self.ref_at(PORT_KEY))
@@ -39,17 +39,17 @@ class TestAssembly(ReturnsFixture):
         factory = store.template_item(PatternDefinition(
             MODE_FACTORY, [PatternStack(IRON, 2)], [PatternStack(BLOCK, 1)]))
         for slot in (10, 18):
-            for item in (factory, {"newItemName": "endernet:factorical_template"},
-                         {"newItemName": "endernet:factorical_template", "userData": {}},
+            for item in (factory, {"newItemName": "endernet:encoded_template"},
+                         {"newItemName": "endernet:encoded_template", "userData": {}},
                          {"newItemName": "endernet:crafting_template"},
                          {"newItemName": "minecraft:stone"}):
                 self.assertFalse(store.accepts_put(
-                    "endernet:assemble_chamber", item["newItemName"], slot, item))
+                    "endernet:assembly_chamber", item["newItemName"], slot, item))
         for slot in range(10):
             self.assertFalse(store.accepts_put(
-                "endernet:assemble_chamber", crafting["newItemName"], slot, crafting))
+                "endernet:assembly_chamber", crafting["newItemName"], slot, crafting))
             self.assertTrue(store.accepts_put(
-                "endernet:assemble_chamber", "minecraft:stone", slot))
+                "endernet:assembly_chamber", "minecraft:stone", slot))
         self.port_box.write_slot(18, factory)
         # 原料／输出中的样板不能被索引为配方提供者。
         self.port_box.write_slot(0, crafting)
@@ -159,9 +159,9 @@ class TestAssembly(ReturnsFixture):
         self.drive_until(lambda: bool(self.server.patterns.assembly.leases))
         self.service.executor.pause(self.current().order_id)
         previous = self.ref_at(PORT_KEY)
-        self.server.push(NormalizedEvent.remove(PORT_KEY, "endernet:assemble_chamber"))
+        self.server.push(NormalizedEvent.remove(PORT_KEY, "endernet:assembly_chamber"))
         self.server.tick()
-        self.place(PORT_KEY, "endernet:assemble_chamber")
+        self.place(PORT_KEY, "endernet:assembly_chamber")
         self.server.tick()
         self.assertFalse(previous.matches(self.ref_at(PORT_KEY)))
         self.assertEqual(self.energy_member(PORT_KEY).state, "idle")
@@ -171,7 +171,7 @@ class TestAssembly(ReturnsFixture):
     def test_processor_energy_is_scoped_to_its_network(self):
         # 第二张独立网络只提供槽位，不接订单；第一张的租约不能点亮它。
         self.place(key(30), "endernet:network_baseband_8")
-        self.place(key(30, 65), "endernet:tiny_network_endpoint")
+        self.place(key(30, 65), "endernet:tiny_network_controller")
         self.place(key(30, 64, 1), CONNECTOR)
         self.place(key(30, 64, 2), PROCESSOR)
         self.server.tick()
@@ -183,7 +183,7 @@ class TestAssembly(ReturnsFixture):
 
     def place(self, node_key, device_id):
         if device_id == TEMPLATE_DEVICE:
-            device_id = "endernet:assemble_chamber"
+            device_id = "endernet:assembly_chamber"
         return ReturnsFixture.place(self, node_key, device_id)
 
     def build_network(self):
@@ -419,9 +419,9 @@ class TestAssembly(ReturnsFixture):
         self.seed(IRON, 2)
         self.submit_order()
         self.drive_until(lambda: slot_read(self.port_box, 4)["count"] == 2)
-        self.server.push(NormalizedEvent.remove(PORT_KEY, "endernet:assemble_chamber"))
+        self.server.push(NormalizedEvent.remove(PORT_KEY, "endernet:assembly_chamber"))
         self.server.tick()
-        self.place(PORT_KEY, "endernet:assemble_chamber")
+        self.place(PORT_KEY, "endernet:assembly_chamber")
         self.ticks()
         self.assertEqual(slot_read(self.port_box, 4)["count"], 2)
         self.assertEqual(self.stored(BLOCK), 0)

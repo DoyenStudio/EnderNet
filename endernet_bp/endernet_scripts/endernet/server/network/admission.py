@@ -29,6 +29,7 @@ R02 的「基带负载域」。拓扑（`topology.py`）给出**结构**——�
    （`topology.TunnelSegment`）的消费者，除了逐段核容量，还要这条隧道进出两端都「接通」——
    那一端正面对着它的隧道面板里，至少一块自己获准了带宽、而且宿主网络能运行（问
    `set_tunnels` 给的隧道服务 `endpoints_at`）。不满足就拒绝，原因 `TUNNEL_OFFLINE`，占用照算。
+   接通还要所在网络的控制器档位够得上隧道（2026-11-18：P2P 隧道要 3 档，小型控制器下不通）。
    隧道面板自己的线路经过隧道（嵌套）一律拒绝，原因 `TUNNEL_NESTED`；因此隧道面板的结论
    从不依赖别的隧道，刷新时先算它们、再算其余消费者，不会循环。隧道面板的「接通」变了，
    这一组隧道段所在线路上的设备随即重算。
@@ -44,10 +45,13 @@ R02 的「基带负载域」。拓扑（`topology.py`）给出**结构**——�
 
 from ...common.definitions import (
     CATEGORY_BASEBAND,
+    CATEGORY_BASEBAND_COUPLER,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
     CATEGORY_WIRELESS,
     PART_KIND_TUNNEL,
+    REMOTE_MODEM_IDS,
+    TUNNEL_PART_ID,
     UNCONFIGURED,
 )
 from ...common.identity import PartKey, is_part_ref
@@ -102,12 +106,15 @@ NON_CONSUMER_ROLES = {
     CATEGORY_CABLE: BandwidthRole.CARRIER,
     CATEGORY_WIRELESS: BandwidthRole.CARRIER,
     CATEGORY_CONTROLLER: BandwidthRole.CORE,
+    CATEGORY_BASEBAND_COUPLER: BandwidthRole.CORE,
 }
 
 
 def role_of(definitions, device_id):
     # type: (object, str) -> str
     """判定的唯一入口。"""
+    if device_id in REMOTE_MODEM_IDS:
+        return BandwidthRole.CARRIER
     definition = definitions.get(device_id)
     role = NON_CONSUMER_ROLES.get(definition.category)
     if role is not None:
@@ -356,15 +363,17 @@ class LineAdmission(object):
     def tightest(self, key):
         # type: (object) -> Segment
         """这台设备路径上余量最小的一段（同等余量取离设备近的）。"""
-        best = None
+        best_headroom = None
+        best_segment = None
         for segment_id in self.paths.get(key, ()):
             capacity = self.capacity.get(segment_id, UNCONFIGURED)
             if capacity is UNCONFIGURED:
                 continue
             headroom = capacity - self.used.get(segment_id, 0)
-            if best is None or headroom < best[0]:
-                best = (headroom, segment_id)
-        return self.segment(best[1]) if best is not None else None
+            if best_headroom is None or headroom < best_headroom:
+                best_headroom = headroom
+                best_segment = segment_id
+        return self.segment(best_segment) if best_segment is not None else None
 
     @property
     def used_quarters(self):
@@ -1041,6 +1050,51 @@ class AdmissionService(object):
             return "网络刷新中"
         if not component.is_runnable():
             return "所在网络离线"
+        need = self.definitions.get(TUNNEL_PART_ID).min_controller_tier
+        tier = self._controller_tier(snapshot, part_key)
+        if tier is not None and tier < need:
+            return "需%s" % (self.definitions.controller_label_for(need),)
+        return None
+
+    def _controller_tier(self, snapshot, key):
+        # type: (object, object) -> object
+        """这一格所在网络的主控档位；没有唯一主控时为 None（那种网络本来就不能运行）。"""
+        component = snapshot.component_of(key)
+        master = component.master_candidate if component is not None else None
+        # 分量里记的是主控的 `DeviceRef`
+        record = self.registry.get(getattr(master, "node_key", master)) if master is not None else None
+        if record is None or not self.definitions.has(record.device_id):
+            return None
+        return self.definitions.get(record.device_id).controller_tier
+
+    def _carrier_block(self, snapshot, key, path):
+        # type: (object, object, tuple) -> object
+        """线路经过主控档位够不上的载体（无线连接器）时不准入：控制器不支持的设备不替别人连线。
+
+        无线配对是拓扑的远程连边，结构上照样连成一张网；与隧道一样在准入这一层把关。
+        """
+        tier = None
+        for item in path:
+            if isinstance(item, TunnelSegment):
+                continue
+            at = _host_of(item)
+            record = self.registry.get(at)
+            if record is None or not self.definitions.has(record.device_id):
+                continue
+            definition = self.definitions.get(record.device_id)
+            if definition.min_controller_tier <= 1:
+                continue
+            if tier is None:
+                tier = self._controller_tier(snapshot, key)
+                if tier is None:
+                    return None
+            if definition.min_controller_tier > tier:
+                return BlockReason(
+                    Reason.CONTROLLER_DOES_NOT_SERVE,
+                    "%s (%d, %d, %d) 需%s及以上" % (
+                        definition.label, at.x, at.y, at.z,
+                        self.definitions.controller_label_for(definition.min_controller_tier)),
+                )
         return None
 
     def _front_problem(self, snapshot, via, front):
@@ -1073,7 +1127,7 @@ class AdmissionService(object):
             return None
         if _is_part(key) and self.definitions.part_kind_of(device_id) == PART_KIND_TUNNEL:
             return BlockReason(
-                Reason.TUNNEL_NESTED, "P2P 隧道不能嵌套（频率 #%s）" % (segments[0][1].via,))
+                Reason.TUNNEL_NESTED, "P2P 隧道禁止嵌套（#%s）" % (segments[0][1].via,))
         for index, segment_id in segments:
             exit_front = path[index - 1] if index > 0 else key
             entry_front = path[index + 1]
@@ -1086,7 +1140,7 @@ class AdmissionService(object):
                 at = part_key.node_key if part_key is not None else front
                 return BlockReason(
                     Reason.TUNNEL_OFFLINE,
-                    "P2P 隧道（频率 #%s）未接通：(%d, %d, %d) %s"
+                    "P2P #%s 未接通：(%d, %d, %d) %s"
                     % (segment_id.via, at.x, at.y, at.z, problem),
                 )
         return None
@@ -1125,18 +1179,18 @@ class AdmissionService(object):
         if record is None:
             return self._unknown(
                 key, None, BandwidthRole.UNKNOWN,
-                [BlockReason(Reason.DEVICE_GONE, "设备已被拆除，请重新打开界面")],
+                [BlockReason(Reason.DEVICE_GONE, "设备已拆除")],
             )
         device_id = self._device_id_of(snapshot, key, record)
         if device_id is None:
             if snapshot.is_pending(key):
                 return self._unknown(
                     key, record, BandwidthRole.UNKNOWN,
-                    [BlockReason(Reason.REBUILDING, "网络正在刷新，请稍候")],
+                    [BlockReason(Reason.REBUILDING, "网络刷新中")],
                 )
             return self._unknown(
                 key, record, BandwidthRole.UNKNOWN,
-                [BlockReason(Reason.DEVICE_GONE, "面板已被拆下，请重新打开界面")],
+                [BlockReason(Reason.DEVICE_GONE, "面板已拆除")],
             )
 
         role = role_of(self.definitions, device_id)
@@ -1148,7 +1202,7 @@ class AdmissionService(object):
         if snapshot.is_pending(key):
             return self._unknown(
                 key, record, role,
-                [BlockReason(Reason.REBUILDING, "网络正在刷新，请稍候")],
+                [BlockReason(Reason.REBUILDING, "网络刷新中")],
                 device_id=device_id, domain_ids=domain_ids, demand=demand,
             )
 
@@ -1161,7 +1215,7 @@ class AdmissionService(object):
                 reasons=[
                     BlockReason(
                         Reason.NO_BANDWIDTH_PATH,
-                        "该设备没有经光缆或其他设备连到网络基带",
+                        "未连接到网络基带",
                     )
                 ],
             )
@@ -1172,7 +1226,7 @@ class AdmissionService(object):
             return self._group_member_result(snapshot, key, record, device_id, node)
         group_size = tree.group_size(key) if tree is not None else 0
         group_notes = (
-            ["处理器组共 %d 台，整组只算一次带宽（同 AE2 合成 CPU）" % (group_size,)]
+            ["处理器组共 %d 台，整组共享带宽" % (group_size,)]
             if group_size > 1
             else []
         )
@@ -1182,7 +1236,7 @@ class AdmissionService(object):
         if root_id in self._jobs or decision is None or state.refs.get(key) != record.ref:
             return self._unknown(
                 key, record, role,
-                [BlockReason(Reason.BANDWIDTH_UNKNOWN, "带宽计算中，请稍候")],
+                [BlockReason(Reason.BANDWIDTH_UNKNOWN, "带宽计算中")],
                 device_id=device_id, domain_ids=(root_id,), demand=demand,
             )
 
@@ -1196,7 +1250,7 @@ class AdmissionService(object):
                 segment=state.tightest(key),
                 version=self.version,
                 reasons=[BlockReason(Reason.DEFINITION_UNCONFIGURED, "带宽状态未知")],
-                notes=["该设备的占用未计入线路负载，线路占用是已知部分的下界"] + group_notes,
+                notes=["设备带宽未计入负载"] + group_notes,
             )
         if decision == _UNKNOWN:
             return self._unknown(
@@ -1209,7 +1263,9 @@ class AdmissionService(object):
             tight = state.tightest(key)
             granted_demand = state.demand.get(key, demand)
             notes = list(group_notes)
-            blocked = self._tunnel_block(snapshot, key, device_id, state.paths.get(key, ()))
+            path = state.paths.get(key, ())
+            blocked = (self._tunnel_block(snapshot, key, device_id, path)
+                       or self._carrier_block(snapshot, key, path))
             if blocked is not None:
                 # 线路上的占用照算（判定没有变），只是隧道没接通，这台设备不准入
                 return AdmissionResult(
@@ -1226,7 +1282,7 @@ class AdmissionService(object):
                 ok = self.policy.saturation_ok(True, tight.used_quarters, tight.capacity_quarters)
                 if tight.is_full():
                     # 恰好满载：按 R13 的建议口径仍然是 OK，这里只做辅助说明。
-                    notes.append("所在线路已满载（%s），本设备为已获准设备" % (tight.text(),))
+                    notes.append("线路已满载（%s），本机正常在线" % (tight.text(),))
             return AdmissionResult(
                 key, record.ref, device_id, BandwidthRole.CONSUMER,
                 BandwidthState.GRANTED, ok, granted_demand, granted_demand,
@@ -1244,14 +1300,14 @@ class AdmissionService(object):
             reasons = [
                 BlockReason(
                     Reason.BANDWIDTH_DEMAND_EXCEEDS_LINE,
-                    "这台设备需要 %s u，超过所在线路一段的容量：%s"
+                    "需要 %s u，超出线路容量（%s）"
                     % (_u_text(denied_demand), bottleneck.text()),
                 )
             ]
         else:
-            detail = "所在线路已满：%s" % (bottleneck.text(),)
+            detail = "线路已满（%s）" % (bottleneck.text(),)
             if not bottleneck.is_full():
-                detail += "，本设备需要 %s u" % (_u_text(denied_demand),)
+                detail += "，需 %s u" % (_u_text(denied_demand),)
             reasons = [BlockReason(Reason.BANDWIDTH_LINE_FULL, detail)]
         return AdmissionResult(
             key, record.ref, device_id, BandwidthRole.CONSUMER,
@@ -1275,7 +1331,7 @@ class AdmissionService(object):
             version=self.version,
             reasons=lead.reasons,
             notes=[
-                "处理器组整组只算一次带宽（同 AE2 合成 CPU），由 (%d, %d, %d) 那台代表计入"
+                "处理器组共享带宽，由 (%d, %d, %d) 计入"
                 % (node.group.x, node.group.y, node.group.z)
             ],
         )
@@ -1284,9 +1340,9 @@ class AdmissionService(object):
         # type: (object, object, str, str, tuple) -> AdmissionResult
         """载体与核心不需要带宽，结论恒为满足。"""
         note = (
-            "%s是载体，不参与带宽准入" % (self._label_of(device_id),)
+            "%s不占带宽" % (self._label_of(device_id),)
             if role == BandwidthRole.CARRIER
-            else "控制器是网络核心，不占用带宽"
+            else "控制器不占带宽"
         )
         return AdmissionResult(
             key, record.ref, device_id, role,
@@ -1350,6 +1406,9 @@ class AdmissionService(object):
             return spec.demand_quarters()
         disks = int(record.config.get("disk_count", 0) or 0)
         memories = int(record.config.get("memory_count", 0) or 0)
+        multiblock_q = record.config.get("multiblock_demand_quarters")
+        if multiblock_q is not None:
+            return max(0, int(multiblock_q))
         return spec.demand_quarters(disks, memories)
 
     def _judged(self, key, tree):
@@ -1432,6 +1491,14 @@ class AdmissionService(object):
         if root_id in self._jobs:
             return None
         return self._lines.get(root_id)
+
+    def root_used_quarters(self, root_id):
+        # type: (str) -> int
+        """查询某条线路根当前已分配的总占用（四分之一 u）；不存在或计算中返回 0。"""
+        state = self.line(root_id)
+        if state is None:
+            return 0
+        return int(state.used.get(root_id, 0) or 0)
 
     def lines(self):
         # type: () -> dict

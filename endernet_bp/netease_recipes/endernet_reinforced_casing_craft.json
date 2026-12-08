@@ -1,0 +1,42 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:reinforced_casing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "ECE",
+            "SMS",
+            "ECE"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "E": {
+                "item": "endernet:ender_steel_ingot",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "S": {
+                "item": "endernet:silicon_plate",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:reinforced_casing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

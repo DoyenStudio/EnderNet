@@ -57,6 +57,17 @@ class DeviceStatusBindingsMixin(object):
     #: `DeviceStatusModel` 或 `None`。给安全值的那几条都先判它。
     status = None
 
+    def _notify_status_changed(self):
+        # type: () -> None
+        """状态或详情弹窗显隐变化后立即刷新界面绑定（无仪表的代理屏不会走 `_render_info`）。"""
+        flush = getattr(self, "_flush_screen", None)
+        if callable(flush):
+            flush()
+            return
+        screen_node = getattr(self, "_screen_node", None)
+        if screen_node is not None:
+            screen_node.UpdateScreen(True)
+
     def _make_status_handler(self, client):
         # type: (object) -> object
         """只更新创建回调时的状态模型，拒绝失效会话与旧屏的迟到响应。
@@ -77,12 +88,14 @@ class DeviceStatusBindingsMixin(object):
                     status.mark_offline(({
                         "code": message.code, "detail": message.detail,
                     },))
+                    self._notify_status_changed()
                 return
             if message.kind != MSG_DEVICE_STATUS:
                 return
             if not client.has_session() or envelope.session_id != client.session_id:
                 return
-            status.apply(message)
+            if status.apply(message):
+                self._notify_status_changed()
 
         return on_status_message
 
@@ -169,6 +182,7 @@ class DeviceStatusBindingsMixin(object):
         """点状态栏弹出详情。**幂等**：连点只是重复设为显示，开不出第二个。"""
         if self.status is not None:
             self.status.open_popup()
+            self._notify_status_changed()
 
     @Binder.binding(Binder.BF_ButtonClickUp, device_status.CLOSE_BINDING)
     def OnDeviceStatusClose(self, params=None):
@@ -176,3 +190,4 @@ class DeviceStatusBindingsMixin(object):
         """只收起详情，**不关原设备界面**。"""
         if self.status is not None:
             self.status.close_popup()
+            self._notify_status_changed()

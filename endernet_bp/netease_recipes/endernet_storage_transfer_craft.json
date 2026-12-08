@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:storage_transfer_craft"
         },
@@ -10,42 +10,36 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
-                "item": "endernet:end_casing",
+        "pattern": [
+            "HPH",
+            "IMI",
+            "LXL"
+        ],
+        "key": {
+            "H": {
+                "item": "minecraft:chest"
+            },
+            "I": {
+                "item": "endernet:interface_core",
                 "data": 0
             },
-            {
-                "item": "minecraft:chest"
-            },
-            {
-                "item": "minecraft:chest"
-            },
-            {
+            "L": {
                 "item": "endernet:logic_chip",
                 "data": 0
             },
-            {
-                "item": "endernet:logic_chip",
+            "M": {
+                "item": "endernet:reinforced_casing",
                 "data": 0
             },
-            {
-                "item": "endernet:convergence_core",
-                "data": 0
-            },
-            {
-                "item": "endernet:convergence_core",
-                "data": 0
-            },
-            {
-                "item": "endernet:calculation_chip",
-                "data": 0
-            },
-            {
+            "P": {
                 "item": "minecraft:hopper",
                 "data": 0
+            },
+            "X": {
+                "item": "endernet:resonance_matrix",
+                "data": 0
             }
-        ],
+        },
         "result": {
             "item": "endernet:storage_transfer",
             "data": 0,

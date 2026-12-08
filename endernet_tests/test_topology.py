@@ -42,10 +42,10 @@ from endernet.server.runtime.lifecycle import ChangeKind, LifecycleChange
 BB8 = "endernet:network_baseband_8"
 BB16 = "endernet:network_baseband_16"
 BB32 = "endernet:network_baseband_32"
-TINY = "endernet:tiny_network_endpoint"
-DOS = "endernet:dos_network_endpoint"
+TINY = "endernet:tiny_network_controller"
+DOS = "endernet:dos_network_controller"
 DRIVER = "endernet:storage_driver"
-TERM = "endernet:common_terminal_panel"
+TERM = "endernet:common_terminal"
 BUS = "endernet:bus_item_io"
 CONNECTOR = "endernet:parallel_processor_connector"
 PROCESSOR = "endernet:parallel_processor"
@@ -53,7 +53,7 @@ MEMORY = "endernet:memory_slot"
 GLASS = "endernet:ender_glass_cable"
 CABLE16 = "endernet:ender_cable"
 DENSE = "endernet:ender_dense_cable"
-TERM_PART = "endernet:common_terminal_part"
+TERM_PART = "endernet:common_terminal_panel"
 
 
 def key(x, y=64, z=0, dimension=0):
@@ -785,7 +785,7 @@ class TestBasebandCore(NetworkFixture):
             self.assertEqual(component.baseband_state, BasebandState.TOO_LARGE, axis)
             self.assertFalse(component.is_runnable(), axis)
             self.assertIn(
-                (Reason.BASEBAND_TOO_LARGE, "网络基带超出 7×7×7 的范围"),
+                (Reason.BASEBAND_TOO_LARGE, "基带超出 7×7×7 限制"),
                 self.codes_and_texts(component),
             )
             self.assertEqual(max(component.core.span), CORE_MAX_SPAN + 1)
@@ -814,7 +814,7 @@ class TestBasebandCore(NetworkFixture):
         self.assertEqual(component.baseband_state, BasebandState.CROSS)
         self.assertEqual(component.core.crosses, (center,))
         self.assertIn(
-            (Reason.BASEBAND_CROSS, "网络基带不能摆成十字形"), self.codes_and_texts(component)
+            (Reason.BASEBAND_CROSS, "基带不可摆成十字形"), self.codes_and_texts(component)
         )
         self.assertFalse(component.is_runnable())
 
@@ -835,7 +835,7 @@ class TestBasebandCore(NetworkFixture):
         self.assertEqual(component.baseband_state, BasebandState.SPLIT)
         self.assertEqual(component.core.groups, 2)
         self.assertIn(
-            (Reason.BASEBAND_SPLIT, "网络里有多组互不相连的网络基带"),
+            (Reason.BASEBAND_SPLIT, "存在多组分离的基带"),
             self.codes_and_texts(component),
         )
         self.assertFalse(component.is_runnable())
@@ -873,7 +873,7 @@ class TestBasebandCore(NetworkFixture):
         component = self.component_of(key(0))
         self.assertEqual(component.baseband_state, BasebandState.NONE)
         self.assertIn(
-            (Reason.BASEBAND_NONE, "网络中没有网络基带"), self.codes_and_texts(component)
+            (Reason.BASEBAND_NONE, "缺少网络基带"), self.codes_and_texts(component)
         )
         # 没有控制器同样成立，两条都列出来；状态码先说控制器（03 以来的口径）。
         self.assertEqual(component.state_code(), Reason.NO_CONTROLLER)
@@ -908,7 +908,7 @@ class TestControllerAttachment(NetworkFixture):
         component = self.component_of(key(0))
         self.assertEqual(component.controller_state, ControllerState.NONE)
         self.assertIn(
-            (Reason.NO_CONTROLLER, "网络中没有控制器"),
+            (Reason.NO_CONTROLLER, "缺少控制器"),
             [(r.code, r.detail) for r in component.reason_list()],
         )
         self.assertFalse(component.is_runnable())
@@ -923,7 +923,7 @@ class TestControllerAttachment(NetworkFixture):
         component = self.component_of(key(0))
         self.assertEqual(component.controller_state, ControllerState.CONFLICT)
         self.assertIn(
-            (Reason.CONTROLLER_CONFLICT, "网络中有 2 个控制器，只能保留一个"),
+            (Reason.CONTROLLER_CONFLICT, "控制器冲突（共 2 个）"),
             [(r.code, r.detail) for r in component.reason_list()],
         )
         self.assertFalse(component.is_runnable())
@@ -934,8 +934,8 @@ class TestControllerAttachment(NetworkFixture):
         self.assertEqual(component.controller_state, ControllerState.SINGLE)
         self.assertIs(component.controller_attached, False)
         codes = [(r.code, r.detail) for r in component.reason_list()]
-        self.assertIn((Reason.CONTROLLER_DETACHED, "控制器没有贴着网络基带"), codes)
-        self.assertIn((Reason.BASEBAND_NONE, "网络中没有网络基带"), codes)
+        self.assertIn((Reason.CONTROLLER_DETACHED, "控制器未贴靠基带"), codes)
+        self.assertIn((Reason.BASEBAND_NONE, "缺少网络基带"), codes)
         self.assertFalse(component.is_runnable())
         verdict = self.topology.validate(self.registry.get(key(0)).ref)
         self.assertFalse(verdict.allowed)
@@ -1085,7 +1085,7 @@ class TestUnloadedMembers(NetworkFixture):
         self.assertFalse(component.is_runnable())
         self.assertEqual(component.state_code(), Reason.UNLOADED_MEMBER)
         self.assertIn(
-            (Reason.UNLOADED_MEMBER, "网络中有 1 台设备所在区块未加载"),
+            (Reason.UNLOADED_MEMBER, "有 1 台设备区块未加载"),
             [(r.code, r.detail) for r in component.reason_list()],
         )
         # 终端自己是加载着的，照样不能动业务。

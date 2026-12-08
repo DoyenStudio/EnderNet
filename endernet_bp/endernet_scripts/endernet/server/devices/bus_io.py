@@ -88,10 +88,10 @@ PASSIVE_ITEM_PORT = "endernet:bus_item_io"
 ROLE_OF = {
     PASSIVE_ITEM_PORT: PASSIVE,
     "endernet:bus_fluid_io": PASSIVE,
-    "endernet:bus_item_input_io": INTAKE,
-    "endernet:bus_fluid_input_io": INTAKE,
-    "endernet:bus_item_output_io": OUTPUT,
-    "endernet:bus_fluid_output_io": OUTPUT,
+    "endernet:bus_item_input": INTAKE,
+    "endernet:bus_fluid_input": INTAKE,
+    "endernet:bus_item_output": OUTPUT,
+    "endernet:bus_fluid_output": OUTPUT,
     TEMPLATE_PORT_ID: TEMPLATE,
 }
 
@@ -100,8 +100,8 @@ ROLE_OF = {
 FLUID_DEVICES = frozenset(
     [
         "endernet:bus_fluid_io",
-        "endernet:bus_fluid_input_io",
-        "endernet:bus_fluid_output_io",
+        "endernet:bus_fluid_input",
+        "endernet:bus_fluid_output",
     ]
 )
 
@@ -696,7 +696,7 @@ def normalize_item_config(config, device_id, validate=True):
         return
     if config.slot_items is not None:
         raise ValueError("只有总线物品接口支持逐槽配置")
-    if device_id not in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
+    if device_id not in ("endernet:bus_item_input", "endernet:bus_item_output"):
         return
 
     def identifiers(entries, limit):
@@ -713,7 +713,7 @@ def normalize_item_config(config, device_id, validate=True):
             raise ValueError("物品名单最多 %d 项" % limit)
         return tuple(result)
 
-    intake = device_id == "endernet:bus_item_input_io"
+    intake = device_id == "endernet:bus_item_input"
     config.filter = identifiers(config.filter, 16 if intake else 9)
     if not intake:
         if validate and config.filter_mode != MODE_WHITELIST:
@@ -1205,7 +1205,7 @@ class PortStore(object):
         if facing is None and record is not None:
             facing = record.facing
         state = PortState(ref, device_id, role, PortConfig(), None, facing)
-        if device_id == "endernet:bus_item_input_io":
+        if device_id == "endernet:bus_item_input":
             state.config.filter_mode = MODE_BLACKLIST
         normalize_item_config(state.config, device_id)
         if role == PASSIVE:
@@ -1508,7 +1508,7 @@ class PortStore(object):
         if state is not None and state.device_id == PASSIVE_ITEM_PORT:
             return slot not in state.config.supply_slots
         return not (state is not None
-                    and state.device_id == "endernet:bus_item_output_io"
+                    and state.device_id == "endernet:bus_item_output"
                     and not state.config.cache_enabled)
 
     def hold_if_uncertain(self, state, receipt):
@@ -1612,7 +1612,7 @@ class PortStore(object):
             record = self.registry.get(target)
             if record is not None and (
                 role_of(record.device_id) == TEMPLATE
-                or record.device_id == "endernet:assemble_chamber"
+                or record.device_id == "endernet:assembly_chamber"
             ):
                 continue
             adapter = (self.fluid_at(target, facing)
@@ -2164,7 +2164,7 @@ class PortRunner(object):
         """构造并提交一条搬运命令。"""
         role = state.role
         if (role in FACING_ROLES and role != TEMPLATE
-                and state.device_id != "endernet:bus_item_input_io"):
+                and state.device_id != "endernet:bus_item_input"):
             endpoint, reason, detail = self.ports.facing_endpoint(state)
             if endpoint is None:
                 state.stats["no_container"] += 1
@@ -2316,7 +2316,7 @@ def port_blocker(state, policy=None):
     if is_fluid_port(state.device_id) and state.role == PASSIVE:
         return BlockReason(Reason.NO_ADAPTER, "被动流体接口的本地储罐尚未接入")
     ready = state.config.is_ready_for(state.role, policy)
-    if state.device_id == "endernet:bus_item_input_io":
+    if state.device_id == "endernet:bus_item_input":
         ready = state.config.enabled  # 已有缓冲与当前过滤、外部容器无关。
     if not ready:
         return BlockReason(
@@ -2369,7 +2369,7 @@ def config_view(state, policy, ports=None):
     blocker = port_blocker(state, policy)
     buffer = state.buffer
     summary = None
-    if state.device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
+    if state.device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
         summary = "5 格真实缓冲，库存以方块容器为准"
     elif buffer is not None:
         described = buffer.describe()
@@ -2380,7 +2380,7 @@ def config_view(state, policy, ports=None):
             summary = "占用 %d/%d 单位物，%d 组" % (
                 described["total"], described["capacity"], described["lots"])
     facing_status = "外部容器：未知"
-    if ports is not None and state.device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
+    if ports is not None and state.device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
         endpoint, reason, detail = ports.facing_endpoint(state)
         facing_status = "外部容器：已接入" if endpoint is not None else "外部容器：未接入"
     return {
@@ -2389,7 +2389,7 @@ def config_view(state, policy, ports=None):
         "generation": state.ref.generation,
         "role": state.role,
         "config": state.config.to_dict(),
-        "filter_limit": (16 if state.device_id == "endernet:bus_item_input_io"
+        "filter_limit": (16 if state.device_id == "endernet:bus_item_input"
                          else policy.filter_limit_for(state.role)),
         # `sorted` 是为了让它成为**确定的顺序**：发布去重按整个载荷比相等，
         # 集合的迭代顺序一变就会白发一份「内容其实没变」的包。
@@ -2536,7 +2536,7 @@ class PortDispatcher(object):
         物品/流体」，因此空过滤在这里是有意义的配置，而不是缺省
         （`PortConfig.is_ready_for` 按角色区分这件事）。
         """
-        if state.device_id == "endernet:bus_item_input_io":
+        if state.device_id == "endernet:bus_item_input":
             return self._item_intake(state, request_id, topology_version)
         endpoint, reason, detail = self.ports.facing_endpoint(state)
         if endpoint is None:
@@ -2601,7 +2601,7 @@ class PortDispatcher(object):
         endpoint, reason, detail = self.ports.facing_endpoint(state)
         if endpoint is None:
             return CommandResult.blocked(request_id, [BlockReason(reason, detail)])
-        if state.device_id == "endernet:bus_item_output_io":
+        if state.device_id == "endernet:bus_item_output":
             return self._item_output(state, request_id, endpoint, topology_version)
         limit = state.config.effective_limit(self.ports.policy)
         for key in state.config.filter:

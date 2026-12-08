@@ -201,11 +201,12 @@ from endernet_bp.endernet_scripts.endernet.client.network_client import (  # noq
     NetworkClient,
 )
 from endernet_bp.endernet_scripts.endernet.client.ui.devices import panels as device_panels, port_panel, proxy_panel  # noqa: E402
+from endernet_bp.endernet_scripts.endernet.client.ui.devices import info_panels  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.client.ui.device_status import model as device_status, bindings as device_status_bindings  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common.channels import device_identity  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common import protocol  # noqa: E402
 from endernet_bp.endernet_scripts.endernet.common.definitions import (  # noqa: E402
-    CONTAINER_SCREENS, TERMINAL_SCREENS,
+    CONTAINER_SCREENS, INFO_SCREENS, TERMINAL_SCREENS,
 )
 from endernet_bp.endernet_scripts.endernet.common.identity import (  # noqa: E402
     DeviceRef, NodeKey,
@@ -233,8 +234,8 @@ def _load_ui(name):
 def ui_file_of(device_id):
     """方块 id → 资源包里的界面文件名（不含分组目录，路径由 `_ui_path` 查）。
 
-    文件名是 namespace 去掉 `endernet_`：namespace 是 `endernet_bus_item_output_io`，
-    文件是 `bus/bus_item_output_io.json`。方块 id 冒号后半段就是文件名——这一条
+    文件名是 namespace 去掉 `endernet_`：namespace 是 `endernet_bus_item_output`，
+    文件是 `bus/bus_item_output.json`。方块 id 冒号后半段就是文件名——这一条
     与 `gen_blocks` 的产物命名规则同源。
     """
     return device_id.split(":", 1)[1] + ".json"
@@ -247,8 +248,11 @@ def _declared_containers():
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
     import gen_blocks
+    from endernet_bp.endernet_scripts.endernet.common.materials import MACHINE_BLOCKS
 
-    return gen_blocks.CONTAINERS
+    out = dict(gen_blocks.CONTAINERS)
+    out.update((spec.id, (spec.screen, spec.slots)) for spec in MACHINE_BLOCKS)
+    return out
 
 
 class FakeEvents(object):
@@ -364,8 +368,8 @@ class TestPortConfigPanels(unittest.TestCase):
 
     def test_the_settings_definition_names_this_panel_s_own_json(self):
         for device_id, panel_cls in (
-            ("endernet:bus_item_output_io", self.OUTPUT),
-            ("endernet:bus_item_input_io", self.INPUT),
+            ("endernet:bus_item_output", self.OUTPUT),
+            ("endernet:bus_item_input", self.INPUT),
         ):
             self.assertEqual(
                 panel_cls.SETTINGS_DEFINITION,
@@ -382,8 +386,8 @@ class TestPortConfigPanels(unittest.TestCase):
         只是那个开关永远画不出权威值。这条用例把那份沉默变成一次红灯。
         """
         for device_id, panel_cls in (
-            ("endernet:bus_item_output_io", self.OUTPUT),
-            ("endernet:bus_item_input_io", self.INPUT),
+            ("endernet:bus_item_output", self.OUTPUT),
+            ("endernet:bus_item_input", self.INPUT),
         ):
             controls = _settings_controls(device_id)
             self.assertIsNotNone(controls, "%s 没有 settings_window 模板" % (device_id,))
@@ -402,7 +406,7 @@ class TestPortConfigPanels(unittest.TestCase):
                     "%s 的 %s=%r 在界面 JSON 里找不到" % (device_id, label, name))
 
     def test_settings_window_is_mounted_once_and_starts_hidden(self):
-        for device_id in ("endernet:bus_item_output_io", "endernet:bus_item_input_io"):
+        for device_id in ("endernet:bus_item_output", "endernet:bus_item_input"):
             nodes = _load_ui(ui_file_of(device_id))["content"]["controls"]
             windows = [v for node in nodes for k, v in node.items() if ".settings_window" in k]
             self.assertEqual(len(windows), 1)
@@ -623,14 +627,14 @@ class TestPortConfigPanelLifecycle(unittest.TestCase):
         panel.client.establish()
         session = panel.client.session_id
         panel.client.deliver(session, protocol.PortConfigMessage(
-            "endernet:bus_item_output_io", self.ref.generation, "output",
+            "endernet:bus_item_output", self.ref.generation, "output",
             {"enabled": True, "direction": "both", "filter_mode": "whitelist",
              "filter": [], "supply_slots": [], "limit": 0, "cache_enabled": False},
             9, filter_modes=["whitelist"]))
         self.assertFalse(panel.port_config.cache_enabled())
         # 旧代次的推送一律丢掉：拆掉又在原地放一台时，界面不能画上一台的配置。
         panel.client.deliver(session, protocol.PortConfigMessage(
-            "endernet:bus_item_output_io", self.ref.generation + 1, "output",
+            "endernet:bus_item_output", self.ref.generation + 1, "output",
             {"enabled": True, "direction": "both", "filter_mode": "whitelist",
              "filter": [], "supply_slots": [], "limit": 0, "cache_enabled": True},
             9, filter_modes=["whitelist"]))
@@ -696,6 +700,20 @@ class TestModeButtonStateVisuals(unittest.TestCase):
         self.assertIn(paths[1], panel.controls["mode_icon_uv"])
         self.assertEqual(icons[paths[0]].asImage().SetUV.call_count, 1)
         self.assertEqual(icons[paths[1]].asImage().SetUV.call_count, 2)
+
+    def test_list_uv_from_model_is_coerced_to_float_tuple_and_flushes_screen(self):
+        panel, paths = self.panel()
+        panel.port_config.mode_visual.return_value = ([16, 0], (16, 16), "黑名单")
+        icons = dict((path, mock.Mock()) for path in paths)
+        panel._settings_control = mock.Mock(side_effect=icons.get)
+        panel._flush_screen = mock.Mock()
+        panel._refresh_mode()
+        for icon in icons.values():
+            args = icon.asImage().SetUV.call_args.args
+            self.assertEqual(args, ((16.0, 0.0), (16.0, 16.0)))
+            self.assertIsInstance(args[0], tuple)
+            self.assertIsInstance(args[1], tuple)
+        panel._flush_screen.assert_called_once()
 
 
 class TestItemPickerSearch(unittest.TestCase):
@@ -841,16 +859,16 @@ class TestIdentityLatch(unittest.TestCase):
         self.ref = DeviceRef(NodeKey(0, 1, 2, 3), 7)
         self.latch = client_identity.DeviceIdentityLatch()
 
-    def payload(self, key="endernet_bus_item_output_io.main", ref=None):
+    def payload(self, key="endernet_bus_item_output.main", ref=None):
         return device_identity.identity_payload(
             key, ref if ref is not None else self.ref, 0)
 
     def test_offer_then_take_consumes_the_entry(self):
         self.assertTrue(self.latch.offer(self.payload()))
-        self.assertEqual(self.latch.take("endernet_bus_item_output_io.main"),
+        self.assertEqual(self.latch.take("endernet_bus_item_output.main"),
                          (self.ref, 0))
         # **取出即消费**：留着它，下一次开屏会认到一台可能已被拆掉的设备。
-        self.assertIsNone(self.latch.take("endernet_bus_item_output_io.main"))
+        self.assertIsNone(self.latch.take("endernet_bus_item_output.main"))
         # **空手而归不计数**：屏每帧来问一次，数它只会让诊断里出现一个
         # 「等了多久（帧）」的数，而不是「有几条身份没人接」。
         self.assertEqual(self.latch.stats["taken"], 1)
@@ -859,13 +877,13 @@ class TestIdentityLatch(unittest.TestCase):
         other = DeviceRef(NodeKey(0, 9, 9, 9), 3)
         self.latch.offer(self.payload())
         self.latch.offer(self.payload(ref=other))
-        self.assertEqual(self.latch.take("endernet_bus_item_output_io.main"), (other, 0))
+        self.assertEqual(self.latch.take("endernet_bus_item_output.main"), (other, 0))
         self.assertEqual(self.latch.stats["accepted"], 2)
 
     def test_unknown_key_takes_nothing(self):
         self.latch.offer(self.payload())
         self.assertIsNone(self.latch.take("endernet_bus_template_io.main"))
-        self.assertEqual(self.latch.pending(), ("endernet_bus_item_output_io.main",))
+        self.assertEqual(self.latch.pending(), ("endernet_bus_item_output.main",))
 
     def test_malformed_payloads_are_counted_not_raised(self):
         broken = (
@@ -899,7 +917,7 @@ class TestIdentityLatch(unittest.TestCase):
 
     def test_clear_and_diagnostics(self):
         self.latch.offer(self.payload())
-        self.assertEqual(self.latch.pending(), ("endernet_bus_item_output_io.main",))
+        self.assertEqual(self.latch.pending(), ("endernet_bus_item_output.main",))
         self.latch.clear()
         self.assertEqual(self.latch.pending(), ())
         report = self.latch.diagnostics()
@@ -1327,12 +1345,12 @@ class TestServerSidePush(unittest.TestCase):
     def test_container_block_use_pushes_the_authoritative_identity(self):
         binder = self._binder()
         pushed = self._capture_push()
-        self._click(binder, "endernet:bus_item_output_io")
+        self._click(binder, "endernet:bus_item_output")
         self.assertEqual(len(pushed), 1)
         player_id, payload = pushed[0]
         self.assertEqual(player_id, "p1")
         self.assertEqual(payload["key"], CONTAINER_SCREENS[
-            "endernet:bus_item_output_io"])
+            "endernet:bus_item_output"])
         self.assertEqual(payload["dimension"], 0)
         # 身份必须是**注册表里那一台的**，不是事件里报的。
         self.assertEqual(device_identity.parse_identity(payload)[1], self.ref)
@@ -1353,13 +1371,13 @@ class TestServerSidePush(unittest.TestCase):
         binder = self._binder()
         pushed = self._capture_push()
         for _ in range(5):
-            self._click(binder, "endernet:bus_item_output_io")
+            self._click(binder, "endernet:bus_item_output")
         self.assertEqual(len(pushed), 5)
 
     def test_unknown_position_pushes_nothing(self):
         binder = self._binder(known=False)
         pushed = self._capture_push()
-        self._click(binder, "endernet:bus_item_output_io")
+        self._click(binder, "endernet:bus_item_output")
         self.assertEqual(pushed, [])
         self.assertEqual(binder.counts["block_use_container_unknown"], 1)
 
@@ -1481,8 +1499,8 @@ class TestJsonContract(unittest.TestCase):
     游戏内实测项。"""
 
     def test_assemble_chamber_fixed_slots_use_container_collection_indices(self):
-        """固定槽号属于集合内的物品控件，不能写在 stack_panel 上。"""
-        document = _load_ui("assemble_chamber.json")
+        """固定槽号属于集合内的物品控件，不能写在 stack_panel 上；成品格是套 `indexed_container_slot` 的大格。"""
+        document = _load_ui("assembly_chamber.json")
         found = []
 
         def walk(node):
@@ -1490,8 +1508,11 @@ class TestJsonContract(unittest.TestCase):
                 if node.get("type") == "stack_panel":
                     self.assertNotIn("collection_index", node)
                 for entry in node.get("controls", []):
+                    for name, child in entry.items():
+                        if name.endswith("@endernet_container_common.indexed_container_slot"):
+                            found.append(child["$container_slot_index"])
                     control = entry.get("slot@endernet_container_common.container_grid_item")
-                    if control is not None:
+                    if control is not None and "collection_name" in node:
                         self.assertEqual(node["collection_name"], "netease_container")
                         found.append(control["collection_index"])
                 for control in node.values():
@@ -1501,10 +1522,10 @@ class TestJsonContract(unittest.TestCase):
                     walk(control)
 
         walk(document["content"])
-        self.assertEqual(found, list(range(9, 19)))
+        self.assertEqual(sorted(found), list(range(9, 19)))
 
     def test_assemble_chamber_inputs_use_first_nine_container_slots(self):
-        document = _load_ui("assemble_chamber.json")
+        document = _load_ui("assembly_chamber.json")
         grids = []
 
         def walk(node):
@@ -1599,7 +1620,7 @@ class TestJsonContract(unittest.TestCase):
                           device_id)
 
     def test_all_device_ui_content_contains_a_stat_bar(self):
-        """网络设备必须有网络状态栏；独立加工机显示自身加工状态。"""
+        """网络设备必须有网络状态栏，控制器本身不套用（blocks.md 第 5、9 条）；独立加工机显示自身加工状态。"""
         from endernet.common.materials import MACHINE_BLOCKS
         independent_files = {machine.id.replace(":", "_") + ".json" for machine in MACHINE_BLOCKS}
         def count_stat_bars(node):
@@ -1622,10 +1643,258 @@ class TestJsonContract(unittest.TestCase):
             if _ui_path(ui_file) is None:
                 continue
             document = _load_ui(ui_file)
-            self.assertEqual(count_stat_bars(document["content"]), 1, ui_file)
+            expected = 0 if ui_file.endswith("_network_controller.json") else 1
+            self.assertEqual(count_stat_bars(document["content"]), expected, ui_file)
             checked.append(ui_file)
-        self.assertIn("tiny_network_endpoint.json", checked)
-        self.assertIn("dos_network_endpoint.json", checked)
+        self.assertIn("tiny_network_controller.json", checked)
+        self.assertIn("dos_network_controller.json", checked)
+
+
+def _controls(node):
+    """一层子控件：`{名字（去掉 @模板）: 节点}`。"""
+    out = {}
+    for entry in node.get("controls", []):
+        for name, child in entry.items():
+            out[name.split("@")[0]] = (name, child)
+    return out
+
+
+def _main(document):
+    root = _controls(document["content"])["root_panel"][1]
+    bg = _controls(root)["bg"][1]
+    return root, _controls(_controls(bg)["main"][1])
+
+
+class TestUnifiedDeviceLayout(unittest.TestCase):
+    """2026-11-18 统一稿：宽 176、能量条在 (7, 17)、接口类不画能量条、盘位竖排对应实际槽位。"""
+
+    POWERED = {"storage_driver.json": 90, "memory_slot.json": 90, "transcriber.json": 72,
+               "storage_transfer.json": 72, "assembly_chamber.json": 54}
+    BUS = ("bus_fluid_input.json", "bus_fluid_io.json", "bus_fluid_output.json",
+           "bus_item_input.json", "bus_item_io.json", "bus_item_output.json", "bus_template_io.json")
+
+    def test_every_device_screen_is_176_wide(self):
+        for name in tuple(self.POWERED) + self.BUS + tuple(
+                screen.split(".")[0][len("endernet_"):] + ".json" for screen in INFO_SCREENS.values()):
+            root, _ = _main(_load_ui(name))
+            self.assertEqual(root["size"][0], 176, name)
+
+    def test_powered_devices_have_the_shared_energy_bar(self):
+        for name, height in self.POWERED.items():
+            _, main = _main(_load_ui(name))
+            template, bar = main["power_bar"]
+            self.assertEqual(template, "power_bar@endernet_production_common.energy_meter")
+            self.assertEqual((bar["offset"], bar["size"]), ([7, 17], [12, height]), name)
+
+    def test_interface_devices_have_no_energy_bar(self):
+        for name in self.BUS:
+            _, main = _main(_load_ui(name))
+            self.assertNotIn("power_bar", main, name)
+        for _, panel in device_panels.PROXY_PANELS:
+            # 发电机是电源，能量条画自己的缓存（机器快照），也不画网络供能；灌注器烧末影粉，没有能量条
+            expected = panel.__name__.startswith("Bus") or panel.__name__ in (
+                "ResonanceGeneratorPanel", "EnderInfuserPanel")
+            self.assertEqual(not panel.INFO_POWER, expected, panel.__name__)
+
+    def test_bays_are_two_columns_matching_the_block(self):
+        """槽 0～4 是左列从上往下，5～9 是右列（与 `slot_display` 的锚点同序）。"""
+        for name in ("storage_driver.json", "memory_slot.json"):
+            _, main = _main(_load_ui(name))
+            for index in range(10):
+                _, node = main["slot_%d" % index]
+                column, row = divmod(index, 5)
+                self.assertEqual(node["$container_slot_index"], index)
+                self.assertEqual(node["offset"], [70 + 18 * column, 17 + 18 * row], name)
+
+    def test_info_screens_are_pushed_screens_with_rows(self):
+        for device_id, screen in INFO_SCREENS.items():
+            name = screen.split(".")[0][len("endernet_"):] + ".json"
+            document = _load_ui(name)
+            self.assertEqual(document["namespace"], screen.split(".")[0])
+            self.assertIn("main@common.base_screen", document)
+            root, main = _main(document)
+            self.assertEqual(root["size"], [176, 80])
+            self.assertEqual(main["rows"][0], "rows@endernet_ui_common.device_info_rows")
+            self.assertIn("power_bar", main)
+            popups = [name for name in _controls(document["content"]) if name == "device_status_popup"]
+            self.assertEqual(bool(popups), "stat_bar" in main, device_id)
+
+    def test_info_screens_close_through_the_script(self):
+        """推开的屏不归引擎关：✕ 绑 `#EnderNetInfo.close`，也不带只有容器屏才有的工厂控件。"""
+        container_only = ("flying_item_renderer", "container_gamepad_helpers",
+                          "selected_item_details_factory", "item_lock_notification_factory")
+        for screen in INFO_SCREENS.values():
+            document = _load_ui(screen.split(".")[0][len("endernet_"):] + ".json")
+            self.assertFalse(set(container_only) & set(_controls(document["content"])), screen)
+            root = _controls(document["content"])["root_panel"][1]
+            close = _controls(_controls(root)["bg"][1])["close"]
+            self.assertEqual(close[0], "close@endernet_ui_common.terminal_close_button", screen)
+            self.assertEqual(close[1]["$pressed_button_name"], "#EnderNetInfo.close", screen)
+
+    def test_rows_template_has_one_row_per_allowed_line(self):
+        rows = _load_ui("ui_common.json")["device_info_rows"]
+        names = sorted(name for name in _controls(rows) if name.startswith("row_"))
+        self.assertEqual(names, ["row_%d" % index for index in range(protocol.DEVICE_INFO_MAX_ROWS)])
+        detail = _controls(rows)["detail"][1]
+        self.assertEqual((detail["type"], detail["size"][0], detail["visible"]), ("label", 144, False),
+                         "长句子放行区下方按宽度换行，平时隐藏")
+        self.assertEqual(info_panels.InfoPanelBase.INFO_ROWS, protocol.DEVICE_INFO_MAX_ROWS)
+
+
+class TestPortNetworkSource(unittest.TestCase):
+    """物品口的网络来源按需取：库存版本不变不重算，库存变了只刷新正显示网络来源的选择窗。"""
+
+    def panel(self):
+        from types import SimpleNamespace
+        panel = device_panels.BusItemOutputPanel("probe.main", FakeScreen())
+        panel._network_ids = None
+        panel._vars = {}
+        return panel, SimpleNamespace
+
+    def test_ids_are_recomputed_only_when_the_inventory_version_changes(self):
+        panel, Namespace = self.panel()
+        calls = []
+
+        class Model(object):
+            ver = 1
+
+            def version(self):
+                return self.ver
+
+            def query_generation(self):
+                return 0
+
+            def count(self):
+                return 1
+
+            def query_page(self, generation, start, count):
+                calls.append(start)
+                return [Namespace(key=Namespace(kind="item", name="minecraft:stone"), stored=3)]
+
+        model = Model()
+        panel.stock = Namespace(model=model)
+        self.assertEqual(panel._network_item_ids(), ["minecraft:stone"])
+        panel._network_item_ids()
+        self.assertEqual(len(calls), 1)
+        model.ver = 2
+        panel._network_item_ids()
+        self.assertEqual(len(calls), 2)
+
+    def test_only_a_picker_showing_the_network_refreshes(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.windows.select_item import WINDOW_ATTRIBUTE
+        panel, Namespace = self.panel()
+        refreshed = []
+        picker = Namespace(closed=False, source="network", refresh=lambda: refreshed.append(1))
+        panel._vars[WINDOW_ATTRIBUTE] = picker
+        changes = [None, object(), object()]
+        panel.stock = Namespace(tick=lambda: changes.pop(0))
+        panel._tick_stock()
+        self.assertEqual(refreshed, [], "库存没变不刷新")
+        panel._tick_stock()
+        self.assertEqual(refreshed, [1])
+        picker.source = "all"
+        panel._tick_stock()
+        self.assertEqual(refreshed, [1], "没在看网络来源不刷新")
+
+
+class _RecordingGauges(object):
+    def __init__(self, screen, path, **parts):
+        self.parts = parts
+        self.updates = []
+
+    def update(self, message):
+        self.updates.append(message)
+        return True
+
+
+class TestInfoPanels(unittest.TestCase):
+    def setUp(self):
+        for target, value in ((proxy_panel, "NetworkClient"), (proxy_panel, "DeviceInfoGauges")):
+            patcher = mock.patch.object(target, value, _FakeClient if value == "NetworkClient" else _RecordingGauges)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        client_identity.latch().clear()
+        self.addCleanup(client_identity.latch().clear)
+        self.ref = DeviceRef(NodeKey(0, 4, 5, 6), 2)
+
+    def test_registered_keys_match_the_table(self):
+        self.assertEqual(dict((device_id, panel._screen_key) for device_id, panel in info_panels.INFO_PANELS),
+                         INFO_SCREENS)
+        for _, panel in info_panels.INFO_PANELS:
+            self.assertFalse(panel._td_is_proxy, panel.__name__)
+
+    def test_identity_comes_from_the_push_params_once(self):
+        panel = info_panels.DosNetworkEndpointPanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        self.assertEqual(panel.client.opens, [(self.ref, 0)])
+        panel._drop_client()
+        panel.OnTicking()
+        self.assertIsNone(panel.client, "推屏参数只认一次，会话没了不拿旧身份重开")
+
+    def test_the_close_button_removes_the_screen(self):
+        panel = info_panels.DosNetworkEndpointPanel("probe.main", FakeScreen(), {})
+        removed = []
+        panel.RemoveUI = lambda: removed.append(True)
+        self.assertEqual(info_panels.InfoPanelBase.on_close_click.binding_name, "#EnderNetInfo.close")
+        panel.on_close_click({})
+        self.assertEqual(removed, [True])
+
+    def test_a_refused_session_writes_the_reason_into_the_rows(self):
+        """没接网、没有控制器、网络不能运行时会话开不了：数据行写同一句原因，不让信息屏空着。"""
+        panel = info_panels.EnergyInputInterfacePanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        panel.client.deliver("", protocol.SyncError("req-1", protocol.Reason.MASTER_UNLOADED,
+                                                    "网络中没有可用的控制器"))
+        panel.OnTicking()
+        self.assertIsNone(panel.client)
+        update = panel._gauges.updates[-1]
+        self.assertIsNone(update.energy)
+        self.assertEqual(update.rows, [["网络状态", "离线"]])
+        self.assertEqual(update.detail, "网络中没有可用的控制器")
+
+    def test_info_for_another_session_is_ignored(self):
+        panel = info_panels.EnergyInputInterfacePanel(
+            "probe.main", FakeScreen(), {"device_ref": self.ref.to_dict(), "dimension": 0})
+        panel.OnCreate()
+        client = panel.client
+        client.establish()
+        message = protocol.DeviceInfoMessage("endernet:energy_input_interface", 2, rows=[["缓存", "1 FE"]])
+        client.deliver("someone-else", message)
+        panel.OnTicking()
+        self.assertIsNone(panel._gauges)
+        client.deliver(client.session_id, message)
+        panel.OnTicking()
+        self.assertEqual(panel._gauges.updates, [message])
+        self.assertEqual(panel._gauges.parts, {"power": True, "progress": False, "summary": False, "rows": 5})
+
+    def test_new_production_panels_flush_screen_on_info_update_and_clear_on_offline(self):
+        """硬盘装配机 / 压缩烧结机收到 device_info 改能量条高度时必须调 UpdateScreen(True)，离线时清空仪表。"""
+        for cls in (device_panels.ResonanceMediumFabricatorPanel, device_panels.ResonanceHotPressPanel):
+            with self.subTest(panel=cls.__name__):
+                client_identity.latch().offer(
+                    device_identity.identity_payload(cls._screen_key, self.ref, 0))
+                panel = cls("probe.main", FakeScreen())
+                panel.GetElement = lambda path: None
+                flushes = []
+                panel._screen_node = type("Node", (), {"UpdateScreen": lambda _self, flag: flushes.append(flag)})()
+                panel.OnCreate()
+                client = panel.client
+                client.establish()
+                message = protocol.DeviceInfoMessage(
+                    cls.DEVICE_ID, self.ref.generation,
+                    energy={"demand": 64, "supplied": 64, "own": 64, "stored": 32000, "power_ok": True},
+                )
+                client.deliver(client.session_id, message)
+                panel.OnTicking()
+                self.assertEqual(panel._gauges.updates, [message])
+                self.assertEqual(flushes, [True])
+                # 断网或会话丢失后，容器屏也要把能量条置空并刷新，不能残留旧能量条或空白悬停
+                client.session_id = ""
+                panel.OnTicking()
+                self.assertEqual(panel._gauges.updates, [message, None])
+                self.assertEqual(flushes, [True, True])
 
 
 if __name__ == "__main__":

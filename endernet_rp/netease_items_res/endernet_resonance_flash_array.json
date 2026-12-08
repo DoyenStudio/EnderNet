@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:resonance_flash_array"
+        },
+        "description": {
+            "identifier": "endernet:resonance_flash_array"
+        }
+    }
+}

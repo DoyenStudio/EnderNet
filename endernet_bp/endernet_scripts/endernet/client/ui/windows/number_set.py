@@ -23,11 +23,6 @@ from .names import (
     NUMBER_SET_WINDOW_ATTRIBUTE as WINDOW_ATTRIBUTE,
 )
 
-if 0 > 1:
-    import typing
-
-    from .....tooldelta.ui import ToolDeltaScreen
-
 TITLE_PATH = "title/title_tip"
 DEFAULT_TITLE = "设置数量"
 STEP_BUTTONS = (

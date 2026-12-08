@@ -283,6 +283,9 @@ class EnergyService(NetworkService):
         self.inputs_of = inputs_of
         #: 位置 -> `EnergyMember`。**只含本网络的成员**。
         self._members = {}
+        #: 外部多方块供能/耗能注入（如终界熵能反应堆与多方块实时耗能），默认 0 不影响常规网络。
+        self._external_supply = 0
+        self._external_demand = 0
         #: 判定缓存。成员或输入变化时立刻重算，读取只取它。
         self._ok = None
         self._reason_code = Reason.ENERGY_UNAVAILABLE
@@ -529,6 +532,18 @@ class EnergyService(NetworkService):
 
     # -- 查询 ----------------------------------------------------------
 
+    def set_external_balance(self, supply_en, demand_en=0):
+        # type: (int, int) -> bool
+        """注入同分量多方块系统的实时供电（如熵能反应堆）与耗能。变化时重算供电结论。"""
+        supply_en = max(0, int(supply_en or 0))
+        demand_en = max(0, int(demand_en or 0))
+        if supply_en == self._external_supply and demand_en == self._external_demand:
+            return False
+        self._external_supply = supply_en
+        self._external_demand = demand_en
+        self._settle()
+        return True
+
     def set_dynamic_demand(self, ref, demand):
         """仅接受动态设备的当前代次；None 表示权威需求尚未确认。"""
         member = self._members.get(ref.node_key)
@@ -554,6 +569,11 @@ class EnergyService(NetworkService):
             for member in self._members.values()
             if member.gap == gap
         )
+
+    def member_of(self, node_key):
+        # type: (object) -> object
+        """一台成员的供需（只读，给界面数据用）；不是成员返回 None。"""
+        return self._members.get(node_key)
 
     def member_view(self):
         # type: () -> list
@@ -712,6 +732,12 @@ class EnergyService(NetworkService):
                 unwired.append(member.device_id)
             else:
                 demand_total += int(member.demand)
+
+        if self._external_supply > 0:
+            suppliers += 1
+            supply_total += self._external_supply
+        if self._external_demand > 0:
+            demand_total += self._external_demand
 
         if suppliers == 0:
             # 一条供能设备都没有。**说「没电」是一个断言**，而 04 文档把

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7配方计算、存储升级与内存。"
+                "value": "\n§7运算与存储芯片"
             }
         },
         "description": {

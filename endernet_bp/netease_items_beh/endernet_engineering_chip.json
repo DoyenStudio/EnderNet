@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7机械执行、并行与远距控制。"
+                "value": "\n§7高级工程芯片"
             }
         },
         "description": {

@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:quantum_disk_housing_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "KDK",
+            "G G",
+            "AEA"
+        ],
+        "key": {
+            "A": {
+                "item": "endernet:ender_alloy_ingot",
+                "data": 0
+            },
+            "D": {
+                "item": "minecraft:dragon_breath",
+                "data": 0
+            },
+            "E": {
+                "item": "endernet:engineering_chip",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "K": {
+                "item": "minecraft:shulker_shell",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:quantum_disk_housing",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

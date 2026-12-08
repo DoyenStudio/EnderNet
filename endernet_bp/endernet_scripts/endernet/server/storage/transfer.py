@@ -509,8 +509,8 @@ class InventoryEndpoint(ContainerEndpoint):
         key, count = self._slot_content(slot)
         return self._observe_slot(slot, key, count)
 
-    def inventory_view(self):
-        # type: () -> dict
+    def inventory_view(self, include_keys=True):
+        # type: (bool) -> dict
         """一次读取整个背包，供同步与命令共用同一份版本台账。"""
         entries = dict(self.adapter.entries())
         slots = []
@@ -520,24 +520,27 @@ class InventoryEndpoint(ContainerEndpoint):
                 slot,
                 entry.resource_key if entry is not None else None,
                 entry.count if entry is not None else 0,
+                include_key=include_keys,
             ))
         return {"revision": self._revision, "slots": slots}
 
-    def _observe_slot(self, slot, key, count):
-        # type: (int, object, int) -> dict
+    def _observe_slot(self, slot, key, count, include_key=True):
+        # type: (int, object, int, bool) -> dict
         canonical = key.canonical() if key is not None else ""
         record = self._versions.get(slot)
         if record is None or record[0] != canonical:
             record = [canonical, (record[1] + 1) if record is not None else 1]
             self._versions[slot] = record
             self._revision += 1
-        return {
+        row = {
             "slot": slot,
-            "key": key.to_dict() if key is not None else None,
             "canonical": canonical,
             "count": count if key is not None else 0,
             "version": record[1],
         }
+        if include_key:
+            row["key"] = key.to_dict() if key is not None else None
+        return row
 
     def anchor_verdict(self, anchor, allow_empty=False):
         # type: (SlotAnchor, bool) -> tuple

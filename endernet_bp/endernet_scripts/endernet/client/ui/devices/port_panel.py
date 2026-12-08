@@ -40,6 +40,7 @@ from . import port_config_model
 from ..shared import slot_layout, stack_size
 from ..windows.item_list import WINDOW_ATTRIBUTE as ITEM_LIST_WINDOW_ATTRIBUTE
 from ..windows.item_list import show_item_list_window
+from ..windows.select_item import WINDOW_ATTRIBUTE as SELECT_WINDOW_ATTRIBUTE
 from .proxy_panel import ProxyPanelBase
 from ..shared import on_click, show_item
 from ..shared.button_utils import button_content_paths
@@ -141,6 +142,8 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
 
     #: 名单与逐槽选物品要看网络库存，因此仍开物品视图。
     VIEW_KIND = VIEW_ITEM
+    #: 接口类设备不画能量条（2026-11-18 作者定）。
+    INFO_POWER = False
     stock = None
 
     #: 本屏对应的方块 id（诊断用）。
@@ -187,6 +190,8 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
     def _attach_models(self, device_ref, client):
         PortConfigPanelBase._attach_models(self, device_ref, client)
         self.stock = TerminalCache(client=client)
+        #: `(库存版本, 物品 id 列表)`：选择窗按需取，版本不变不重算。
+        self._network_ids = None
         self.settings = None
         self.controls = {}
         self.missing = set()
@@ -214,16 +219,24 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 self.failures["errors"] += 1
 
     def _tick_stock(self):
-        if self.stock is not None and self.stock.tick() is not None and self.draft is not None:
-            self.draft[0].set_network_item_ids(self._network_item_ids())
+        """库存变了只刷新正显示网络来源的选择窗；物品 id 由选择窗按需取（`_network_item_ids`）。"""
+        if self.stock is None or self.stock.tick() is None:
+            return
+        picker = getattr(self, "_vars", {}).get(SELECT_WINDOW_ATTRIBUTE)
+        if picker is not None and not picker.closed and picker.source == "network":
+            picker.refresh()
 
     def _network_item_ids(self):
         # type: () -> list
         if self.stock is None:
             return []
         model = self.stock.model
-        rows = model.query_page(model.query_generation(), 0, model.count())
-        return [row.key.name for row in rows if row.key.kind == "item" and row.stored > 0]
+        version = model.version()
+        if self._network_ids is None or self._network_ids[0] != version:
+            rows = model.query_page(model.query_generation(), 0, model.count())
+            self._network_ids = (version, [row.key.name for row in rows
+                                           if row.key.kind == "item" and row.stored > 0])
+        return self._network_ids[1]
 
     def _missing(self, name):
         # type: (str) -> None
@@ -320,6 +333,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         except Exception:
             self.failures["errors"] += 1
         self._refresh_controls()
+        self._flush_port_screen()
 
     def _close_settings(self, params=None):
         if self.settings is not None:
@@ -327,6 +341,13 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 self.settings.SetVisible(False)
             except Exception:
                 self.failures["errors"] += 1
+            self._flush_port_screen()
+
+    def _flush_port_screen(self):
+        # type: () -> None
+        flush = getattr(self, "_flush_screen", None)
+        if callable(flush):
+            flush()
 
     def _wire_settings(self):
         """把设置窗里的控件接上（幂等：接过的标记在 `controls` 里）。"""
@@ -378,7 +399,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
             else self.FILTER_TITLE
         )
         opened = show_item_list_window(
-            self, names, model.filter_limit, title, network_item_ids=self._network_item_ids())
+            self, names, model.filter_limit, title, network_item_ids=self._network_item_ids)
         if not opened:
             return
         window = screen_vars.get(ITEM_LIST_WINDOW_ATTRIBUTE)
@@ -483,6 +504,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         self._refresh_summary(model)
         self._refresh_mode(model)
         self._refresh_switch(model)
+        self._flush_port_screen()
 
     def _refresh_summary(self, model):
         icon = self.controls.get("summary_icon")
@@ -510,6 +532,9 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         if icons is None and label is None:
             return
         uv, size, text = model.mode_visual()
+        uv_tuple = (float(uv[0]), float(uv[1]))
+        size_tuple = (float(size[0]), float(size[1]))
+        changed = False
         if icons is not None:
             written = self.controls["mode_icon_uv"]
             for suffix in button_content_paths("icon"):
@@ -520,29 +545,34 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                     if icon is None:
                         continue
                     icons[path] = icon
-                if written.get(path) == (uv, size):
+                if written.get(path) == (uv_tuple, size_tuple):
                     continue
                 try:
-                    icon.asImage().SetUV(uv, size)
-                    written[path] = (uv, size)
+                    icon.asImage().SetUV(uv_tuple, size_tuple)
+                    written[path] = (uv_tuple, size_tuple)
+                    changed = True
                 except Exception:
                     self.failures["errors"] += 1
         if label is not None and self.controls.get("mode_text_value") != text:
             try:
                 label.asLabel().SetText(text)
                 self.controls["mode_text_value"] = text
+                changed = True
             except Exception:
                 self.failures["errors"] += 1
+        if changed:
+            self._flush_port_screen()
 
     def _refresh_switch(self, model):
         switch = self.controls.get("cache_switch")
-        if switch is None:
+        if switch is None or not model.ready():
             return
         state = _switch_state(switch)
         if state is not None and bool(state) == model.cache_enabled():
             return
         try:
             switch.asSwitch().SetState(model.cache_enabled())
+            self._flush_port_screen()
         except Exception:
             self.failures["errors"] += 1
 

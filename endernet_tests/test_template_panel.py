@@ -80,7 +80,7 @@ from endernet_bp.endernet_scripts.endernet.common.resources.key import (
 
 STONE = ResourceKey.item("minecraft:stone")
 STICK = ResourceKey.item("minecraft:stick")
-FACTORY = ResourceKey.item("endernet:factorical_template")
+FACTORY = ResourceKey.item("endernet:encoded_template")
 
 LIMITS = {"max_count": 65535, "default_count": 1}
 
@@ -1430,7 +1430,7 @@ class TestRegistration(unittest.TestCase):
     def test_the_decorator_key_matches_the_block_mapping(self):
         self.assertEqual(
             template_panel.TemplatePanel._screen_key,
-            TERMINAL_SCREENS.get("endernet:template_terminal_panel"))
+            TERMINAL_SCREENS.get("endernet:template_terminal"))
 
     def test_register_screens_includes_the_template_panel(self):
         from testsupport import registered_device_screens as register_screens

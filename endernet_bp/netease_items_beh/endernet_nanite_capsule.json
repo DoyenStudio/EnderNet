@@ -1,0 +1,15 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:max_stack_size": 64,
+            "netease:customtips": {
+                "value": "\n§7装配仓合成，纳米矩阵组件"
+            }
+        },
+        "description": {
+            "category": "endernet",
+            "identifier": "endernet:nanite_capsule"
+        }
+    }
+}

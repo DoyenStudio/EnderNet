@@ -385,6 +385,7 @@ class SyncMessageTests(unittest.TestCase):
             port_config_message(),
             preview_state_message(),
             preview_chunk_message(),
+            device_info_message(),
         )
 
     def test_every_registered_kind_is_covered_here(self):
@@ -919,7 +920,7 @@ class EngineUserDataIdentityTests(unittest.TestCase):
         inner = {"aux": 0, "kind": "item", "name": "minecraft:oak_planks",
                  "schema_version": 1, "identity": identity}
         return ResourceKey.item(
-            "endernet:factorical_template", 0,
+            "endernet:encoded_template", 0,
             custom_tips="ordered 1x planks -> 1x button",
             user_data={"endernet:pattern": {
                 "format": 1, "mode": "crafting", "returns": [],
@@ -1014,7 +1015,7 @@ class DropItemShapeTests(unittest.TestCase):
 
     def test_a_payload_survives_and_the_identity_round_trips(self):
         """掉落的字典里 `userData` 原样带着；捡回来仍是同一个身份。"""
-        key = ResourceKey.item("endernet:factorical_template", 0,
+        key = ResourceKey.item("endernet:encoded_template", 0,
                                custom_tips="配置", user_data={"endernet:pattern": {"format": 1}})
         data = item_dict_for_drop(key, 1)
         self.assertEqual(key.raw_identity["user_data"], data["userData"])
@@ -1064,7 +1065,7 @@ def port_config_message(**overrides):
     """一台接口设备的权威配置（11-07）。**带一条过滤项**，好让资源键那一项
     在往返里真的被走到（空名单时它是一条空列表，什么也测不到）。"""
     fields = dict(
-        device_id="endernet:bus_item_output_io",
+        device_id="endernet:bus_item_output",
         generation=3,
         role="output",
         config={
@@ -1109,6 +1110,19 @@ def preview_state_message(**overrides):
         fields["packet_count"], fields["missing"], fields["blocked"],
         fields["truncated"], fields["spent"],
     )
+
+
+def device_info_message(**overrides):
+    """一台能源接入口的界面数据（2026-11-18）：能量四个数都在、待确认的判定、两行数据。"""
+    fields = dict(
+        device_id="endernet:energy_input_interface",
+        generation=2,
+        energy={"demand": 40, "supplied": 40, "own": 0, "stored": 6400, "power_ok": True},
+        rows=[["缓存", "12800 FE"], ["本刻供给", "24 EN/t"]],
+        progress=None,
+    )
+    fields.update(overrides)
+    return protocol.DeviceInfoMessage(**fields)
 
 
 def preview_chunk_message(**overrides):

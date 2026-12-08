@@ -55,13 +55,17 @@ from _console import use_utf8_stdout  # noqa: E402
 from gen_blocks import CREATIVE_CATEGORY, plural_dumps, short_name  # noqa: E402
 
 from endernet.common.definitions import (  # noqa: E402
+    BLANK_TEMPLATE_ITEM_ID,
     DefinitionSet,
     MATERIAL_ITEMS,
+    TEMPLATE_PANEL_ITEM_ID,
     devices_for_mode,
 )
 
 #: NetEase 物品 JSON 的格式版本。与 SkyblueTech 的可用物品保持一致。
 ITEM_FORMAT_VERSION = "1.10"
+#: 不进创造模式栏的物品（已编码样板由样板终端产出，不单独放进创造栏）
+HIDDEN_ITEMS = frozenset((TEMPLATE_PANEL_ITEM_ID,))
 
 #: **没有自带堆叠上限的**物品的默认值：介质。
 #:
@@ -120,19 +124,16 @@ def medium_tip(spec):
 
 def template_tip(spec, definitions):
     # type: (object, object) -> str
-    """样板说明。用途与设备名**全部取自定义表**，不在这里另写一份。
-
-    「放进哪台设备」由 `PATTERN_DEVICES` 反查，设备名取定义表的 `label`。
-    写死「装配仓」「总线样板接口」的话，那两句话就有三个副本，
-    而玩家最容易搞错的恰恰是这一点（两块样板的名字很像）。
-    """
+    """样板说明。用途与设备名**全部取自定义表**，不在这里另写一份。"""
+    if spec.id == BLANK_TEMPLATE_ITEM_ID:
+        return "\n§7%s" % (spec.usage,)
     names = [
         definitions.get(device_id).label
         for device_id in sorted(devices_for_mode("crafting") | devices_for_mode("factory"))
         if definitions.has(device_id)
     ]
     where = "、".join(names) if names else "（尚未指定设备）"
-    return "\n§7%s\n§7放入%s使用。" % (spec.usage, where)
+    return "\n§7%s\n§7用于%s" % (spec.usage, where)
 
 
 def memory_tip(spec):
@@ -165,7 +166,7 @@ def build_behavior_json(spec, tip):
         "minecraft:item": {
             "components": components,
             "description": {
-                "category": CREATIVE_CATEGORY,
+                "category": "none" if spec.id in HIDDEN_ITEMS else CREATIVE_CATEGORY,
                 "identifier": spec.id,
             },
         },
@@ -184,8 +185,11 @@ def build_resource_json(spec):
 
 
 def build_item_texture(existing, definitions):
-    """物品图集。保留已有条目，只补本模组自己的物品（`item_tips` 列出的全部）。"""
-    texture_data = dict(existing.get("texture_data", {}))
+    """物品图集。保留别人的条目；`endernet:` 开头的归本脚本，只留 `item_tips` 列出的物品（删掉的物品
+    一并撤掉）。"""
+    owned = set(item_icon_key(spec.id) for spec, _tip in item_tips(definitions))
+    texture_data = dict((key, value) for key, value in existing.get("texture_data", {}).items()
+                        if not key.startswith("endernet:") or key in owned)
     texture_data.pop("endernet:crafting_template", None)
     # 终端面板 2026-11-10 起是方块物品（同名展示方块），物品栏画方块几何，不再占物品图集
     for part_id in definitions.parts:

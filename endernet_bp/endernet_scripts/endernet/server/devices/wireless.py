@@ -150,7 +150,7 @@ class WirelessService(object):
     def register(self, intents):
         # type: (object) -> None
         tool = self.definitions.get_tool(WIRELESS_LINK_TOOL_ID).label
-        hint = "要手持%s" % (tool,)
+        hint = "请手持%s" % (tool,)
         intents.register(
             ACTION_WIRELESS_LINK, self.link, self.is_tool, hint, any_block=True, needs_hit=False)
         intents.register(
@@ -353,42 +353,42 @@ class WirelessService(object):
         """右键连接器：工具空着就选中它；记着另一台就配对。"""
         record = context.record
         if not self.is_connector(record):
-            return IntentResult(False, REASON_NOT_A_CONNECTOR, "这不是无线连接器", TOOL_TITLE)
+            return IntentResult(False, REASON_NOT_A_CONNECTOR, "目标不是无线连接器", TOOL_TITLE)
         if not self._ready(record):
             return IntentResult(
-                False, REASON_CONNECTOR_NOT_READY, "这台无线连接器还没加载好，请稍后再试", TOOL_TITLE)
+                False, REASON_CONNECTOR_NOT_READY, "设备未加载，请稍候", TOOL_TITLE)
         data = self.items.held_data(context.player_id, WIRELESS_LINK_TOOL_ID, TOOL_DATA_KEY)
         if data is None:
-            return IntentResult(False, REASON_TOOL_UNREADABLE, "读不到无线连接工具，请再试一次", TOOL_TITLE)
+            return IntentResult(False, REASON_TOOL_UNREADABLE, "读取工具失败", TOOL_TITLE)
         node_key = record.node_key
         chosen = parse_link(data.get(TOOL_LINK))
         if chosen is None:
             return self._select(
-                context, record, "已选中无线连接器 %s，再右键另一台完成配对" % (position_text(node_key),))
+                context, record, "已选中 %s，请右键另一台配对" % (position_text(node_key),))
         chosen_key, chosen_mark = chosen
         if chosen_key == node_key and chosen_mark == record.config.get(CONFIG_MARK):
             return IntentResult(
-                False, REASON_SAME_CONNECTOR, "这就是选中的那台，再右键另一台完成配对", TOOL_TITLE)
+                False, REASON_SAME_CONNECTOR, "已选中此台，请右键另一台", TOOL_TITLE)
         other = self.registry.get(chosen_key)
         if not self._ready(other) or other.config.get(CONFIG_MARK) != chosen_mark:
             return self._select(
                 context, record,
-                "选中的那台无线连接器已经不在了或所在区块没加载，已改为选中 %s" % (position_text(node_key),))
+                "原目标已失效，改选 %s" % (position_text(node_key),))
         if chosen_key.dimension != node_key.dimension:
             return IntentResult(
-                False, REASON_OTHER_DIMENSION, "两台无线连接器不在同一个维度，不能配对", TOOL_TITLE)
+                False, REASON_OTHER_DIMENSION, "无法跨维度配对", TOOL_TITLE)
         distance = distance_between(chosen_key, node_key)
         limit = self.definitions.wireless_max_distance()
         if distance > limit:
             return IntentResult(
                 False, REASON_TOO_FAR,
-                "两台相距 %d 格，超过 %d 格的上限" % (int(round(distance)), int(limit)), TOOL_TITLE)
+                "超出配对距离（%d/%d 格）" % (int(round(distance)), int(limit)), TOOL_TITLE)
         if not self.pair(other, record):
-            return IntentResult(False, REASON_LINK_WRITE_FAILED, "没有写进去，请再试一次", TOOL_TITLE)
-        message = "已连接 %s 与 %s，相距 %d 格" % (
+            return IntentResult(False, REASON_LINK_WRITE_FAILED, "操作失败，请重试", TOOL_TITLE)
+        message = "已配对 %s ↔ %s（%d 格）" % (
             position_text(chosen_key), position_text(node_key), int(round(distance)))
         if not self._write_tool(context, None):
-            message += "（工具没有清空，请潜行右键别处清空）"
+            message += "（工具未清空）"
         return IntentResult(True, REASON_LINKED, message, TOOL_TITLE)
 
     def unlink(self, context):
@@ -398,25 +398,25 @@ class WirelessService(object):
         if not self.is_connector(record):
             if not self._write_tool(context, None):
                 return IntentResult(
-                    False, REASON_TOOL_WRITE_FAILED, "工具没有写进去，请再试一次", TOOL_TITLE)
-            return IntentResult(True, REASON_TOOL_CLEARED, "已清空无线连接工具", TOOL_TITLE)
+                    False, REASON_TOOL_WRITE_FAILED, "工具写入失败，请重试", TOOL_TITLE)
+            return IntentResult(True, REASON_TOOL_CLEARED, "已清空配对记录", TOOL_TITLE)
         if not self._ready(record):
             return IntentResult(
-                False, REASON_CONNECTOR_NOT_READY, "这台无线连接器还没加载好，请稍后再试", TOOL_TITLE)
+                False, REASON_CONNECTOR_NOT_READY, "设备未加载，请稍候", TOOL_TITLE)
         link = parse_link(record.config.get(CONFIG_LINK))
         if link is None:
-            return IntentResult(False, REASON_NOT_LINKED, "这台无线连接器没有配对", TOOL_TITLE)
+            return IntentResult(False, REASON_NOT_LINKED, "尚未配对", TOOL_TITLE)
         self._clear_back_link(link[0], set([record.node_key]))
         if not self._write_link(record.node_key, ""):
-            return IntentResult(False, REASON_LINK_WRITE_FAILED, "没有写进去，请再试一次", TOOL_TITLE)
+            return IntentResult(False, REASON_LINK_WRITE_FAILED, "操作失败，请重试", TOOL_TITLE)
         return IntentResult(
-            True, REASON_UNLINKED, "已解除与 %s 的配对" % (position_text(link[0]),), TOOL_TITLE)
+            True, REASON_UNLINKED, "已解绑 %s" % (position_text(link[0]),), TOOL_TITLE)
 
     def _select(self, context, record, message):
         # type: (object, object, str) -> IntentResult
         if not self._write_tool(context, record):
             return IntentResult(
-                False, REASON_TOOL_WRITE_FAILED, "工具没有写进去，请再试一次", TOOL_TITLE)
+                False, REASON_TOOL_WRITE_FAILED, "工具写入失败，请重试", TOOL_TITLE)
         return IntentResult(True, REASON_SELECTED, message, TOOL_TITLE)
 
     def _write_tool(self, context, record):

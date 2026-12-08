@@ -1,0 +1,50 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:ender_infuser_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            "PGP",
+            "AMA",
+            "RHR"
+        ],
+        "key": {
+            "A": {
+                "item": "minecraft:amethyst_shard",
+                "data": 0
+            },
+            "G": {
+                "item": "minecraft:glass",
+                "data": 0
+            },
+            "H": {
+                "item": "minecraft:hopper",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "P": {
+                "item": "minecraft:ender_pearl",
+                "data": 0
+            },
+            "R": {
+                "item": "minecraft:redstone",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:ender_infuser",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

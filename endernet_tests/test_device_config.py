@@ -54,7 +54,7 @@ from endernet.server.sync.terminal import TerminalSyncHub
 
 NETWORK = "net-1"
 EPOCH = "epoch-1"
-PORT_ID = "endernet:bus_item_output_io"
+PORT_ID = "endernet:bus_item_output"
 
 
 class FakePort(object):
@@ -191,7 +191,7 @@ class TestPortConfigView(unittest.TestCase):
         self.assertEqual(output["filter_modes"], ["whitelist"])
 
         intake = config_view(
-            make_state(self.ref, role=INTAKE, device_id="endernet:bus_item_input_io"),
+            make_state(self.ref, role=INTAKE, device_id="endernet:bus_item_input"),
             self.policy,
         )
         self.assertEqual(
@@ -452,7 +452,7 @@ class TestWireShape(unittest.TestCase):
         state = make_state(
             ref,
             role=INTAKE,
-            device_id="endernet:bus_item_input_io",
+            device_id="endernet:bus_item_input",
             config=PortConfig(
                 filter_mode="blacklist",
                 filter=(),

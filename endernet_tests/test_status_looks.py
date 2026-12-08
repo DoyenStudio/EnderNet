@@ -28,8 +28,8 @@ from test_cable_states import key
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP_BLOCKS = os.path.join(REPO, "endernet_bp", "blocks")
 RP_ROOT = os.path.join(REPO, "endernet_rp")
-TERM = "endernet:common_terminal_panel"
-COMMON_PART = "endernet:common_terminal_part"
+TERM = "endernet:common_terminal"
+COMMON_PART = "endernet:common_terminal_panel"
 
 
 def block_json(device_id):
@@ -132,10 +132,8 @@ class TestStatusLookAssets(unittest.TestCase):
                 return drawn_with(block, states)
 
             self.assertEqual(drawn(STATUS_OFFLINE, ICON), online, device_id)
+            # 物品存取口的三面图 2026-11-20 起也有离线变体（以前离线共用在线图，看着一直在线）
             offline = dict((face, texture + "_offline") for face, texture in online.items())
-            if device_id in ("endernet:bus_item_input_io", "endernet:bus_item_output_io"):
-                # 新的三面贴图尚无离线变体，离线也保留可辨识的 top / bottom / side。
-                offline = online
             conflict = dict((face, texture + "_conflict") for face, texture in online.items())
             for mark in PLACED:
                 self.assertEqual(drawn(STATUS_OFFLINE, mark), offline, (device_id, mark))
@@ -179,7 +177,7 @@ class TestPanelAtlas(unittest.TestCase):
         self.assertEqual(layout[:11], [
             ("screen", "default", 0, 0), ("screen", "common", 12, 0),
             ("screen", "crafting", 24, 0), ("screen", "template", 36, 0),
-            ("screen", "factoric", 48, 0), ("frame_back", None, 0, 12),
+            ("screen", "factory", 48, 0), ("frame_back", None, 0, 12),
             ("frame_edge", None, 12, 12), ("frame_edge", None, 24, 12),
             ("back_face", None, 26, 12), ("back_edge", None, 34, 12),
             ("back_edge", None, 42, 12),

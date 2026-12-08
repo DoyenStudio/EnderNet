@@ -19,6 +19,9 @@
 - 查不存在的物品返回 `[]`，**不抛异常**，因此「查不到」与「没有」在这里
   是同一件事，都是空表。
 - 原始字典的两种形状与全部字段细节见 `common/crafting_recipe.py` 的模块文档。
+
+装配仓专用配方（`materials.ASSEMBLY_RECIPES`）不进引擎（工作台做不出来），由 `AssemblyRecipeSource`
+叠在引擎来源上，只给样板终端用：合成终端的工作台照旧只认引擎配方。
 """
 
 from .engine_text import engine_text
@@ -28,6 +31,7 @@ from ...common.crafting_recipe import (
     RecipeError,
     normalize_recipe,
 )
+from ...common.materials import ASSEMBLY_RECIPES
 
 #: 一次查询最多要多少条。`-1` 在实测里就是不限。
 MAX_RESULTS = -1
@@ -220,4 +224,58 @@ class EngineRecipeSource(object):
             {"name": name, "code": code} for name, code, _raw in self.skipped
         ]
         report["policy"] = self.policy.describe()
+        return report
+
+
+def assembly_raw(spec):
+    # type: (object) -> dict
+    """装配仓专用配方写成引擎有序配方的原始字典形状，走同一个 `normalize_recipe`。"""
+    key = {}
+    for letter, (name, data) in spec.key.items():
+        entry = {"item": name}
+        if data is not None:
+            entry["data"] = data
+        key[letter] = entry
+    return {"pattern": list(spec.shape), "key": key,
+            "result": [{"item": spec.output, "data": 0, "count": spec.count}]}
+
+
+class AssemblyRecipeSource(object):
+    """引擎配方 + 装配仓专用配方：样板终端合成模式的配方来源。
+
+    与 `EngineRecipeSource` 同一套鸭子类型（`recipes_for` / `recipes_for_input` / `version` /
+    `forget` / `describe`）；装配仓配方排在引擎配方后面（引擎给的顺序就是游戏里生效的顺序）。
+    """
+
+    source_id = "engine.workbench+assembly"
+
+    def __init__(self, base, recipes=ASSEMBLY_RECIPES, policy=DEFAULT_POLICY):
+        self.base = base
+        self.recipes = tuple((spec, normalize_recipe(assembly_raw(spec), policy)) for spec in recipes)
+
+    def recipes_for(self, output_key):
+        # type: (object) -> list
+        extra = [recipe for spec, recipe in self.recipes
+                 if spec.output == output_key.name and not output_key.aux]
+        return list(self.base.recipes_for(output_key)) + extra
+
+    def recipes_for_input(self, key):
+        # type: (object) -> list
+        extra = [recipe for spec, recipe in self.recipes
+                 if any(name == key.name and (data is None or data == key.aux) for name, data in spec.key.values())]
+        return list(self.base.recipes_for_input(key)) + extra
+
+    def version(self):
+        # type: () -> str
+        return self.base.version() + "+assembly"
+
+    def forget(self):
+        # type: () -> None
+        self.base.forget()
+
+    def describe(self):
+        # type: () -> dict
+        report = dict(self.base.describe())
+        report["source_id"] = self.source_id
+        report["assembly_recipes"] = len(self.recipes)
         return report

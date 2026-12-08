@@ -57,7 +57,7 @@ def key(x, y=64, z=0, dimension=0):
     return NodeKey(dimension, x, y, z)
 
 
-INPUT_DEVICE = "endernet:bus_item_input_io"
+INPUT_DEVICE = "endernet:bus_item_input"
 TEMPLATE_DEVICE = "endernet:bus_template_io"
 
 
@@ -521,7 +521,7 @@ class TestBootstrapRecovery(unittest.TestCase):
     def _form_a_network(self, server):
         """摆一个基带 + 一个主控 + 一台驱动器，凑成一张能开起来的网络。"""
         server.push(NormalizedEvent.place(key(1), "endernet:network_baseband_8"))
-        server.push(NormalizedEvent.place(key(2), "endernet:tiny_network_endpoint"))
+        server.push(NormalizedEvent.place(key(2), "endernet:tiny_network_controller"))
         server.push(NormalizedEvent.place(key(3), DRIVER_DEVICE_ID))
         for _ in range(4):
             server.tick()

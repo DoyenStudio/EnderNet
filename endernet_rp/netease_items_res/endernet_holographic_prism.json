@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:holographic_prism"
+        },
+        "description": {
+            "identifier": "endernet:holographic_prism"
+        }
+    }
+}

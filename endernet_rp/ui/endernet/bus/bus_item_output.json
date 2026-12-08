@@ -1,0 +1,1206 @@
+{
+    "content": {
+        "type": "panel",
+        "layer": 1,
+        "controls": [
+            {
+                "flying_item_renderer@common.flying_item_renderer": {
+                    "layer": 30,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "container_gamepad_helpers@common.container_gamepad_helpers": {
+                    "layer": 3
+                }
+            },
+            {
+                "selected_item_details_factory@common.selected_item_details_factory": {
+                    "layer": 4,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "item_lock_notification_factory@common.item_lock_notification_factory": {
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "device_status_popup@endernet_windows.device_status_window_basic": {
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "bindings": [
+                        {
+                            "binding_condition": "always",
+                            "binding_name": "#EnderNetDeviceStatus.popup_visible",
+                            "binding_name_override": "#visible",
+                            "binding_type": "global"
+                        }
+                    ],
+                    "layer": 40
+                }
+            },
+            {
+                "root_panel@common.root_panel": {
+                    "controls": [
+                        {
+                            "bg@common.dialog_background_opaque": {
+                                "controls": [
+                                    {
+                                        "inventory_selected_icon_button@common.inventory_selected_icon_button": {}
+                                    },
+                                    {
+                                        "close@endernet_ui_common.vanilla_close_button": {
+                                            "size": [
+                                                18,
+                                                18
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "main": {
+                                            "type": "panel",
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            88.0,
+                                                            16.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/device_title_background",
+                                                        "controls": [
+                                                            {
+                                                                "title_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [
+                                                                        4.0,
+                                                                        3.0
+                                                                    ],
+                                                                    "color": [
+                                                                        0.3058823529411765,
+                                                                        0.2549019607843137,
+                                                                        0.3137254901960784
+                                                                    ],
+                                                                    "font_scale_factor": 1.15,
+                                                                    "font_type": "default",
+                                                                    "text": "tile.endernet:bus_item_output.name",
+                                                                    "text_alignment": "left"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
+                                                        "offset": [
+                                                            89,
+                                                            1
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "outer_container_panel": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_middle",
+                                                        "anchor_to": "top_middle",
+                                                        "offset": [
+                                                            0.0,
+                                                            20.0
+                                                        ],
+                                                        "size": [
+                                                            162.0,
+                                                            18.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "bg_frame": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "texture": "textures/endernet/ui/bus/card_panel"
+                                                                }
+                                                            },
+                                                            {
+                                                                "chest_badge": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        4.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        15.0,
+                                                                        12.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "texture": "textures/endernet/ui/bus/pill_slate",
+                                                                    "controls": [
+                                                                        {
+                                                                            "chest_icon": {
+                                                                                "type": "image",
+                                                                                "anchor_from": "center",
+                                                                                "anchor_to": "center",
+                                                                                "size": [
+                                                                                    12.0,
+                                                                                    8.0
+                                                                                ],
+                                                                                "layer": 3,
+                                                                                "texture": "textures/ui/inventory_icon"
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "stat_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "center",
+                                                                    "anchor_to": "center",
+                                                                    "offset": [
+                                                                        0.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "color": [
+                                                                        0.22,
+                                                                        0.21,
+                                                                        0.29
+                                                                    ],
+                                                                    "font_scale_factor": 0.9,
+                                                                    "font_type": "default",
+                                                                    "layer": 3,
+                                                                    "text": "#text",
+                                                                    "text_alignment": "center",
+                                                                    "property_bag": {
+                                                                        "#text": "外部容器：未知"
+                                                                    },
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.facing",
+                                                                            "binding_name_override": "#text",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "led_connected": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -5.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        8.0,
+                                                                        8.0
+                                                                    ],
+                                                                    "layer": 3,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/led_connected",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.facing_connected",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "led_disconnected": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -5.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        8.0,
+                                                                        8.0
+                                                                    ],
+                                                                    "layer": 3,
+                                                                    "visible": true,
+                                                                    "texture": "textures/endernet/ui/bus/led_disconnected",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.facing_disconnected",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "conn_band_upper": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_middle",
+                                                        "anchor_to": "top_middle",
+                                                        "offset": [
+                                                            0.0,
+                                                            38.0
+                                                        ],
+                                                        "size": [
+                                                            64.0,
+                                                            10.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "active": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_active",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_active",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "bypass": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_bypass",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_bypass",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "idle": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": true,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_idle",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_idle",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "cached_slots": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_middle",
+                                                        "anchor_to": "top_middle",
+                                                        "offset": [
+                                                            0.0,
+                                                            48.0
+                                                        ],
+                                                        "size": [
+                                                            162.0,
+                                                            24.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "bg": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "texture": "textures/endernet/ui/bus/bay_panel"
+                                                                }
+                                                            },
+                                                            {
+                                                                "left_accent_on": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        4.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        2.0,
+                                                                        14.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "visible": true,
+                                                                    "texture": "textures/endernet/ui/bus/accent_bar_cyan",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.cache_enabled",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "left_accent_off": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        4.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        2.0,
+                                                                        14.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/accent_bar_amber",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.cache_disabled",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "bay_label": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        9.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "color": [
+                                                                        0.28,
+                                                                        0.29,
+                                                                        0.38
+                                                                    ],
+                                                                    "font_scale_factor": 0.85,
+                                                                    "font_type": "default",
+                                                                    "layer": 2,
+                                                                    "text": "缓存",
+                                                                    "text_alignment": "left"
+                                                                }
+                                                            },
+                                                            {
+                                                                "slot_socket": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "center",
+                                                                    "anchor_to": "center",
+                                                                    "size": [
+                                                                        92.0,
+                                                                        20.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "texture": "textures/endernet/ui/bus/slot_socket"
+                                                                }
+                                                            },
+                                                            {
+                                                                "container_grid@endernet_container_common.container_grid_items": {
+                                                                    "anchor_from": "center",
+                                                                    "anchor_to": "center",
+                                                                    "grid_dimensions": [
+                                                                        5,
+                                                                        1
+                                                                    ],
+                                                                    "layer": 3,
+                                                                    "size": [
+                                                                        "default",
+                                                                        "100.0%c"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "slots_frame": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "center",
+                                                                    "anchor_to": "center",
+                                                                    "size": [
+                                                                        90.0,
+                                                                        18.0
+                                                                    ],
+                                                                    "layer": 10,
+                                                                    "texture": "textures/endernet/ui/slots_frame"
+                                                                }
+                                                            },
+                                                            {
+                                                                "cache_disabled_tint": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "center",
+                                                                    "anchor_to": "center",
+                                                                    "size": [
+                                                                        92.0,
+                                                                        20.0
+                                                                    ],
+                                                                    "layer": 11,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/cache_disabled_overlay",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.cache_disabled",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "cache_on_pill": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -3.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        29.0,
+                                                                        13.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "visible": true,
+                                                                    "texture": "textures/endernet/ui/bus/pill_cyan",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.cache_enabled",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "label": {
+                                                                                "type": "label",
+                                                                                "color": [
+                                                                                    0.14,
+                                                                                    0.38,
+                                                                                    0.54
+                                                                                ],
+                                                                                "font_scale_factor": 0.75,
+                                                                                "font_type": "default",
+                                                                                "layer": 3,
+                                                                                "text": "中转",
+                                                                                "text_alignment": "center"
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "cache_off_pill": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -3.0,
+                                                                        0.0
+                                                                    ],
+                                                                    "size": [
+                                                                        29.0,
+                                                                        13.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/pill_amber",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.cache_disabled",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "lock_icon": {
+                                                                                "type": "image",
+                                                                                "anchor_from": "left_middle",
+                                                                                "anchor_to": "left_middle",
+                                                                                "offset": [
+                                                                                    2.0,
+                                                                                    0.0
+                                                                                ],
+                                                                                "size": [
+                                                                                    6.0,
+                                                                                    7.0
+                                                                                ],
+                                                                                "layer": 3,
+                                                                                "texture": "textures/ui/icon_lock"
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "label": {
+                                                                                "type": "label",
+                                                                                "anchor_from": "right_middle",
+                                                                                "anchor_to": "right_middle",
+                                                                                "offset": [
+                                                                                    -2.0,
+                                                                                    0.0
+                                                                                ],
+                                                                                "color": [
+                                                                                    0.56,
+                                                                                    0.33,
+                                                                                    0.07
+                                                                                ],
+                                                                                "font_scale_factor": 0.72,
+                                                                                "font_type": "default",
+                                                                                "layer": 3,
+                                                                                "text": "直输",
+                                                                                "text_alignment": "center"
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "conn_band_lower": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_middle",
+                                                        "anchor_to": "top_middle",
+                                                        "offset": [
+                                                            0.0,
+                                                            72.0
+                                                        ],
+                                                        "size": [
+                                                            64.0,
+                                                            10.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "active": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_active",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_active",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "bypass": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": false,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_bypass",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_bypass",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "idle": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "visible": true,
+                                                                    "texture": "textures/endernet/ui/bus/conduit_up_idle",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.conduit_idle",
+                                                                            "binding_name_override": "#visible",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "baseband_img": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_middle",
+                                                        "anchor_to": "top_middle",
+                                                        "offset": [
+                                                            0.0,
+                                                            82.0
+                                                        ],
+                                                        "size": [
+                                                            162.0,
+                                                            11.0
+                                                        ],
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "rail": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "texture": "textures/endernet/ui/bus/network_rail"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "item_set_panel": {
+                                                        "type": "panel",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            7.0,
+                                                            97.0
+                                                        ],
+                                                        "size": [
+                                                            120.0,
+                                                            20.0
+                                                        ],
+                                                        "clips_children": true,
+                                                        "layer": 1,
+                                                        "controls": [
+                                                            {
+                                                                "bg": {
+                                                                    "type": "image",
+                                                                    "layer": 1,
+                                                                    "texture": "textures/endernet/ui/bus/card_button_bg"
+                                                                }
+                                                            },
+                                                            {
+                                                                "icon_socket": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        3.0,
+                                                                        -0.5
+                                                                    ],
+                                                                    "size": [
+                                                                        16.0,
+                                                                        16.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "texture": "textures/endernet/ui/bus/slot_socket"
+                                                                }
+                                                            },
+                                                            {
+                                                                "selected_item_renderer": {
+                                                                    "type": "custom",
+                                                                    "renderer": "inventory_item_renderer",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        4.0,
+                                                                        -0.5
+                                                                    ],
+                                                                    "size": [
+                                                                        14.0,
+                                                                        14.0
+                                                                    ],
+                                                                    "layer": 3,
+                                                                    "property_bag": {
+                                                                        "#item_id_aux": 131072
+                                                                    }
+                                                                }
+                                                            },
+                                                            {
+                                                                "item_set_tip_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "left_middle",
+                                                                    "anchor_to": "left_middle",
+                                                                    "offset": [
+                                                                        22.0,
+                                                                        -0.5
+                                                                    ],
+                                                                    "size": [
+                                                                        64.0,
+                                                                        "default"
+                                                                    ],
+                                                                    "color": [
+                                                                        0.22,
+                                                                        0.21,
+                                                                        0.29
+                                                                    ],
+                                                                    "font_scale_factor": 0.82,
+                                                                    "font_type": "default",
+                                                                    "layer": 3,
+                                                                    "text": "未设定物品",
+                                                                    "text_alignment": "left"
+                                                                }
+                                                            },
+                                                            {
+                                                                "count_pill": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -15.0,
+                                                                        -0.5
+                                                                    ],
+                                                                    "size": [
+                                                                        19.0,
+                                                                        12.0
+                                                                    ],
+                                                                    "layer": 2,
+                                                                    "texture": "textures/endernet/ui/bus/pill_slate",
+                                                                    "controls": [
+                                                                        {
+                                                                            "count_text": {
+                                                                                "type": "label",
+                                                                                "color": [
+                                                                                    0.26,
+                                                                                    0.27,
+                                                                                    0.36
+                                                                                ],
+                                                                                "font_scale_factor": 0.72,
+                                                                                "font_type": "default",
+                                                                                "layer": 3,
+                                                                                "text": "#text",
+                                                                                "text_alignment": "center",
+                                                                                "property_bag": {
+                                                                                    "#text": "0/9"
+                                                                                },
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_name": "#EnderNetPort.filter_count",
+                                                                                        "binding_name_override": "#text",
+                                                                                        "binding_condition": "always"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "filter_icon": {
+                                                                    "type": "image",
+                                                                    "anchor_from": "right_middle",
+                                                                    "anchor_to": "right_middle",
+                                                                    "offset": [
+                                                                        -3.0,
+                                                                        -0.5
+                                                                    ],
+                                                                    "size": [
+                                                                        10.0,
+                                                                        10.0
+                                                                    ],
+                                                                    "layer": 3,
+                                                                    "texture": "textures/endernet/ui/bus/icon_filter"
+                                                                }
+                                                            },
+                                                            {
+                                                                "interact_btn@common.button": {
+                                                                    "type": "button",
+                                                                    "$control_alpha": 1.0,
+                                                                    "$default_texture": "",
+                                                                    "$hover_texture": "textures/endernet/ui/bus/card_hover_overlay",
+                                                                    "$is_new_nine_slice": false,
+                                                                    "$label_color": [
+                                                                        1,
+                                                                        1,
+                                                                        1
+                                                                    ],
+                                                                    "$label_font_scale_factor": 1.0,
+                                                                    "$label_font_size": "large",
+                                                                    "$label_layer": 3,
+                                                                    "$label_offset": [
+                                                                        0,
+                                                                        0
+                                                                    ],
+                                                                    "$label_text": "Button",
+                                                                    "$nine_slice_buttom": 0,
+                                                                    "$nine_slice_left": 0,
+                                                                    "$nine_slice_right": 0,
+                                                                    "$nine_slice_top": 0,
+                                                                    "$nineslice_size": [
+                                                                        0,
+                                                                        0,
+                                                                        0,
+                                                                        0
+                                                                    ],
+                                                                    "$pressed_button_name": "%netease_editor_template_namespace.click",
+                                                                    "$pressed_texture": "textures/endernet/ui/bus/card_pressed_overlay",
+                                                                    "$texture_layer": 5,
+                                                                    "layer": 5,
+                                                                    "button_mappings": [],
+                                                                    "default_control": "default",
+                                                                    "hover_control": "hover",
+                                                                    "is_handle_button_move_event": true,
+                                                                    "pressed_control": "pressed",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "collection_details",
+                                                                            "binding_collection_name": "",
+                                                                            "binding_condition": "always_when_visible"
+                                                                        }
+                                                                    ],
+                                                                    "controls": [
+                                                                        {
+                                                                            "default@netease_editor_template_namespace.default": {}
+                                                                        },
+                                                                        {
+                                                                            "hover@netease_editor_template_namespace.hover": {}
+                                                                        },
+                                                                        {
+                                                                            "pressed@netease_editor_template_namespace.pressed": {}
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "settings_btn@endernet_ui_common.endernet_button": {
+                                                        "type": "button",
+                                                        "$control_alpha": 1.0,
+                                                        "$default_texture": "textures/endernet/ui/button_light_default",
+                                                        "$hover_texture": "textures/endernet/ui/button_hovered",
+                                                        "$is_new_nine_slice": false,
+                                                        "$label_color": [
+                                                            1,
+                                                            1,
+                                                            1
+                                                        ],
+                                                        "$label_font_scale_factor": 1.0,
+                                                        "$label_font_size": "large",
+                                                        "$label_layer": 3,
+                                                        "$label_offset": [
+                                                            0,
+                                                            0
+                                                        ],
+                                                        "$label_text": "Button",
+                                                        "$nine_slice_buttom": 0,
+                                                        "$nine_slice_left": 0,
+                                                        "$nine_slice_right": 0,
+                                                        "$nine_slice_top": 0,
+                                                        "$nineslice_size": [
+                                                            0,
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                                        "$pressed_button_name": "%netease_editor_template_namespace.click",
+                                                        "$pressed_texture": "textures/endernet/ui/button_pressed",
+                                                        "$texture_layer": 2,
+                                                        "anchor_from": "top_right",
+                                                        "anchor_to": "top_right",
+                                                        "offset": [
+                                                            -7.0,
+                                                            97.0
+                                                        ],
+                                                        "size": [
+                                                            38.0,
+                                                            20.0
+                                                        ],
+                                                        "button_mappings": [],
+                                                        "default_control": "default",
+                                                        "hover_control": "hover",
+                                                        "is_handle_button_move_event": true,
+                                                        "pressed_control": "pressed",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "collection_details",
+                                                                "binding_collection_name": "",
+                                                                "binding_condition": "always_when_visible"
+                                                            }
+                                                        ],
+                                                        "$button_content_control": "endernet_ui_common.settings_labeled_button_content"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "inventory@endernet_container_common.inventory": {
+                                            "anchor_from": "bottom_middle",
+                                            "anchor_to": "bottom_middle",
+                                            "offset": [
+                                                0,
+                                                -4
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "port_hint": {
+                                            "type": "label",
+                                            "anchor_from": "top_middle",
+                                            "anchor_to": "top_middle",
+                                            "offset": [
+                                                0,
+                                                120
+                                            ],
+                                            "size": [
+                                                162,
+                                                10
+                                            ],
+                                            "font_scale_factor": 0.72,
+                                            "color": [
+                                                0.33,
+                                                0.34,
+                                                0.43
+                                            ],
+                                            "layer": 3,
+                                            "text": "#text",
+                                            "text_alignment": "left",
+                                            "property_bag": {
+                                                "#text": "等待设备配置"
+                                            },
+                                            "bindings": [
+                                                {
+                                                    "binding_type": "global",
+                                                    "binding_name": "#EnderNetPort.hint",
+                                                    "binding_name_override": "#text",
+                                                    "binding_condition": "always"
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ],
+                                "layer": 0,
+                                "texture": "textures/endernet/ui/background_panel_opaque"
+                            }
+                        }
+                    ],
+                    "layer": 0,
+                    "size": [
+                        176,
+                        224
+                    ]
+                }
+            },
+            {
+                "endernet_port_settings@endernet_bus_item_output.settings_window": {
+                    "layer": 42,
+                    "visible": false
+                }
+            },
+            {
+                "endernet_item_list_window@endernet_windows.item_list_window": {
+                    "layer": 55,
+                    "visible": false
+                }
+            },
+            {
+                "endernet_select_item_window@endernet_windows.select_item_window": {
+                    "layer": 65,
+                    "visible": false
+                }
+            },
+            {
+                "endernet_importer_overlay@endernet_universal_importer.overlay_panel": {
+                    "visible": false
+                }
+            }
+        ]
+    },
+    "main@common.inventory_screen_common": {
+        "$screen_background_alpha": 0.4,
+        "$screen_bg_content": "common.screen_background",
+        "$screen_content": "endernet_ui_common.screen_root",
+        "$window_content": "endernet_bus_item_output.content"
+    },
+    "namespace": "endernet_bus_item_output",
+    "settings_window": {
+        "type": "panel",
+        "size": [
+            164.0,
+            78.0
+        ],
+        "controls": [
+            {
+                "modal_backdrop@endernet_windows.modal_backdrop": {}
+            },
+            {
+                "bg": {
+                    "type": "image",
+                    "texture": "textures/endernet/ui/background_panel_opaque"
+                }
+            },
+            {
+                "title": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "size": [
+                        "default",
+                        16.0
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/background_panel_2_flat",
+                    "controls": [
+                        {
+                            "device_status_tip": {
+                                "type": "label",
+                                "font_type": "default",
+                                "shadow": true,
+                                "text": "取货口设置",
+                                "text_alignment": "center"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "close@endernet_ui_common.close_btn": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "size": [
+                        16,
+                        16
+                    ]
+                }
+            },
+            {
+                "settings_card": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0.0,
+                        21.0
+                    ],
+                    "size": [
+                        152.0,
+                        50.0
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/bus/card_panel"
+                }
+            },
+            {
+                "cache_slots_enable_mode_tip_text": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        13.0,
+                        27.0
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.2,
+                        0.19,
+                        0.28
+                    ],
+                    "font_scale_factor": 0.9,
+                    "font_type": "default",
+                    "text": "启用 5 格缓存中转"
+                }
+            },
+            {
+                "cache_slots_enable_mode_switch@common_toggles.switch_toggle_collection": {
+                    "type": "panel",
+                    "$checked_locked_texture": "textures/endernet/ui/switch_on_default",
+                    "$default_texture": "textures/endernet/ui/switch_off_default",
+                    "$hover_texture": "textures/endernet/ui/switch_on_default",
+                    "$pressed_no_hover_texture": "textures/endernet/ui/switch_on_hovered",
+                    "$pressed_texture": "textures/endernet/ui/switch_off_hovered",
+                    "$toggle_name": "#netease_editor_template_namespace.toggle_name",
+                    "$toggle_state_binding_name": "#netease_editor_template_namespace.toggle_state",
+                    "$unchecked_locked_texture": "textures/endernet/ui/switch_off_default",
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "offset": [
+                        -12.0,
+                        26.0
+                    ],
+                    "size": [
+                        22.0,
+                        12.0
+                    ],
+                    "layer": 2,
+                    "bindings": [
+                        {
+                            "binding_type": "collection_details",
+                            "binding_collection_name": "",
+                            "binding_condition": "always_when_visible"
+                        }
+                    ]
+                }
+            },
+            {
+                "row_divider": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0.0,
+                        42.0
+                    ],
+                    "size": [
+                        140.0,
+                        2.0
+                    ],
+                    "layer": 2,
+                    "texture": "textures/endernet/ui/bus/divider_h"
+                }
+            },
+            {
+                "cache_desc_text": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        13.0,
+                        47.0
+                    ],
+                    "size": [
+                        138.0,
+                        20.0
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.38,
+                        0.39,
+                        0.48
+                    ],
+                    "font_scale_factor": 0.72,
+                    "font_type": "default",
+                    "text": "开启：经缓存中转，可手动存取\n关闭：网络直输，缓存仅可取出",
+                    "text_alignment": "left"
+                }
+            }
+        ]
+    }
+}

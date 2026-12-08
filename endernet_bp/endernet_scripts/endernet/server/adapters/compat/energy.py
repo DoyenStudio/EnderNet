@@ -1,5 +1,6 @@
 # coding=utf-8
-"""Atomic network funding from radium FE receivers and native EN generators."""
+"""网络供能的整笔结算：先取发电机的 EN（本模组自己的缓存），不够再取能源接入口经 radium
+收进来的 FE（2 FE = 1 EN）。凑不齐整笔就一分不取，发电机取走的原样还回去。"""
 
 from ....common.definitions import ENERGY_INPUT_ID, FE_PER_EN, ENERGY_INPUT_CAPACITY_FE
 from ....common.identity import NodeKey
@@ -12,10 +13,8 @@ from .fluids import get_transfer_api
 BALANCE_FIELD = "endernet_energy_fe"
 
 
-def load_generator(key):
-    from ..production import get_production
-    production = get_production()
-    return production.load(key.dimension, key.as_tuple()) if production is not None else None
+def _no_generator(key):
+    return None
 
 
 class InputBuffer(EnergyPort):
@@ -49,7 +48,7 @@ class InputBuffer(EnergyPort):
 
 
 class EnergyInputs(object):
-    def __init__(self, world, api_getter=get_transfer_api, generator_loader=load_generator):
+    def __init__(self, world, api_getter=get_transfer_api, generator_loader=_no_generator):
         self.world = world
         self.api_getter = api_getter
         self.api = None
@@ -73,7 +72,7 @@ class EnergyInputs(object):
             self.error = str(exc)
 
     def load(self, key, device_id=ENERGY_INPUT_ID):
-        if self.api is None:
+        if device_id != GENERATOR_ID and self.api is None:
             return None
         if device_id == GENERATOR_ID:
             machine = self.generator_loader(key)
@@ -105,7 +104,8 @@ class EnergyInputs(object):
         buffer = self.buffers.pop(key, None)
         if buffer is not None:
             buffer.alive = False
-            self.api.invalidate()
+            if self.api is not None:
+                self.api.invalidate()
 
     def unload_chunk(self, chunk_key):
         for key in set(self.buffers) | set(self.generators):
@@ -122,38 +122,69 @@ class EnergyInputs(object):
             self.generators.clear()
             self.api = None
 
+    def stored_en(self, keys):
+        """这些接入口与发电机里存着的 EN 合计（只读）。"""
+        total = 0
+        for key in keys:
+            generator = self.generators.get(key)
+            if generator is not None:
+                total += generator.stored
+                continue
+            buffer = self.buffers.get(key)
+            if buffer is not None:
+                total += buffer.balance()[0]
+        return total
+
+    def buffered_fe(self, key):
+        """一台接入口缓存的 FE；没加载或没有外部能源接口时为 None。"""
+        buffer = self.buffers.get(key)
+        return int(buffer.storage.get_amount()) if buffer is not None else None
+
     def spend(self, keys, demand):
-        """Fund the whole deficit atomically; native EN never passes through FE conversion."""
-        if self.api is None or not demand:
+        """整笔结算这一刻的缺口，返回 `{位置: EN}`；凑不齐返回 `{}`、什么都不取。"""
+        if not demand:
             return {}
         paid = {}
         remaining = demand
+        for key in keys:
+            generator = self.generators.get(key)
+            if generator is None or not generator.valid() or not remaining:
+                continue
+            amount = generator.take(remaining)
+            if amount:
+                paid[key] = amount
+                remaining -= amount
+        if remaining and self.api is not None:
+            remaining = self._spend_buffers(keys, remaining, paid)
+        if remaining:
+            for key, amount in list(paid.items()):
+                generator = self.generators.get(key)
+                if generator is not None:
+                    generator.refund(amount)
+            return {}
+        return paid
+
+    def _spend_buffers(self, keys, remaining, paid):
+        """从接入口的 FE 缓存里取，一个 radium 事务里取齐才提交。返回还差多少。"""
+        taken = {}
         try:
             with self.api.open_transaction() as tx:
+                left = remaining
                 for key in keys:
-                    generator = self.generators.get(key)
-                    if generator is not None:
-                        if not generator.valid():
-                            continue
-                        source = generator.energy_output
-                        factor = 1
-                        available = min(source.get_amount(tx), generator.budget.get_amount(tx))
-                    else:
-                        buffer = self.buffers.get(key)
-                        if buffer is None:
-                            continue
-                        source = buffer.storage
-                        factor = FE_PER_EN
-                        available = source.get_amount(tx) // factor
-                    amount = min(remaining, available)
+                    buffer = self.buffers.get(key)
+                    if buffer is None or not left:
+                        continue
+                    amount = min(left, buffer.storage.get_amount(tx) // FE_PER_EN)
                     if amount:
-                        if source.extract(amount * factor, tx) != amount * factor:
-                            return {}
-                        paid[key] = amount
-                        remaining -= amount
-                    if not remaining:
-                        tx.commit()
-                        return paid
+                        if buffer.storage.extract(amount * FE_PER_EN, tx) != amount * FE_PER_EN:
+                            return remaining
+                        taken[key] = amount
+                        left -= amount
+                if left:
+                    return remaining
+                tx.commit()
         except self.api.TransactionError as exc:
             self.error = str(exc)
-        return {}
+            return remaining
+        paid.update(taken)
+        return 0

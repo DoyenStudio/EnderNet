@@ -1,17 +1,29 @@
 {
     "resource_pack_name": "vanilla",
     "texture_data": {
-        "endernet:assemble_chamber_front": {
-            "textures": "textures/endernet/devices/assemble_chamber_front"
+        "endernet:anchor_coil_block_all": {
+            "textures": "textures/endernet/multiblocks/anchor_coil_block"
         },
-        "endernet:assemble_chamber_front_offline": {
-            "textures": "textures/endernet/devices/assemble_chamber_front_offline"
+        "endernet:anchor_spire_cap_all": {
+            "textures": "textures/endernet/multiblocks/anchor_spire_cap"
         },
-        "endernet:bus_fluid_input_io_all": {
-            "textures": "textures/endernet/devices/bus_fluid_input_io_all"
+        "endernet:assembly_chamber_front": {
+            "textures": "textures/endernet/devices/assembly_chamber_front"
         },
-        "endernet:bus_fluid_input_io_all_offline": {
-            "textures": "textures/endernet/devices/bus_fluid_input_io_all_offline"
+        "endernet:assembly_chamber_front_offline": {
+            "textures": "textures/endernet/devices/assembly_chamber_front_offline"
+        },
+        "endernet:backbone_matrix_core_all": {
+            "textures": "textures/endernet/multiblocks/backbone_matrix_core"
+        },
+        "endernet:baseband_coupling_port_all": {
+            "textures": "textures/endernet/multiblocks/baseband_coupling_port"
+        },
+        "endernet:bus_fluid_input_all": {
+            "textures": "textures/endernet/devices/bus_fluid_input_all"
+        },
+        "endernet:bus_fluid_input_all_offline": {
+            "textures": "textures/endernet/devices/bus_fluid_input_all_offline"
         },
         "endernet:bus_fluid_io_all": {
             "textures": "textures/endernet/devices/bus_fluid_io_all"
@@ -19,20 +31,29 @@
         "endernet:bus_fluid_io_all_offline": {
             "textures": "textures/endernet/devices/bus_fluid_io_all_offline"
         },
-        "endernet:bus_fluid_output_io_all": {
-            "textures": "textures/endernet/devices/bus_fluid_output_io_all"
+        "endernet:bus_fluid_output_all": {
+            "textures": "textures/endernet/devices/bus_fluid_output_all"
         },
-        "endernet:bus_fluid_output_io_all_offline": {
-            "textures": "textures/endernet/devices/bus_fluid_output_io_all_offline"
+        "endernet:bus_fluid_output_all_offline": {
+            "textures": "textures/endernet/devices/bus_fluid_output_all_offline"
         },
-        "endernet:bus_item_input_io_bottom": {
-            "textures": "textures/endernet/devices/bus_item_input_io_bottom"
+        "endernet:bus_item_input_bottom": {
+            "textures": "textures/endernet/devices/bus_item_input_bottom"
         },
-        "endernet:bus_item_input_io_side": {
-            "textures": "textures/endernet/devices/bus_item_input_io_side"
+        "endernet:bus_item_input_bottom_offline": {
+            "textures": "textures/endernet/devices/bus_item_input_bottom_offline"
         },
-        "endernet:bus_item_input_io_top": {
-            "textures": "textures/endernet/devices/bus_item_input_io_top"
+        "endernet:bus_item_input_side": {
+            "textures": "textures/endernet/devices/bus_item_input_side"
+        },
+        "endernet:bus_item_input_side_offline": {
+            "textures": "textures/endernet/devices/bus_item_input_side_offline"
+        },
+        "endernet:bus_item_input_top": {
+            "textures": "textures/endernet/devices/bus_item_input_top"
+        },
+        "endernet:bus_item_input_top_offline": {
+            "textures": "textures/endernet/devices/bus_item_input_top_offline"
         },
         "endernet:bus_item_io_all": {
             "textures": "textures/endernet/devices/bus_item_io_all"
@@ -40,20 +61,32 @@
         "endernet:bus_item_io_all_offline": {
             "textures": "textures/endernet/devices/bus_item_io_all_offline"
         },
-        "endernet:bus_item_output_io_bottom": {
-            "textures": "textures/endernet/devices/bus_item_output_io_bottom"
+        "endernet:bus_item_output_bottom": {
+            "textures": "textures/endernet/devices/bus_item_output_bottom"
         },
-        "endernet:bus_item_output_io_side": {
-            "textures": "textures/endernet/devices/bus_item_output_io_side"
+        "endernet:bus_item_output_bottom_offline": {
+            "textures": "textures/endernet/devices/bus_item_output_bottom_offline"
         },
-        "endernet:bus_item_output_io_top": {
-            "textures": "textures/endernet/devices/bus_item_output_io_top"
+        "endernet:bus_item_output_side": {
+            "textures": "textures/endernet/devices/bus_item_output_side"
+        },
+        "endernet:bus_item_output_side_offline": {
+            "textures": "textures/endernet/devices/bus_item_output_side_offline"
+        },
+        "endernet:bus_item_output_top": {
+            "textures": "textures/endernet/devices/bus_item_output_top"
+        },
+        "endernet:bus_item_output_top_offline": {
+            "textures": "textures/endernet/devices/bus_item_output_top_offline"
         },
         "endernet:bus_template_io_all": {
             "textures": "textures/endernet/devices/bus_template_io_all"
         },
         "endernet:bus_template_io_all_offline": {
             "textures": "textures/endernet/devices/bus_template_io_all_offline"
+        },
+        "endernet:chunk_anchor_core_all": {
+            "textures": "textures/endernet/multiblocks/chunk_anchor_core"
         },
         "endernet:common_device_bottom": {
             "textures": "textures/endernet/devices/common_device_bottom"
@@ -73,32 +106,38 @@
         "endernet:common_device_top_offline": {
             "textures": "textures/endernet/devices/common_device_top_offline"
         },
-        "endernet:common_terminal_panel_front": {
-            "textures": "textures/endernet/devices/common_terminal_panel_front"
+        "endernet:common_terminal_front": {
+            "textures": "textures/endernet/devices/common_terminal_front"
         },
-        "endernet:common_terminal_panel_front_offline": {
-            "textures": "textures/endernet/devices/common_terminal_panel_front_offline"
+        "endernet:common_terminal_front_offline": {
+            "textures": "textures/endernet/devices/common_terminal_front_offline"
         },
-        "endernet:crafting_terminal_panel_front": {
-            "textures": "textures/endernet/devices/crafting_terminal_panel_front"
+        "endernet:crafting_terminal_front": {
+            "textures": "textures/endernet/devices/crafting_terminal_front"
         },
-        "endernet:crafting_terminal_panel_front_offline": {
-            "textures": "textures/endernet/devices/crafting_terminal_panel_front_offline"
+        "endernet:crafting_terminal_front_offline": {
+            "textures": "textures/endernet/devices/crafting_terminal_front_offline"
         },
         "endernet:creative_energy_source_all": {
             "textures": "textures/endernet/devices/creative_energy_source_all"
         },
-        "endernet:dos_network_endpoint_all": {
-            "textures": "textures/endernet/devices/dos_network_endpoint_all"
+        "endernet:dense_channel_modem_all": {
+            "textures": "textures/endernet/multiblocks/dense_channel_modem"
         },
-        "endernet:dos_network_endpoint_all_conflict": {
-            "textures": "textures/endernet/devices/dos_network_endpoint_all_conflict"
+        "endernet:dos_network_controller_all": {
+            "textures": "textures/endernet/devices/dos_network_controller_all"
         },
-        "endernet:dos_network_endpoint_all_offline": {
-            "textures": "textures/endernet/devices/dos_network_endpoint_all_offline"
+        "endernet:dos_network_controller_all_conflict": {
+            "textures": "textures/endernet/devices/dos_network_controller_all_conflict"
+        },
+        "endernet:dos_network_controller_all_offline": {
+            "textures": "textures/endernet/devices/dos_network_controller_all_offline"
         },
         "endernet:end_resonance_ore_all": {
             "textures": "textures/endernet/block_resources/end_resonance_ore_all"
+        },
+        "endernet:ender_alloy_frame_all": {
+            "textures": "textures/endernet/multiblocks/ender_alloy_frame"
         },
         "endernet:ender_cable_model": {
             "textures": "textures/endernet/models/ender_cable"
@@ -112,23 +151,80 @@
         "endernet:ender_glass_cable_model": {
             "textures": "textures/endernet/models/ender_glass_cable"
         },
+        "endernet:ender_infuser_front": {
+            "textures": "textures/endernet/devices/ender_infuser_front"
+        },
+        "endernet:ender_infuser_front_offline": {
+            "textures": "textures/endernet/devices/ender_infuser_front_offline"
+        },
+        "endernet:ender_network_controller_all": {
+            "textures": "textures/endernet/devices/ender_network_controller_all"
+        },
+        "endernet:ender_network_controller_all_conflict": {
+            "textures": "textures/endernet/devices/ender_network_controller_all_conflict"
+        },
+        "endernet:ender_network_controller_all_offline": {
+            "textures": "textures/endernet/devices/ender_network_controller_all_offline"
+        },
         "endernet:energy_input_interface_all": {
             "textures": "textures/endernet/devices/energy_input_interface_all"
         },
         "endernet:energy_input_interface_all_offline": {
             "textures": "textures/endernet/devices/energy_input_interface_all_offline"
         },
-        "endernet:factoric_terminal_panel_front": {
-            "textures": "textures/endernet/devices/factoric_terminal_panel_front"
+        "endernet:entangled_memory_unit_all": {
+            "textures": "textures/endernet/multiblocks/entangled_memory_unit"
         },
-        "endernet:factoric_terminal_panel_front_offline": {
-            "textures": "textures/endernet/devices/factoric_terminal_panel_front_offline"
+        "endernet:entangled_parallel_unit_all": {
+            "textures": "textures/endernet/multiblocks/entangled_parallel_unit"
+        },
+        "endernet:entropy_annihilation_core_all": {
+            "textures": "textures/endernet/multiblocks/entropy_annihilation_core"
+        },
+        "endernet:entropy_reactor_core_all": {
+            "textures": "textures/endernet/multiblocks/entropy_reactor_core"
+        },
+        "endernet:factory_terminal_front": {
+            "textures": "textures/endernet/devices/factory_terminal_front"
+        },
+        "endernet:factory_terminal_front_offline": {
+            "textures": "textures/endernet/devices/factory_terminal_front_offline"
+        },
+        "endernet:gravity_containment_ring_all": {
+            "textures": "textures/endernet/multiblocks/gravity_containment_ring"
+        },
+        "endernet:holographic_pattern_vault_all": {
+            "textures": "textures/endernet/multiblocks/holographic_pattern_vault"
+        },
+        "endernet:hyper_nanite_core_all": {
+            "textures": "textures/endernet/multiblocks/hyper_nanite_core"
+        },
+        "endernet:industrial_matrix_core_all": {
+            "textures": "textures/endernet/multiblocks/industrial_matrix_core"
+        },
+        "endernet:mass_intake_port_all": {
+            "textures": "textures/endernet/multiblocks/mass_intake_port"
         },
         "endernet:memory_slot_model": {
             "textures": "textures/endernet/models/memory_slot"
         },
         "endernet:memory_slot_model_offline": {
             "textures": "textures/endernet/models/memory_slot_offline"
+        },
+        "endernet:molecular_overclock_unit_all": {
+            "textures": "textures/endernet/multiblocks/molecular_overclock_unit"
+        },
+        "endernet:multiblock_io_port_all": {
+            "textures": "textures/endernet/multiblocks/multiblock_io_port"
+        },
+        "endernet:multiblock_network_port_all": {
+            "textures": "textures/endernet/multiblocks/multiblock_network_port"
+        },
+        "endernet:nanite_swarm_core_all": {
+            "textures": "textures/endernet/multiblocks/nanite_swarm_core"
+        },
+        "endernet:nano_matrix_core_all": {
+            "textures": "textures/endernet/multiblocks/nano_matrix_core"
         },
         "endernet:network_baseband_16_all": {
             "textures": "textures/endernet/devices/network_baseband_16_all"
@@ -160,14 +256,83 @@
         "endernet:parallel_processor_connector_all_offline": {
             "textures": "textures/endernet/devices/parallel_processor_connector_all_offline"
         },
+        "endernet:proc_charger_core_all": {
+            "textures": "textures/endernet/multiblocks/proc_charger_core"
+        },
+        "endernet:proc_fabricator_core_all": {
+            "textures": "textures/endernet/multiblocks/proc_fabricator_core"
+        },
+        "endernet:proc_hot_press_core_all": {
+            "textures": "textures/endernet/multiblocks/proc_hot_press_core"
+        },
+        "endernet:proc_infuser_core_all": {
+            "textures": "textures/endernet/multiblocks/proc_infuser_core"
+        },
+        "endernet:proc_inscriber_core_all": {
+            "textures": "textures/endernet/multiblocks/proc_inscriber_core"
+        },
+        "endernet:quantum_cluster_core_all": {
+            "textures": "textures/endernet/multiblocks/quantum_cluster_core"
+        },
+        "endernet:quantum_coupler_all": {
+            "textures": "textures/endernet/multiblocks/quantum_coupler"
+        },
+        "endernet:quantum_glass_all": {
+            "textures": "textures/endernet/multiblocks/quantum_glass"
+        },
+        "endernet:quantum_memory_unit_all": {
+            "textures": "textures/endernet/multiblocks/quantum_memory_unit"
+        },
+        "endernet:quantum_parallel_unit_all": {
+            "textures": "textures/endernet/multiblocks/quantum_parallel_unit"
+        },
+        "endernet:remote_channel_modem_all": {
+            "textures": "textures/endernet/multiblocks/remote_channel_modem"
+        },
+        "endernet:resonance_capacitor_block_all": {
+            "textures": "textures/endernet/multiblocks/resonance_capacitor_block"
+        },
         "endernet:resonance_charger_front": {
             "textures": "textures/endernet/devices/resonance_charger_front"
+        },
+        "endernet:resonance_charger_front_offline": {
+            "textures": "textures/endernet/devices/resonance_charger_front_offline"
+        },
+        "endernet:resonance_fuel_core_all": {
+            "textures": "textures/endernet/multiblocks/resonance_fuel_core"
         },
         "endernet:resonance_generator_front": {
             "textures": "textures/endernet/devices/resonance_generator_front"
         },
+        "endernet:resonance_generator_front_offline": {
+            "textures": "textures/endernet/devices/resonance_generator_front_offline"
+        },
+        "endernet:resonance_hot_press_front": {
+            "textures": "textures/endernet/devices/resonance_hot_press_front"
+        },
+        "endernet:resonance_hot_press_front_offline": {
+            "textures": "textures/endernet/devices/resonance_hot_press_front_offline"
+        },
         "endernet:resonance_inscriber_front": {
             "textures": "textures/endernet/devices/resonance_inscriber_front"
+        },
+        "endernet:resonance_inscriber_front_offline": {
+            "textures": "textures/endernet/devices/resonance_inscriber_front_offline"
+        },
+        "endernet:resonance_medium_fabricator_front": {
+            "textures": "textures/endernet/devices/resonance_medium_fabricator_front"
+        },
+        "endernet:resonance_medium_fabricator_front_offline": {
+            "textures": "textures/endernet/devices/resonance_medium_fabricator_front_offline"
+        },
+        "endernet:routing_accelerator_core_all": {
+            "textures": "textures/endernet/multiblocks/routing_accelerator_core"
+        },
+        "endernet:singularity_matter_port_all": {
+            "textures": "textures/endernet/multiblocks/singularity_matter_port"
+        },
+        "endernet:singularity_stabilizer_core_all": {
+            "textures": "textures/endernet/multiblocks/singularity_stabilizer_core"
         },
         "endernet:storage_driver_model": {
             "textures": "textures/endernet/models/storage_driver"
@@ -178,23 +343,29 @@
         "endernet:storage_transfer_front": {
             "textures": "textures/endernet/devices/storage_transfer_front"
         },
-        "endernet:template_terminal_panel_front": {
-            "textures": "textures/endernet/devices/template_terminal_panel_front"
+        "endernet:storage_transfer_front_offline": {
+            "textures": "textures/endernet/devices/storage_transfer_front_offline"
         },
-        "endernet:template_terminal_panel_front_offline": {
-            "textures": "textures/endernet/devices/template_terminal_panel_front_offline"
+        "endernet:template_terminal_front": {
+            "textures": "textures/endernet/devices/template_terminal_front"
         },
-        "endernet:tiny_network_endpoint_all": {
-            "textures": "textures/endernet/devices/tiny_network_endpoint_all"
+        "endernet:template_terminal_front_offline": {
+            "textures": "textures/endernet/devices/template_terminal_front_offline"
         },
-        "endernet:tiny_network_endpoint_all_conflict": {
-            "textures": "textures/endernet/devices/tiny_network_endpoint_all_conflict"
+        "endernet:tiny_network_controller_all": {
+            "textures": "textures/endernet/devices/tiny_network_controller_all"
         },
-        "endernet:tiny_network_endpoint_all_offline": {
-            "textures": "textures/endernet/devices/tiny_network_endpoint_all_offline"
+        "endernet:tiny_network_controller_all_conflict": {
+            "textures": "textures/endernet/devices/tiny_network_controller_all_conflict"
+        },
+        "endernet:tiny_network_controller_all_offline": {
+            "textures": "textures/endernet/devices/tiny_network_controller_all_offline"
         },
         "endernet:transcriber_front": {
             "textures": "textures/endernet/devices/transcriber_front"
+        },
+        "endernet:transcriber_front_offline": {
+            "textures": "textures/endernet/devices/transcriber_front_offline"
         },
         "endernet:wireless_connector_all": {
             "textures": "textures/endernet/devices/wireless_connector_all"

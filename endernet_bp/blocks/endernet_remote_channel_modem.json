@@ -1,0 +1,37 @@
+{
+    "format_version": "1.21.70",
+    "minecraft:block": {
+        "description": {
+            "identifier": "endernet:remote_channel_modem",
+            "category": "endernet"
+        },
+        "components": {
+            "minecraft:destructible_by_mining": {
+                "seconds_to_destroy": 2.0
+            },
+            "netease:tier": {
+                "destroy_special": true,
+                "digger": "pickaxe",
+                "level": 2
+            },
+            "minecraft:geometry": {
+                "identifier": "minecraft:geometry.full_block"
+            },
+            "minecraft:material_instances": {
+                "*": {
+                    "texture": "endernet:remote_channel_modem_all",
+                    "render_method": "opaque"
+                }
+            },
+            "netease:listen_block_remove": {
+                "value": true
+            },
+            "netease:custom_tips": {
+                "value": "\n§7远程信道接入：申领 32u 频道"
+            },
+            "netease:block_entity": {
+                "tick": false
+            }
+        }
+    }
+}

@@ -23,4 +23,11 @@ def bind_viewer(binder, viewer, events):
     request, update = shared_event_classes(events)
     viewer.publish = lambda player, payload: update(payload).send(player)
     viewer.alive = alive
-    binder.register(request, lambda event: viewer.receive(event.player_id, event.payload))
+
+    def on_request(event):
+        try:
+            viewer.receive(getattr(event, "player_id", ""), getattr(event, "payload", None))
+        except Exception:
+            viewer.stats["rejected"] = viewer.stats.get("rejected", 0) + 1
+
+    binder.register(request, on_request)

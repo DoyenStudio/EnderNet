@@ -1,6 +1,6 @@
 {
     "format_version": "1.20.10",
-    "minecraft:recipe_shapeless": {
+    "minecraft:recipe_shaped": {
         "description": {
             "identifier": "endernet:singleside_tape_craft"
         },
@@ -10,19 +10,20 @@
         "unlock": {
             "context": "AlwaysUnlocked"
         },
-        "ingredients": [
-            {
+        "pattern": [
+            "M",
+            "H"
+        ],
+        "key": {
+            "H": {
+                "item": "endernet:tape_housing",
+                "data": 0
+            },
+            "M": {
                 "item": "endernet:magnetic_strip",
                 "data": 0
-            },
-            {
-                "item": "minecraft:iron_ingot",
-                "data": 0
-            },
-            {
-                "tag": "minecraft:planks"
             }
-        ],
+        },
         "result": {
             "item": "endernet:singleside_tape",
             "data": 0,

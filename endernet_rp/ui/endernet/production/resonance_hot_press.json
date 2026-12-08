@@ -1,0 +1,608 @@
+{
+    "content": {
+        "type": "panel",
+        "layer": 1,
+        "controls": [
+            {
+                "flying_item_renderer@common.flying_item_renderer": {
+                    "layer": 30,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "container_gamepad_helpers@common.container_gamepad_helpers": {
+                    "layer": 3
+                }
+            },
+            {
+                "selected_item_details_factory@common.selected_item_details_factory": {
+                    "layer": 4,
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "item_lock_notification_factory@common.item_lock_notification_factory": {
+                    "size": [
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "root_panel@common.root_panel": {
+                    "controls": [
+                        {
+                            "bg@common.dialog_background_opaque": {
+                                "controls": [
+                                    {
+                                        "inventory_selected_icon_button@common.inventory_selected_icon_button": {}
+                                    },
+                                    {
+                                        "gamepad_cursor_button@common.gamepad_cursor_button": {
+                                            "visible": true
+                                        }
+                                    },
+                                    {
+                                        "close@endernet_ui_common.vanilla_close_button": {
+                                            "size": [
+                                                18,
+                                                18
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "main": {
+                                            "type": "panel",
+                                            "controls": [
+                                                {
+                                                    "title": {
+                                                        "type": "image",
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "size": [
+                                                            64,
+                                                            16
+                                                        ],
+                                                        "layer": 1,
+                                                        "texture": "textures/endernet/ui/device_title_background",
+                                                        "controls": [
+                                                            {
+                                                                "title_text": {
+                                                                    "type": "label",
+                                                                    "anchor_from": "top_left",
+                                                                    "anchor_to": "top_left",
+                                                                    "offset": [
+                                                                        3.0,
+                                                                        3.0
+                                                                    ],
+                                                                    "color": [
+                                                                        0.3058823529411765,
+                                                                        0.2549019607843137,
+                                                                        0.3137254901960784
+                                                                    ],
+                                                                    "font_scale_factor": 1.2,
+                                                                    "font_type": "default",
+                                                                    "text": "tile.endernet:resonance_hot_press.name",
+                                                                    "text_alignment": "center"
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "stat_bar@endernet_ui_common.device_stat_bar": {
+                                                        "offset": [
+                                                            64,
+                                                            1
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "power_bar@endernet_production_common.energy_meter": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            7,
+                                                            17
+                                                        ],
+                                                        "size": [
+                                                            12,
+                                                            54
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "mode_sinter@endernet_ui_common.endernet_button": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            26
+                                                        ],
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 5,
+                                                        "controls": [
+                                                            {
+                                                                "default": {
+                                                                    "type": "panel",
+                                                                    "controls": [
+                                                                        {
+                                                                            "normal@endernet_ui_common.button_default": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.sinter_selected",
+                                                                                        "binding_name_override": "#mode_selected"
+                                                                                    },
+                                                                                    {
+                                                                                        "binding_type": "view",
+                                                                                        "source_property_name": "(not #mode_selected)",
+                                                                                        "target_property_name": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "selected@endernet_ui_common.button_pressed": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.sinter_selected",
+                                                                                        "binding_name_override": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "hover": {
+                                                                    "type": "panel",
+                                                                    "controls": [
+                                                                        {
+                                                                            "normal@endernet_production_common.mode_face_hover": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.sinter_selected",
+                                                                                        "binding_name_override": "#mode_selected"
+                                                                                    },
+                                                                                    {
+                                                                                        "binding_type": "view",
+                                                                                        "source_property_name": "(not #mode_selected)",
+                                                                                        "target_property_name": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "selected@endernet_production_common.mode_face_selected_hover": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.sinter_selected",
+                                                                                        "binding_name_override": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "pressed@endernet_ui_common.button_pressed": {}
+                                                            }
+                                                        ],
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ],
+                                                        "$pressed_button_name": "#EnderNetProduction.sinter",
+                                                        "$default_texture": "textures/endernet/ui/button_light_default",
+                                                        "$label_text": "",
+                                                        "$button_content_control": "endernet_ui_common.button_image_content",
+                                                        "$image_texture": "textures/endernet/items/ender_alloy_ingot",
+                                                        "$image_size": [
+                                                            16,
+                                                            16
+                                                        ],
+                                                        "$mode_tip": "烧结"
+                                                    }
+                                                },
+                                                {
+                                                    "mode_compress@endernet_ui_common.endernet_button": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            44
+                                                        ],
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 5,
+                                                        "controls": [
+                                                            {
+                                                                "default": {
+                                                                    "type": "panel",
+                                                                    "controls": [
+                                                                        {
+                                                                            "normal@endernet_ui_common.button_default": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.compress_selected",
+                                                                                        "binding_name_override": "#mode_selected"
+                                                                                    },
+                                                                                    {
+                                                                                        "binding_type": "view",
+                                                                                        "source_property_name": "(not #mode_selected)",
+                                                                                        "target_property_name": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "selected@endernet_ui_common.button_pressed": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.compress_selected",
+                                                                                        "binding_name_override": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "hover": {
+                                                                    "type": "panel",
+                                                                    "controls": [
+                                                                        {
+                                                                            "normal@endernet_production_common.mode_face_hover": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.compress_selected",
+                                                                                        "binding_name_override": "#mode_selected"
+                                                                                    },
+                                                                                    {
+                                                                                        "binding_type": "view",
+                                                                                        "source_property_name": "(not #mode_selected)",
+                                                                                        "target_property_name": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        {
+                                                                            "selected@endernet_production_common.mode_face_selected_hover": {
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_condition": "always",
+                                                                                        "binding_name": "#EnderNetProduction.compress_selected",
+                                                                                        "binding_name_override": "#visible"
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            {
+                                                                "pressed@endernet_ui_common.button_pressed": {}
+                                                            }
+                                                        ],
+                                                        "button_mappings": [
+                                                            {
+                                                                "from_button_id": "button.menu_select",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "pressed"
+                                                            },
+                                                            {
+                                                                "from_button_id": "button.menu_ok",
+                                                                "to_button_id": "$pressed_button_name",
+                                                                "mapping_type": "focused"
+                                                            }
+                                                        ],
+                                                        "$pressed_button_name": "#EnderNetProduction.compress",
+                                                        "$default_texture": "textures/endernet/ui/button_light_default",
+                                                        "$label_text": "",
+                                                        "$button_content_control": "endernet_ui_common.button_image_content",
+                                                        "$image_texture": "textures/endernet/items/dense_mass_cube",
+                                                        "$image_size": [
+                                                            16,
+                                                            16
+                                                        ],
+                                                        "$mode_tip": "压缩"
+                                                    }
+                                                },
+                                                {
+                                                    "mode_sinter_highlight": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            26
+                                                        ],
+                                                        "type": "image",
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 7,
+                                                        "keep_ratio": false,
+                                                        "fill": true,
+                                                        "texture": "textures/endernet/ui/container_item_slot_frame_highlight",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "global",
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetProduction.sinter_selected",
+                                                                "binding_name_override": "#visible"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "mode_compress_highlight": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            25,
+                                                            44
+                                                        ],
+                                                        "type": "image",
+                                                        "size": [
+                                                            18,
+                                                            18
+                                                        ],
+                                                        "layer": 7,
+                                                        "keep_ratio": false,
+                                                        "fill": true,
+                                                        "texture": "textures/endernet/ui/container_item_slot_frame_highlight",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "global",
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetProduction.compress_selected",
+                                                                "binding_name_override": "#visible"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "slot_0@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            50,
+                                                            35
+                                                        ],
+                                                        "$container_slot_index": 0
+                                                    }
+                                                },
+                                                {
+                                                    "slot_1@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            50,
+                                                            17
+                                                        ],
+                                                        "$container_slot_index": 1
+                                                    }
+                                                },
+                                                {
+                                                    "slot_2@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            50,
+                                                            53
+                                                        ],
+                                                        "$container_slot_index": 2
+                                                    }
+                                                },
+                                                {
+                                                    "lock_1@endernet_production_common.slot_lock": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            51,
+                                                            18
+                                                        ],
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "global",
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetProduction.slot_1_locked",
+                                                                "binding_name_override": "#visible"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "lock_2@endernet_production_common.slot_lock": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            51,
+                                                            54
+                                                        ],
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "global",
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetProduction.slot_2_locked",
+                                                                "binding_name_override": "#visible"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "progress@endernet_production_common.progress_arrow": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            77,
+                                                            37
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "progress_hover@endernet_production_common.hover_area": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            77,
+                                                            37
+                                                        ],
+                                                        "size": [
+                                                            22,
+                                                            15
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "mode_name": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            66,
+                                                            55
+                                                        ],
+                                                        "type": "label",
+                                                        "size": [
+                                                            44,
+                                                            10
+                                                        ],
+                                                        "text": "#text",
+                                                        "color": [
+                                                            0.298,
+                                                            0.298,
+                                                            0.298
+                                                        ],
+                                                        "layer": 3,
+                                                        "font_type": "default",
+                                                        "text_alignment": "center",
+                                                        "bindings": [
+                                                            {
+                                                                "binding_type": "global",
+                                                                "binding_condition": "always",
+                                                                "binding_name": "#EnderNetProduction.mode_name",
+                                                                "binding_name_override": "#text"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                {
+                                                    "slot_3@endernet_container_common.indexed_container_slot": {
+                                                        "anchor_from": "top_left",
+                                                        "anchor_to": "top_left",
+                                                        "offset": [
+                                                            108,
+                                                            31
+                                                        ],
+                                                        "size": [
+                                                            26,
+                                                            26
+                                                        ],
+                                                        "controls": [
+                                                            {
+                                                                "slot@endernet_container_common.container_grid_item": {
+                                                                    "collection_index": "$container_slot_index",
+                                                                    "size": [
+                                                                        26,
+                                                                        26
+                                                                    ],
+                                                                    "$cell_image_size": [
+                                                                        26,
+                                                                        26
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ],
+                                                        "$container_slot_index": 3
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "inventory@endernet_container_common.inventory": {
+                                            "anchor_from": "bottom_middle",
+                                            "anchor_to": "bottom_middle",
+                                            "offset": [
+                                                0,
+                                                -4
+                                            ]
+                                        }
+                                    }
+                                ],
+                                "layer": 0,
+                                "texture": "textures/endernet/ui/background_panel_opaque",
+                                "$background_images": "endernet_production_common.machine_slot_background"
+                            }
+                        }
+                    ],
+                    "layer": 0,
+                    "size": [
+                        176,
+                        166
+                    ]
+                }
+            },
+            {
+                "device_status_popup@endernet_windows.device_status_window_basic": {
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "bindings": [
+                        {
+                            "binding_condition": "always",
+                            "binding_name": "#EnderNetDeviceStatus.popup_visible",
+                            "binding_name_override": "#visible",
+                            "binding_type": "global"
+                        }
+                    ],
+                    "layer": 40
+                }
+            }
+        ]
+    },
+    "main@common.inventory_screen_common": {
+        "$screen_background_alpha": 0.4,
+        "$screen_bg_content": "common.screen_background",
+        "$screen_content": "endernet_ui_common.screen_root",
+        "$window_content": "endernet_resonance_hot_press.content"
+    },
+    "namespace": "endernet_resonance_hot_press"
+}

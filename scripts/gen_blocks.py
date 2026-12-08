@@ -60,17 +60,10 @@ from _console import use_utf8_stdout  # noqa: E402
 
 from endernet.common.definitions import (  # noqa: E402
     ASSEMBLE_CHAMBER_SLOT_COUNT,
-    CATEGORY_ASSEMBLY,
     CATEGORY_BASEBAND,
-    CATEGORY_BUS,
     CATEGORY_CABLE,
     CATEGORY_CONTROLLER,
-    CATEGORY_ENERGY_INPUT,
-    CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
-    CATEGORY_PROCESSOR_CONNECTOR,
-    CATEGORY_STORAGE,
-    CATEGORY_TERMINAL,
     FLUID_PORT_SLOT_COUNT,
     ITEM_INTAKE_PORT_SLOT_COUNT,
     ITEM_OUTPUT_PORT_SLOT_COUNT,
@@ -111,6 +104,26 @@ from endernet.common.cable_shapes import (  # noqa: E402
     unit_hull,
 )
 from endernet.common.identity import FACING_NAMES  # noqa: E402
+from endernet.common.multiblocks import MULTIBLOCK_BLOCKS  # noqa: E402
+from endernet.common.multiblock_palette import CORE_BLOCK_IDS  # noqa: E402
+
+#: 需挂 `netease:block_entity(tick=False)` 以支持区块加载自动入网发现的多方块网络接口方块
+NETWORK_MULTIBLOCK_PORT_IDS = frozenset((
+    "endernet:multiblock_network_port",
+    "endernet:baseband_coupling_port",
+    "endernet:remote_channel_modem",
+    "endernet:dense_channel_modem",
+))
+
+#: 升级为原生容器方块的 T4 多方块端口与交互型核心（原版标准容器交互：拖放/分堆/Shift快捷/悬停提示/漏斗与总线兼容）
+MULTIBLOCK_CONTAINERS = {
+    "endernet:mass_intake_port": ("endernet_mass_intake_port.main", 9),
+    "endernet:multiblock_io_port": ("endernet_multiblock_io_port.main", 9),
+    "endernet:nano_matrix_core": ("endernet_mb_nano_matrix.main", 24),
+    "endernet:industrial_matrix_core": ("endernet_mb_industrial_matrix.main", 24),
+    "endernet:singularity_stabilizer_core": ("endernet_mb_singularity.main", 2),
+    "endernet:entropy_reactor_core": ("endernet_mb_entropy_reactor.main", 2),
+}
 
 #: 方块 JSON 的 format_version。与同环境可正常运行的 SkyblueTech 保持一致：
 #: `netease:tier` 与 traits 需要较新的格式。
@@ -147,6 +160,11 @@ LAYOUT_PORT = "port"
 LAYOUT_MODEL = "model"
 
 BLOCK_LAYOUTS = {
+    "endernet:ender_infuser": LAYOUT_FRONT,
+    "endernet:resonance_charger": LAYOUT_FRONT,
+    "endernet:resonance_inscriber": LAYOUT_FRONT,
+    "endernet:resonance_medium_fabricator": LAYOUT_FRONT,
+    "endernet:resonance_hot_press": LAYOUT_FRONT,
     "endernet:resonance_generator": LAYOUT_FRONT,
     "endernet:storage_transfer": LAYOUT_FRONT,
     "endernet:transcriber": LAYOUT_FRONT,
@@ -156,25 +174,26 @@ BLOCK_LAYOUTS = {
     "endernet:network_baseband_32": LAYOUT_UNIFORM,
     "endernet:parallel_processor": LAYOUT_UNIFORM,
     "endernet:creative_energy_source": LAYOUT_UNIFORM,
-    "endernet:dos_network_endpoint": LAYOUT_UNIFORM,
-    "endernet:tiny_network_endpoint": LAYOUT_UNIFORM,
+    "endernet:dos_network_controller": LAYOUT_UNIFORM,
+    "endernet:tiny_network_controller": LAYOUT_UNIFORM,
+    "endernet:ender_network_controller": LAYOUT_UNIFORM,
     "endernet:bus_item_io": LAYOUT_UNIFORM,
     "endernet:bus_fluid_io": LAYOUT_UNIFORM,
-    "endernet:bus_fluid_input_io": LAYOUT_UNIFORM,
-    "endernet:bus_fluid_output_io": LAYOUT_UNIFORM,
+    "endernet:bus_fluid_input": LAYOUT_UNIFORM,
+    "endernet:bus_fluid_output": LAYOUT_UNIFORM,
     "endernet:bus_template_io": LAYOUT_UNIFORM,
     "endernet:parallel_processor_connector": LAYOUT_UNIFORM,
     "endernet:energy_input_interface": LAYOUT_UNIFORM,
     "endernet:wireless_connector": LAYOUT_UNIFORM,
     # 六向物品存取口：作者提供 top / bottom / side 三张贴图
-    "endernet:bus_item_input_io": LAYOUT_PORT,
-    "endernet:bus_item_output_io": LAYOUT_PORT,
+    "endernet:bus_item_input": LAYOUT_PORT,
+    "endernet:bus_item_output": LAYOUT_PORT,
     # 正面 + 通用机壳
-    "endernet:assemble_chamber": LAYOUT_FRONT,
-    "endernet:common_terminal_panel": LAYOUT_FRONT,
-    "endernet:crafting_terminal_panel": LAYOUT_FRONT,
-    "endernet:template_terminal_panel": LAYOUT_FRONT,
-    "endernet:factoric_terminal_panel": LAYOUT_FRONT,
+    "endernet:assembly_chamber": LAYOUT_FRONT,
+    "endernet:common_terminal": LAYOUT_FRONT,
+    "endernet:crafting_terminal": LAYOUT_FRONT,
+    "endernet:template_terminal": LAYOUT_FRONT,
+    "endernet:factory_terminal": LAYOUT_FRONT,
     # 自定义模型
     "endernet:storage_driver": LAYOUT_MODEL,
     "endernet:memory_slot": LAYOUT_MODEL,
@@ -212,6 +231,7 @@ COMMON_DEVICE_TEXTURES = (
 #: 设备与模型贴图目录（资源包内的相对路径）
 DEVICE_TEXTURE_DIR = "textures/endernet/devices"
 MODEL_TEXTURE_DIR = "textures/endernet/models"
+MULTIBLOCK_TEXTURE_DIR = "textures/endernet/multiblocks"
 
 #: 朝向 -> 绕 Y 轴旋转角。正面画在 north 面；`placement_direction` 的
 #: `y_rotation_offset = 180` 让方块朝向放置者，数值与 SkyblueTech 逐字一致。
@@ -241,16 +261,17 @@ PORT_FACING_ROTATIONS = (
 #: 变化时读取，没有任何需要每帧推进的状态。给它开 tick 只会让引擎每帧白派发一次
 #: 方块实体 tick（并吃掉唤醒预算）。
 TICKING = {
-    "endernet:dos_network_endpoint": True,
-    "endernet:tiny_network_endpoint": True,
+    "endernet:dos_network_controller": True,
+    "endernet:tiny_network_controller": True,
+    "endernet:ender_network_controller": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
-    "endernet:bus_item_output_io": True,
-    "endernet:bus_fluid_output_io": True,
-    "endernet:bus_item_input_io": True,
-    "endernet:bus_fluid_input_io": True,
+    "endernet:bus_item_output": True,
+    "endernet:bus_fluid_output": True,
+    "endernet:bus_item_input": True,
+    "endernet:bus_fluid_input": True,
     "endernet:bus_template_io": True,
-    "endernet:assemble_chamber": True,
+    "endernet:assembly_chamber": True,
     "endernet:parallel_processor": True,
     "endernet:energy_input_interface": True,
 }
@@ -276,11 +297,11 @@ TICKING = {
 #:   别的模组/漏斗没有地方放东西，那条通路只能停留在契约上。
 #: - `bus_template_io`：它的 9 格**专用于工厂样板**（06-07 之后的规格），
 #:   容器由任务 07 使用；**任务 06 的原料缓冲不再挂在这个容器上**。
-#: - `bus_item_input_io` / `bus_item_output_io` / `memory_slot`：界面**本来就
+#: - `bus_item_input` / `bus_item_output` / `memory_slot`：界面**本来就
 #:   画了**引擎集合（继承 `container_grid_items`）而方块没有容器，那些格子
 #:   因而没有数据源。2026-09-29 User 定案：「不是终端类方块且能存储物品且有
 #:   UI 有物品槽的都要有网易容器」。终端那四台仍然不在此列。
-#: - `bus_fluid_input_io` / `bus_fluid_output_io`：同上，但格数是 **1 格占位**、
+#: - `bus_fluid_input` / `bus_fluid_output`：同上，但格数是 **1 格占位**、
 #:   且界面上**刻意不画**那个集合（免得玩家看见一个与流体无关的物品格）。
 #:   这是 User 明说的「**先设置**为」，值本身带 `unresolved="R07"`，
 #:   真实流体适配属 13-03。
@@ -298,25 +319,25 @@ CONTAINERS = {
     "endernet:storage_driver": ("endernet_storage_driver.main", STORAGE_DRIVER_SLOT_COUNT),
     "endernet:bus_item_io": ("endernet_bus_item_io.main", PASSIVE_PORT_SLOT_COUNT),
     "endernet:bus_template_io": ("endernet_bus_template_io.main", TEMPLATE_CONTAINER_SLOT_COUNT),
-    "endernet:assemble_chamber": (
-        "endernet_assemble_chamber.main",
+    "endernet:assembly_chamber": (
+        "endernet_assembly_chamber.main",
         ASSEMBLE_CHAMBER_SLOT_COUNT,
     ),
-    "endernet:bus_item_input_io": (
-        "endernet_bus_item_input_io.main",
+    "endernet:bus_item_input": (
+        "endernet_bus_item_input.main",
         ITEM_INTAKE_PORT_SLOT_COUNT,
     ),
-    "endernet:bus_item_output_io": (
-        "endernet_bus_item_output_io.main",
+    "endernet:bus_item_output": (
+        "endernet_bus_item_output.main",
         ITEM_OUTPUT_PORT_SLOT_COUNT,
     ),
     "endernet:memory_slot": ("endernet_memory_slot.main", MEMORY_SLOT_COUNT),
-    "endernet:bus_fluid_input_io": (
-        "endernet_bus_fluid_input_io.main",
+    "endernet:bus_fluid_input": (
+        "endernet_bus_fluid_input.main",
         FLUID_PORT_SLOT_COUNT,
     ),
-    "endernet:bus_fluid_output_io": (
-        "endernet_bus_fluid_output_io.main",
+    "endernet:bus_fluid_output": (
+        "endernet_bus_fluid_output.main",
         FLUID_PORT_SLOT_COUNT,
     ),
 }
@@ -325,23 +346,24 @@ CONTAINERS = {
 DIRECTIONAL = {
     "endernet:transcriber": True,
     "endernet:storage_transfer": True,
-    "endernet:dos_network_endpoint": True,
-    "endernet:tiny_network_endpoint": True,
+    "endernet:dos_network_controller": True,
+    "endernet:tiny_network_controller": True,
+    "endernet:ender_network_controller": True,
     "endernet:bus_item_io": True,
     "endernet:bus_fluid_io": True,
-    "endernet:bus_item_output_io": True,
-    "endernet:bus_fluid_output_io": True,
-    "endernet:bus_item_input_io": True,
-    "endernet:bus_fluid_input_io": True,
+    "endernet:bus_item_output": True,
+    "endernet:bus_fluid_output": True,
+    "endernet:bus_item_input": True,
+    "endernet:bus_fluid_input": True,
     "endernet:bus_template_io": True,
     "endernet:storage_driver": True,
-    "endernet:common_terminal_panel": True,
-    "endernet:crafting_terminal_panel": True,
-    "endernet:template_terminal_panel": True,
-    "endernet:factoric_terminal_panel": True,
+    "endernet:common_terminal": True,
+    "endernet:crafting_terminal": True,
+    "endernet:template_terminal": True,
+    "endernet:factory_terminal": True,
     "endernet:parallel_processor_connector": True,
     "endernet:memory_slot": True,
-    "endernet:assemble_chamber": True,
+    "endernet:assembly_chamber": True,
     "endernet:energy_input_interface": True,
 }
 
@@ -365,32 +387,33 @@ DEFAULT_TIER_LEVEL = 2
 
 #: 方块的简短说明，写进游戏内提示
 TIPS = {
-    "endernet:dos_network_endpoint": "最简单的仓储网络核心。不支持自动存货/取货与订单处理。",
-    "endernet:tiny_network_endpoint": "允许接入总线类设备；支持订单处理。",
-    "endernet:network_baseband_8": "网络传输介质，可接受最多 8u 网络负载。",
-    "endernet:network_baseband_16": "网络传输介质，可接受最多 16u 网络负载。",
-    "endernet:network_baseband_32": "网络传输介质，可接受最多 32u 网络负载。",
-    "endernet:bus_item_io": "与外部物流系统交换特定物品。",
-    "endernet:bus_fluid_io": "与外部物流系统交换特定流体。",
-    "endernet:bus_item_output_io": "持续从网络中取出指定物品，自动输入朝向的容器。",
-    "endernet:bus_fluid_output_io": "持续从网络中取出指定流体，自动输入朝向的容器。",
-    "endernet:bus_item_input_io": "持续从朝向的容器取出物品并存入网络。",
-    "endernet:bus_fluid_input_io": "持续从朝向的容器取出流体并存入网络。",
-    "endernet:bus_template_io": "按工厂样板，向邻近容器投入原料。",
-    "endernet:storage_driver": "放入存储介质，为网络提供仓储容量。",
-    "endernet:transcriber": "将左侧介质的内容转移到右侧介质；不占带宽。",
-    "endernet:storage_transfer": "将四槽非空介质中的内容转存至网络；占用 1u。",
-    "endernet:common_terminal_panel": "管理网络的仓储信息。",
-    "endernet:crafting_terminal_panel": "在通用终端的基础上增加工作台功能。",
-    "endernet:template_terminal_panel": "在通用终端的基础上增加样板配置功能。",
-    "endernet:factoric_terminal_panel": "在通用终端的基础上增加订单发配与状态查看。",
-    "endernet:parallel_processor_connector": "将并行处理器接入网络基带。",
-    "endernet:parallel_processor": "为网络提供 1 个配方处理槽位，须经连接器接入。",
-    "endernet:memory_slot": "插入内存条，为网络提供配方运行内存。",
-    "endernet:assemble_chamber": "为网络提供自动合成能力。",
-    "endernet:energy_input_interface": "将蔚蓝科技的 RF 转换为本模组的 EN。",
-    "endernet:creative_energy_source": "为网络提供 2147483647 EN/t 的能源功率。不占带宽。",
-    "endernet:wireless_connector": "用无线连接工具与另一台配对，两端合成一张网（同维度、256 格内）。",
+    "endernet:dos_network_controller": "基础控制器，支持仓储与终端（4 EN/t）",
+    "endernet:tiny_network_controller": "进阶控制器，支持总线与自动合成",
+    "endernet:ender_network_controller": "高级控制器，支持无线与P2P隧道",
+    "endernet:network_baseband_8": "网络基带，每面输出 8u 带宽",
+    "endernet:network_baseband_16": "网络基带，每面输出 16u 带宽",
+    "endernet:network_baseband_32": "网络基带，每面输出 32u 带宽",
+    "endernet:bus_item_io": "与外部物流交换物品（1u）",
+    "endernet:bus_fluid_io": "与外部物流交换流体（1u）",
+    "endernet:bus_item_output": "从网络输出物品到容器（1u）",
+    "endernet:bus_fluid_output": "从网络输出流体到容器（1u）",
+    "endernet:bus_item_input": "从容器吸入物品到网络（1u）",
+    "endernet:bus_fluid_input": "从容器吸入流体到网络（1u）",
+    "endernet:bus_template_io": "按样板向相邻容器发料（1u）",
+    "endernet:storage_driver": "插入介质扩展网络容量（10槽）",
+    "endernet:transcriber": "将左侧介质数据转写至右侧（0u）",
+    "endernet:storage_transfer": "将介质内物品转存至网络（1u）",
+    "endernet:common_terminal": "存取网络内的物品（1u）",
+    "endernet:crafting_terminal": "带合成台的网络终端（1u）",
+    "endernet:template_terminal": "用于编写工厂样板（1u）",
+    "endernet:factory_terminal": "查看与管理合成订单（1u）",
+    "endernet:parallel_processor_connector": "连接并行处理器（0u）",
+    "endernet:parallel_processor": "提供 1 个并行槽位（4u）",
+    "endernet:memory_slot": "插内存条扩展合成内存（2u）",
+    "endernet:assembly_chamber": "执行网络自动合成（1u）",
+    "endernet:energy_input_interface": "将外部 FE 转为网络 EN（0u）",
+    "endernet:creative_energy_source": "提供无限网络能源（0u）",
+    "endernet:wireless_connector": "无线连网，同维 256 格（32u）",
 }
 
 
@@ -409,6 +432,11 @@ def independent_block_entries():
         out[spec.id] = {"textures": faces, "sound": "stone"}
     for block_id, _label in ORE_BLOCKS:
         out[block_id] = {"textures": "endernet:" + short_name(block_id) + "_all", "sound": "stone"}
+    for spec in MULTIBLOCK_BLOCKS:
+        out[spec.id] = {
+            "textures": "endernet:" + short_name(spec.id) + "_all",
+            "sound": spec.sound,
+        }
     return out
 
 
@@ -416,7 +444,10 @@ def independent_block_textures():
     return [_device_texture(short_name(spec.id) + "_front") for spec in MACHINE_BLOCKS] + [
         ("endernet:" + short_name(block_id) + "_all",
          "textures/endernet/block_resources/" + short_name(block_id) + "_all")
-        for block_id, _label in ORE_BLOCKS]
+        for block_id, _label in ORE_BLOCKS] + [
+        ("endernet:" + short_name(spec.id) + "_all",
+         MULTIBLOCK_TEXTURE_DIR + "/" + short_name(spec.id))
+        for spec in MULTIBLOCK_BLOCKS]
 
 
 def build_independent_machine_json(spec):
@@ -433,14 +464,26 @@ def build_independent_machine_json(spec):
                                      "container_size": spec.slots},
         "netease:custom_tips": {"value": "\n§7" + spec.tip},
     })
+    traits = {"minecraft:placement_direction": {
+        "enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180.0}}
+    description = {"identifier": spec.id, "category": CREATIVE_CATEGORY, "base_block": "netease_container",
+                   "traits": traits}
+    permutations = [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % face,
+                     "components": {"minecraft:transformation": {"rotation": [0, angle, 0]}}}
+                    for face, angle in FACING_ROTATIONS]
+    statuses = definition_statuses(spec.id)
+    if statuses:
+        # 与其它设备同一套在线 / 离线外观（见模块说明）：物品栏图标画在线，放下的方块先画离线
+        traits["minecraft:placement_position"] = {"enabled_states": [PLACED_FACE_STATE, PLACED_HALF_STATE]}
+        description["states"] = {STATUS_STATE: list(statuses)}
+        permutations.extend(
+            {"condition": status_condition(status),
+             "components": {"minecraft:material_instances": material_instances(spec.id, status)}}
+            for status in statuses if status != STATUS_ONLINE)
     return {"format_version": FORMAT_VERSION, "minecraft:block": {
-        "description": {"identifier": spec.id, "category": CREATIVE_CATEGORY, "base_block": "netease_container",
-                        "traits": {"minecraft:placement_direction": {
-                            "enabled_states": ["minecraft:cardinal_direction"], "y_rotation_offset": 180.0}}},
+        "description": description,
         "components": components,
-        "permutations": [{"condition": "q.block_state('minecraft:cardinal_direction') == '%s'" % face,
-                          "components": {"minecraft:transformation": {"rotation": [0, angle, 0]}}}
-                         for face, angle in FACING_ROTATIONS],
+        "permutations": permutations,
     }}
 
 
@@ -456,6 +499,59 @@ def build_ore_json(block_id):
                 "texture": "endernet:" + short_name(block_id) + "_all", "render_method": "opaque"}},
         },
     }}
+
+
+def build_multiblock_block_json(spec):
+    """T4 多方块结构组件方块定义。
+
+    全部 37 种多方块组件均开启 `netease:listen_block_remove`，确保拆除任意
+    结构件都能即时触发 `BlockRemoveServerEvent` 标脏对应检测区域；
+    7 台核心方块额外声明 `netease:block_entity`（`tick=False`，由服务端调度统一推进，
+    且在区块加载时自动进入 `ChunkLoadedServerEvent.blockEntities`）及水平朝向状态。
+    """
+    mat = {
+        "texture": "endernet:" + short_name(spec.id) + "_all",
+        "render_method": spec.render_method,
+    }
+    if spec.render_method == "blend":
+        mat["ambient_occlusion"] = False
+    components = {
+        "minecraft:destructible_by_mining": {"seconds_to_destroy": spec.destroy_seconds},
+        "netease:tier": {"destroy_special": True, "digger": "pickaxe", "level": 2},
+        "minecraft:geometry": {"identifier": "minecraft:geometry.full_block"},
+        "minecraft:material_instances": {"*": mat},
+        "netease:listen_block_remove": {"value": True},
+        "netease:custom_tips": {"value": u"\n§7" + spec.tip},
+    }
+    description = {"identifier": spec.id, "category": CREATIVE_CATEGORY}
+    if spec.id in CORE_BLOCK_IDS:
+        components["netease:block_entity"] = {"tick": False}
+        description["traits"] = {
+            "minecraft:placement_direction": {
+                "enabled_states": ["minecraft:cardinal_direction"],
+                "y_rotation_offset": 180.0,
+            }
+        }
+    elif spec.id in NETWORK_MULTIBLOCK_PORT_IDS:
+        components["netease:block_entity"] = {"tick": False}
+    if spec.id in MULTIBLOCK_CONTAINERS:
+        screen_name, slot_count = MULTIBLOCK_CONTAINERS[spec.id]
+        description["base_block"] = "netease_container"
+        components["netease:block_entity"] = {"tick": False}
+        components["netease:block_container"] = {
+            "custom_description": spec.label,
+            "screen_name": screen_name,
+            "container_size": slot_count,
+        }
+    if spec.light_dampening is not None:
+        components["minecraft:light_dampening"] = spec.light_dampening
+    return {
+        "format_version": FORMAT_VERSION,
+        "minecraft:block": {
+            "description": description,
+            "components": components,
+        },
+    }
 
 
 def container_size_of(device_id):
@@ -545,9 +641,10 @@ def face_textures(device_id, status=STATUS_ONLINE):
     if layout == LAYOUT_MODEL:
         return {"*": status_texture(model_texture(device_id), status)[0]}
     if layout == LAYOUT_PORT:
-        # 新贴图没有离线变体；两种状态共用作者原图，不再换回旧的 all_offline。
-        side = device_id + "_side"
-        return {"*": side, "up": device_id + "_top", "down": device_id + "_bottom",
+        # 三面各一张，离线各换 `_offline`（2026-11-20 起；以前两种状态共用在线图，看着一直在线）
+        suffix = STATUS_SUFFIXES[status]
+        side = device_id + "_side" + suffix
+        return {"*": side, "up": device_id + "_top" + suffix, "down": device_id + "_bottom" + suffix,
                 "north": side, "south": side, "east": side, "west": side}
     side = status_texture(common_device_texture("side"), status)[0]
     return {
@@ -566,8 +663,8 @@ def textures_of(device_id, statuses=(STATUS_ONLINE,)):
     """该方块用到的全部 `(图集键, 路径)`；`statuses` 是它的外观状态（`status_values_of`）。"""
     layout = layout_of(device_id)
     if layout == LAYOUT_PORT:
-        return [_device_texture(short_name(device_id) + "_" + face)
-                for face in ("top", "bottom", "side")]
+        base = [_device_texture(short_name(device_id) + "_" + face) for face in ("top", "bottom", "side")]
+        return [status_texture(texture, status) for status in statuses for texture in base]
     if layout == LAYOUT_MODEL:
         base = [model_texture(device_id)]
     elif layout == LAYOUT_UNIFORM:
@@ -844,10 +941,10 @@ def cable_material_instances(device_id):
 def cable_tip(definition, definitions):
     # type: (object, object) -> str
     """光缆的方块说明。带宽、能否挂面板与扳手的名字都取自定义表，不在这里另写一份。"""
-    units = definition.bandwidth.capacity_quarters / float(QUARTERS_PER_UNIT)
-    parts = "可在各面挂终端面板" if definition.accepts_parts else "不能挂终端面板"
+    units = int(definition.bandwidth.capacity_quarters / QUARTERS_PER_UNIT)
+    parts = "可挂面板" if definition.accepts_parts else "不可挂面板"
     wrench = definitions.get_tool(WRENCH_ID).label
-    return "每格最多传输 %gu 网络带宽，%s。\n§7%s右键可切断或恢复某一面，潜行右键拆下。" % (
+    return "带宽 %du，%s\n§7%s右键断连，潜行拆除" % (
         units, parts, wrench)
 
 
@@ -1101,7 +1198,7 @@ def build_terrain_texture(existing, definitions):
 
     面板底座不新增条目：它用的是 `HOLDER_LOOKS_LIKE` 那种光缆的键，已在光缆一节登记。
     """
-    prefixes = (DEVICE_TEXTURE_DIR + "/", MODEL_TEXTURE_DIR + "/")
+    prefixes = (DEVICE_TEXTURE_DIR + "/", MODEL_TEXTURE_DIR + "/", MULTIBLOCK_TEXTURE_DIR + "/")
     texture_data = dict(
         (key, entry)
         for key, entry in existing.get("texture_data", {}).items()
@@ -1224,6 +1321,10 @@ def main(argv=None):
         path = os.path.join(BP_BLOCKS, block_file_name(block_id))
         if write_json(path, build_ore_json(block_id), args.check):
             changed.append(os.path.relpath(path, REPO))
+    for spec in MULTIBLOCK_BLOCKS:
+        path = os.path.join(BP_BLOCKS, block_file_name(spec.id))
+        if write_json(path, build_multiblock_block_json(spec), args.check):
+            changed.append(os.path.relpath(path, REPO))
 
     if write_json(RP_BLOCKS, build_blocks_json(definitions), args.check):
         changed.append(os.path.relpath(RP_BLOCKS, REPO))
@@ -1237,6 +1338,7 @@ def main(argv=None):
         len(definitions.devices) + len(definitions.cables) + len(definitions.part_holders)
         + len(definitions.parts)
         + sum(1 for spec in MACHINE_BLOCKS if not definitions.has(spec.id)) + len(ORE_BLOCKS)
+        + len(MULTIBLOCK_BLOCKS)
     )
 
     if args.check:

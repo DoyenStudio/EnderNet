@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7右键两台无线连接器完成配对；潜行右键连接器解除配对，潜行右键别处清空"
+                "value": "\n§7右键两台连接器配对，潜行右键解绑/清空"
             }
         },
         "description": {

@@ -1,0 +1,192 @@
+{
+    "groups": [
+        {
+            "group_name": "itemGroup.name.endernet_controllers",
+            "icon": "endernet:ender_network_controller",
+            "list": [
+                "endernet:dos_network_controller",
+                "endernet:tiny_network_controller",
+                "endernet:ender_network_controller"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_basebands",
+            "icon": "endernet:network_baseband_8",
+            "list": [
+                "endernet:network_baseband_8",
+                "endernet:network_baseband_16",
+                "endernet:network_baseband_32"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_cables",
+            "icon": "endernet:ender_cable",
+            "list": [
+                "endernet:ender_glass_cable",
+                "endernet:ender_cable",
+                "endernet:ender_dense_cable"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_terminals",
+            "icon": "endernet:common_terminal",
+            "list": [
+                "endernet:common_terminal",
+                "endernet:crafting_terminal",
+                "endernet:template_terminal",
+                "endernet:factory_terminal",
+                "endernet:common_terminal_panel",
+                "endernet:crafting_terminal_panel",
+                "endernet:template_terminal_panel",
+                "endernet:factory_terminal_panel"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_buses",
+            "icon": "endernet:bus_item_io",
+            "list": [
+                "endernet:bus_item_io",
+                "endernet:bus_item_input",
+                "endernet:bus_item_output",
+                "endernet:bus_fluid_io",
+                "endernet:bus_fluid_input",
+                "endernet:bus_fluid_output",
+                "endernet:bus_template_io"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_storage_media",
+            "icon": "endernet:hdd_mk3",
+            "list": [
+                "endernet:singleside_tape",
+                "endernet:doubleside_tape",
+                "endernet:archive_tape",
+                "endernet:softdisk_standard",
+                "endernet:softdisk_high",
+                "endernet:hdd_mk1",
+                "endernet:hdd_mk2",
+                "endernet:hdd_mk3",
+                "endernet:ssd_mk1",
+                "endernet:ssd_mk2",
+                "endernet:ssd_mk3",
+                "endernet:holodisk_mk1",
+                "endernet:holodisk_mk2",
+                "endernet:holodisk_mk3",
+                "endernet:quantum_disk_mk1",
+                "endernet:quantum_disk_mk2",
+                "endernet:quantum_disk_mk3"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_memories",
+            "icon": "endernet:memory_256k",
+            "list": [
+                "endernet:memory_128b",
+                "endernet:memory_256b",
+                "endernet:memory_512b",
+                "endernet:memory_1k",
+                "endernet:memory_4k",
+                "endernet:memory_16k",
+                "endernet:memory_64k",
+                "endernet:memory_256k"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_circuits",
+            "icon": "endernet:engineering_chip",
+            "list": [
+                "endernet:logic_circuit",
+                "endernet:calculation_circuit",
+                "endernet:engineering_circuit",
+                "endernet:logic_chip",
+                "endernet:calculation_chip",
+                "endernet:engineering_chip"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_common",
+            "icon": "endernet:ender_alloy_frame",
+            "list": [
+                "endernet:ender_alloy_frame",
+                "endernet:quantum_glass",
+                "endernet:multiblock_network_port",
+                "endernet:multiblock_io_port"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_backbone",
+            "icon": "endernet:backbone_matrix_core",
+            "list": [
+                "endernet:backbone_matrix_core",
+                "endernet:baseband_coupling_port",
+                "endernet:routing_accelerator_core",
+                "endernet:remote_channel_modem",
+                "endernet:dense_channel_modem"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_quantum",
+            "icon": "endernet:quantum_cluster_core",
+            "list": [
+                "endernet:quantum_cluster_core",
+                "endernet:quantum_memory_unit",
+                "endernet:quantum_parallel_unit",
+                "endernet:quantum_coupler",
+                "endernet:entangled_memory_unit",
+                "endernet:entangled_parallel_unit"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_nano",
+            "icon": "endernet:nano_matrix_core",
+            "list": [
+                "endernet:nano_matrix_core",
+                "endernet:holographic_pattern_vault",
+                "endernet:nanite_swarm_core",
+                "endernet:hyper_nanite_core",
+                "endernet:molecular_overclock_unit"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_singularity",
+            "icon": "endernet:singularity_stabilizer_core",
+            "list": [
+                "endernet:singularity_stabilizer_core",
+                "endernet:singularity_matter_port",
+                "endernet:mass_intake_port",
+                "endernet:gravity_containment_ring"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_reactor",
+            "icon": "endernet:entropy_reactor_core",
+            "list": [
+                "endernet:entropy_reactor_core",
+                "endernet:resonance_fuel_core",
+                "endernet:entropy_annihilation_core",
+                "endernet:resonance_capacitor_block"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_industrial",
+            "icon": "endernet:industrial_matrix_core",
+            "list": [
+                "endernet:industrial_matrix_core",
+                "endernet:proc_inscriber_core",
+                "endernet:proc_charger_core",
+                "endernet:proc_infuser_core",
+                "endernet:proc_hot_press_core",
+                "endernet:proc_fabricator_core"
+            ]
+        },
+        {
+            "group_name": "itemGroup.name.endernet_mb_anchor",
+            "icon": "endernet:chunk_anchor_core",
+            "list": [
+                "endernet:chunk_anchor_core",
+                "endernet:anchor_coil_block",
+                "endernet:anchor_spire_cap"
+            ]
+        }
+    ]
+}

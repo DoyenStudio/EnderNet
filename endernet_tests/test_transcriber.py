@@ -20,7 +20,7 @@ from endernet.server.network.node import NetworkNode
 from endernet.server.persistence.repository import MemoryRepository
 
 TAPE = "endernet:singleside_tape"
-FLOPPY = "endernet:softdisk_1k"
+FLOPPY = "endernet:softdisk_standard"
 STONE = ResourceKey.item("minecraft:stone", 0)
 DIRT = ResourceKey.item("minecraft:dirt", 0)
 WATER = ResourceKey.fluid("minecraft:water")
@@ -81,7 +81,7 @@ class TestTranscriber(unittest.TestCase):
                 self.setUp()
                 self.insert(0, left, {STONE: 100})
                 target = self.insert(4, right)
-                expected = 16 if left == right == FLOPPY else 4
+                expected = 24 if left == right == FLOPPY else 4
                 self.assertEqual(self.pulse(20), expected * 50)
                 self.assertEqual(target.count_of(STONE), expected)
                 self.assertEqual(self.service.view(self.ref)["demand"], expected // 4)
@@ -306,8 +306,8 @@ class TestTranscriber(unittest.TestCase):
         self.assertEqual(self.energy._members[self.ref.node_key].demand, 4)
 
     def test_continuous_transfer_does_not_starve_lore_refresh(self):
-        source = self.insert(0, "endernet:database_compressed_tape", {STONE: 1000})
-        self.insert(4, "endernet:database_compressed_tape")
+        source = self.insert(0, "endernet:archive_tape", {STONE: 1000})
+        self.insert(4, "endernet:archive_tape")
         for tick in range(1, 11):
             self.pulse(tick)
             self.store.advance_display()
@@ -321,7 +321,7 @@ class TestTranscriberNetwork(unittest.TestCase):
         from endernet.server.bootstrap import ServerBootstrap
         from endernet.server.runtime.events import NormalizedEvent
         from endernet.server.network.services import ServiceId
-        for controller in ("endernet:dos_network_endpoint", "endernet:tiny_network_endpoint"):
+        for controller in ("endernet:dos_network_controller", "endernet:tiny_network_controller"):
             with self.subTest(controller=controller):
                 boxes = Boxes()
                 server = ServerBootstrap(world=FakeWorld(), container_provider=boxes,

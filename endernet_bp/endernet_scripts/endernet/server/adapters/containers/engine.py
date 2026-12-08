@@ -56,13 +56,10 @@ from ....common.resources import (
     item_key_from_dict,
 )
 from ....common.resources import normalize_engine_item  # noqa: F401 (转出给服务端调用点)
-from ....common.protocol import (
-    ContainerCapabilities,
-    Reason,
-    TransferReceipt,
-    TransferStatus,
-)
+from ....common.protocol import ContainerCapabilities
+from ....common.protocol import TransferReceipt  # noqa: F401 (仅用于 # type: 注释)
 from ....common.resources import ResourceKey  # noqa: F401 (仅用于 # type: 注释)
+from ....common.resources.key import _fast_copy
 from ...storage import InventoryEndpoint, slot_extract, slot_insert
 from .contract import ContainerAdapter, ContainerEntry
 from ..engine_text import engine_item_data, engine_text
@@ -505,6 +502,15 @@ class EngineItemPrimitives(object):
             GetMinecraftEnum().ItemPosType.INVENTORY, slot, True
         )
 
+    def player_all_items(self, player_id):
+        # type: (str) -> object
+        """单次跨引擎调用批量读取玩家全部背包槽（36 槽），避免 36 次 GetPlayerItem 开销。"""
+        from mod.server.extraServerApi import GetMinecraftEnum
+
+        return self._player_comp(player_id).GetPlayerAllItems(
+            GetMinecraftEnum().ItemPosType.INVENTORY, True
+        )
+
     def set_player_item(self, player_id, slot, data):
         # type: (str, int, dict) -> object
         """按目标数量替换单槽。返回逐槽布尔回执，缺少明确回执时返回 None。"""
@@ -630,6 +636,49 @@ class EnginePlayerInventory(SlotBackedContainer):
         SlotBackedContainer.__init__(self, stack_limit)
         self.primitives = primitives
         self.player_id = player_id
+        #: 每槽上次解析的 (raw_dict_copy, ContainerEntry)，未变槽跳过 normalize/ResourceKey 构造。
+        self._entry_cache = {}
+
+    def invalidate(self):
+        self._entry_cache.clear()
+        SlotBackedContainer.invalidate(self)
+
+    def entries(self):
+        # type: () -> list
+        if not self.valid:
+            raise IOError("背包已失效，不应再被读取")
+        batch_fn = getattr(self.primitives, "player_all_items", None)
+        if batch_fn is not None:
+            raw_list = batch_fn(self.player_id)
+            if isinstance(raw_list, (list, tuple)):
+                out = []
+                cache = self._entry_cache
+                for slot, raw in enumerate(raw_list):
+                    if not isinstance(raw, dict):
+                        cache.pop(slot, None)
+                        continue
+                    name = raw.get("newItemName") or raw.get("itemName")
+                    cnt = raw.get("count", 0)
+                    if not name or not cnt or cnt <= 0:
+                        cache.pop(slot, None)
+                        continue
+                    cached = cache.get(slot)
+                    if cached is not None and cached[0] == raw:
+                        out.append((slot, cached[1]))
+                        continue
+                    data = normalize_engine_item(raw)
+                    if _is_empty(data):
+                        cache.pop(slot, None)
+                        continue
+                    key = item_key_from_dict(data)
+                    if key is None:
+                        cache.pop(slot, None)
+                        continue
+                    entry = ContainerEntry(key, int(data.get("count", 0)))
+                    cache[slot] = (_fast_copy(raw), entry)
+                    out.append((slot, entry))
+                return out
+        return SlotBackedContainer.entries(self)
 
     def slot_count(self):
         # type: () -> int
@@ -645,6 +694,7 @@ class EnginePlayerInventory(SlotBackedContainer):
         # type: (int, dict) -> object
         if not self.valid:
             return False
+        self._entry_cache.pop(slot, None)
         return self.primitives.set_player_item(self.player_id, slot, data)
 
     def swap_slots(self, slot_a, slot_b):
@@ -658,7 +708,9 @@ class EnginePlayerInventory(SlotBackedContainer):
         """
         if not self.valid:
             return False
-        return self.primitives.swap_player_items(self.player_id, slot_a, slot_b)
+        self._entry_cache.pop(slot_a, None)
+        self._entry_cache.pop(slot_b, None)
+        return bool(self.primitives.swap_player_items(self.player_id, slot_a, slot_b))
 
 
 # -- 提供者 -----------------------------------------------------------------

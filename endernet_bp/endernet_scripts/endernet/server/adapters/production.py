@@ -1,24 +1,30 @@
 # coding=utf-8
-"""Native containers and ticks; only standalone processing machines expose FE ports."""
+"""生产机器的服务端适配：加载与 tick、容器拦截、给机器界面的快照与模式切换。
 
-import uuid
+由 `ServerBootstrap` 装配（`self.production`）：引擎事件经 `ServerEventBinder` 转进来（`on_*`），
+界面请求经同一本注册账（`bind_production`），停机时由 bootstrap 写盘收尾。右键开界面与设备
+身份走容器屏那条路（`CONTAINER_SCREENS`），本模块不听方块使用事件。
+
+充能器、压印机是网络设备：有没有电问注入的 `power_of(key)`，开工停工告诉 `on_state(key, working)`；
+发电机给网络的 EN 由 `EnergyInputs` 经 `generator_at(key)` 取。
+"""
 
 from ...common.channels.production import build_event_classes
-from ...common.identity import NodeKey
-from ...common.materials import MACHINE_RECIPES, MACHINE_BLOCKS
-from ...common.rate_limit import PlayerRateLimiter
-from ..production.machine import ProductionMachine, MACHINE_IDS, GENERATOR
-from .compat.fluids import get_transfer_api
+from ...common.identity import DeviceRef, NodeKey
+from ...common.materials import MACHINE_RECIPES
+from ..production.machine import GENERATOR, MACHINE_IDS, ProductionMachine
 from .containers.engine import EngineItemPrimitives
 from .engine_text import engine_item_data
-from .events import ToolDeltaEventApi, engine_player_dimension
+from .events import engine_player_dimension
 from .messages import engine_player_position
-from .world import ToolDeltaWorldAdapter
 
 _EVENT_CLASSES = {}
-_SERVICE = None
-FE_MACHINE_IDS = tuple(device_id for device_id in MACHINE_IDS if device_id != GENERATOR)
-SCREENS = dict((machine.id, machine.screen) for machine in MACHINE_BLOCKS)
+#: 每这么多个方块实体 tick 给开着界面的玩家推一次快照。
+PUSH_EVERY_TICKS = 5
+#: 进度、燃烧、缓存的改动合并写盘的间隔（状态码一变也立即写）。崩服最多丢这么多刻的进度。
+FLUSH_EVERY_TICKS = 20
+#: 缓存命中时不读方块名；每这么多刻抽查一次，防止方块被换掉而没收到拆除事件。
+CHECK_EVERY_TICKS = 100
 
 
 class NativeSlots(object):
@@ -26,27 +32,30 @@ class NativeSlots(object):
         self.key = key
         self.primitives = primitives if primitives is not None else EngineItemPrimitives()
 
+    def size(self):
+        return int(self.primitives.container_size(self.key.dimension, self.key.as_tuple()) or 0)
+
     def read(self, slot):
         return self.primitives.container_item(self.key.dimension, self.key.as_tuple(), slot)
 
     def write(self, slot, item):
-        # The machine already owns and journals this internal mutation. Do not
-        # broadcast it as a foreign hopper insertion into a protected result slot.
+        # 机器自己记了流水账的写入，不能当成外部漏斗塞进成品格再广播一遍。
         comp = self.primitives._container_comp()
         from ...common.resources.item_codec import with_engine_empty_values
+        payload = with_engine_empty_values(item)
+        if payload.get("enchantData") is None:
+            payload["enchantData"] = []
+        if payload.get("modEnchantData") is None:
+            payload["modEnchantData"] = []
+        payload.setdefault("showInHand", True)
         return bool(comp.SpawnItemToContainer(
-            engine_item_data(with_engine_empty_values(item)), slot,
+            engine_item_data(payload), slot,
             self.key.as_tuple(), self.key.dimension))
 
 
 def block_entity(key):
     from ....tooldelta.api.server.block import GetBlockEntityData
     return GetBlockEntityData(key.dimension, key.as_tuple())
-
-
-def sneaking(player_id):
-    from ....tooldelta.api.server.player import IsSneaking
-    return bool(IsSneaking(player_id))
 
 
 def event_item(event):
@@ -56,268 +65,302 @@ def event_item(event):
     return value.marshal() if value is not None else {}
 
 
-def static_listener(callback):
-    # ToolDelta marks static callables with _td_static. Python 2 bound methods
-    # cannot carry that attribute, so keep a real function in the event bus.
-    def receive(event):
-        return callback(event)
-    return receive
+def shared_event_classes(events):
+    if events not in _EVENT_CLASSES:
+        _EVENT_CLASSES[events] = build_event_classes(events)
+    return _EVENT_CLASSES[events]
+
+
+def bind_production(binder, service, events=None):
+    """界面通道接进 `ServerEventBinder` 的注册账：停机时随其余监听器一并注销。"""
+    import time
+
+    if events is None:
+        from ....tooldelta import events
+    request, update = shared_event_classes(events)
+    service.publish = lambda player, payload: update(payload).send(player)
+    if getattr(service, "_clock", None) is None:
+        service._clock = time.time
+
+    def on_request(event):
+        try:
+            service.receive(getattr(event, "player_id", ""), getattr(event, "payload", None))
+        except Exception:
+            pass
+
+    binder.register(request, on_request)
+
+
+def _unknown_power(key):
+    return None
+
+
+def _ignore_state(key, working):
+    return None
+
+
+def _never_near(anchor, position):
+    return False
+
+
+def _no_record(key):
+    return None
 
 
 class ProductionService(object):
-    def __init__(self):
-        self.world = ToolDeltaWorldAdapter()
-        self.api = None
-        self.event_api = None
-        self.registrations = []
+    def __init__(self, world, power_of=_unknown_power, on_state=_ignore_state, reach=_never_near,
+                 record_of=_no_record, entity_of=block_entity, slots_of=NativeSlots):
+        self.world = world
+        self.power_of = power_of
+        self.on_state = on_state
+        #: `(方块中心, 玩家坐标) -> bool`，与终端会话同一条距离口径。
+        self.reach = reach
+        #: 位置 -> 注册表里那台设备的记录（`device_id`、`ref`）：容器事件按它认机器，
+        #: 界面请求的身份按它核对。
+        self.record_of = record_of
+        self.entity_of = entity_of
+        self.slots_of = slots_of
         self.machines = {}
-        self.watchers = {}
         self.errors = {}
+        #: 加载失败的机器：位置 -> 原因。同位置不再每 tick 重建，拆除、区块卸载、换方块时清掉。
+        self.broken = {}
         self.ticks = {}
-        self.provider = self.provide_energy
-        self.open_limiter = PlayerRateLimiter(0.25)
-        self.request_limiter = PlayerRateLimiter(0.1)
-        self.events = None
+        #: 玩家 -> 他开着界面的那台机器的位置。关界面、走远、拆机时清掉。
+        self.watchers = {}
+        self.publish = None
+        self._clock = None
+        self._last_request_at = {}
 
-    def discover(self):
-        if self.api is not None:
-            return True
-        api = get_transfer_api()
-        if api is None or getattr(api, "API_VERSION", ())[:1] != (1,):
-            return False
-        for device_id in FE_MACHINE_IDS:
-            api.register_provider(api.ENERGY, device_id, self.provider)
-        self.api = api
-        return True
+    def on_player_leave(self, player_id):
+        if player_id:
+            self.watchers.pop(player_id, None)
+            self._last_request_at.pop(player_id, None)
 
-    def load(self, dimension, pos):
+    # -- 加载 ----------------------------------------------------------
+
+    def load(self, dimension, pos, expected=None):
+        """取这一格的机器。`expected` 是调用方已知的方块 id（事件里的方块名或注册表记录）：
+        缓存里的机器正是它就直接返回，不读方块名。"""
         key = NodeKey.from_tuple(dimension, pos)
-        name = self.world.block_name_at(key)
+        machine = self.machines.get(key)
+        if machine is not None and expected is not None and machine.device_id == expected:
+            return machine
+        name = expected if expected is not None else self.world.block_name_at(key)
         if name not in MACHINE_IDS:
             self.unload(key)
             return None
-        machine = self.machines.get(key)
         if machine is not None and machine.device_id == name:
             return machine
-        if not self.discover():
+        if key in self.broken:
             return None
-        entity = block_entity(key)
+        entity = self.entity_of(key)
         if entity is None:
             return None
-        machine = ProductionMachine(name, entity, NativeSlots(key), self.api, MACHINE_RECIPES)
+        try:
+            machine = ProductionMachine(
+                name, entity, self.slots_of(key), MACHINE_RECIPES,
+                power=lambda: self.power_of(key),
+                on_state=lambda working: self.on_state(key, working))
+        except Exception as exc:
+            self.broken[key] = "%s: %s" % (type(exc).__name__, exc)
+            print("[EnderNet production] %s 加载失败：%s" % (key, self.broken[key]))
+            return None
         self.machines[key] = machine
         return machine
 
-    def unload(self, key):
+    def unload(self, key, flush=False):
+        """丢掉这一格的机器。区块卸载时先写盘（方块实体还在），拆除时不写（已经没了）。"""
         machine = self.machines.pop(key, None)
         if machine is not None:
+            if flush:
+                self._flush(key, machine)
             machine.alive = False
-            self.api.invalidate()
         self.ticks.pop(key, None)
         self.errors.pop(key, None)
-        for player, watch in list(self.watchers.items()):
-            if watch[0] == key:
+        self.broken.pop(key, None)
+        for player, watched in list(self.watchers.items()):
+            if watched == key:
                 del self.watchers[player]
 
-    def provide_energy(self, dimension, pos, face):
-        machine = self.load(dimension, pos)
-        if machine is None or machine.device_id == GENERATOR:
-            return None
-        return machine.energy_input
+    def generator_at(self, key):
+        """`EnergyInputs` 取发电机用；不是发电机返回 None。"""
+        record = self.record_of(key)
+        machine = self.load(key.dimension, key.as_tuple(), record.device_id if record is not None else None)
+        return machine if machine is not None and machine.device_id == GENERATOR else None
 
-    def snapshot(self, dimension, pos):
-        machine = self.load(dimension, pos)
-        if machine is None:
-            return None
-        result = machine.snapshot()
-        result.update({"dimension": int(dimension), "pos": list(pos),
-                       "key": SCREENS[machine.device_id]})
-        return result
+    def is_working(self, key):
+        machine = self.machines.get(key)
+        return bool(machine is not None and machine.working)
 
-    def set_mode(self, dimension, pos, mode):
-        machine = self.load(dimension, pos)
-        return bool(machine is not None and machine.set_mode(mode))
+    # -- 引擎事件（`ServerEventBinder` 转进来）---------------------------
 
-    def _near(self, player, key):
-        if engine_player_dimension(player) != key.dimension:
-            return False
-        pos = engine_player_position(player)
-        return pos is not None and sum((pos[i] - (key.as_tuple()[i] + 0.5)) ** 2
-                                       for i in range(3)) <= 64
-
-    def _send(self, player, key, session, opened=False, message=""):
-        from ....tooldelta.events.notify import NotifyToClient
-        data = self.snapshot(key.dimension, key.as_tuple())
-        if data is None:
+    def on_block_entity_tick(self, dimension, x, y, z, block_name):
+        if block_name not in MACHINE_IDS:
             return
-        data.update({"session": session, "opened": bool(opened)})
-        if message:
-            data["message"] = message
-        NotifyToClient(player, self.events[1](data))
-
-    def _block_use(self, event):
-        if event.blockName not in MACHINE_IDS or sneaking(event.playerId):
-            return
-        if not self.open_limiter.allow(event.playerId):
-            return
-        key = NodeKey(event.dimensionId, event.x, event.y, event.z)
-        if not self._near(event.playerId, key):
-            return
-        previous = self.watchers.get(event.playerId)
-        session = previous[1] if previous is not None and previous[0] == key else uuid.uuid4().hex
-        self.watchers[event.playerId] = (key, session, event.blockName)
-        self._send(event.playerId, key, session, opened=True)
-
-    def _item_use(self, event):
-        if event.blockName in MACHINE_IDS and not sneaking(event.entityId):
-            event.cancel()
-
-    def _request(self, event):
-        player = event.player_id
-        data = event.payload
-        watch = self.watchers.get(player)
-        if watch is None:
-            return
-        key, session, device_id = watch
-        if (data.get("session") != session or data.get("dimension") != key.dimension
-                or data.get("pos") != list(key.as_tuple()) or data.get("device_id") != device_id):
-            return
-        if data.get("action") == "close":
-            del self.watchers[player]
-            return
-        if not self.request_limiter.allow(player):
-            return
-        if not self._near(player, key) or self.world.block_name_at(key) != device_id:
-            del self.watchers[player]
-            return
-        action = data.get("action")
-        message = ""
-        if action == "mode":
-            if not self.set_mode(key.dimension, key.as_tuple(), data.get("mode")):
-                message = "加工中不能切换模式"
-        elif action != "poll":
-            return
-        self._send(player, key, session, message=message)
-
-    def _tick(self, event):
-        if event.blockName not in MACHINE_IDS:
-            return
-        key = NodeKey(event.dimension, event.posX, event.posY, event.posZ)
-        machine = self.load(key.dimension, key.as_tuple())
+        key = NodeKey(dimension, x, y, z)
+        ticks = self.ticks.get(key, 0)
+        machine = self.load(dimension, (x, y, z), None if ticks % CHECK_EVERY_TICKS == 0 else block_name)
         if machine is None:
             return
+        previous = machine.status
         try:
             machine.tick()
-        except (ValueError, IOError, self.api.TransactionError) as exc:
-            error = str(exc)
+        except Exception as exc:
+            # 原文只进诊断与日志，同一个错只打一次；玩家看到的是状态码查出来的「机器异常」。
+            error = "%s: %s" % (type(exc).__name__, exc)
             if self.errors.get(key) != error:
                 print("[EnderNet production] %s: %s" % (key, error))
             self.errors[key] = error
             machine.status = "error"
-            machine.message = error
+            machine.detail = error
         else:
             self.errors.pop(key, None)
-        self.ticks[key] = self.ticks.get(key, 0) + 1
-        if self.ticks[key] % 5:
+        self.ticks[key] = ticks + 1
+        if self.ticks[key] % FLUSH_EVERY_TICKS == 0 or machine.status != previous:
+            self._flush(key, machine)
+        if self.ticks[key] % PUSH_EVERY_TICKS:
             return
-        for player, watch in list(self.watchers.items()):
-            if watch[0] != key:
+        for player, watched in list(self.watchers.items()):
+            if watched != key:
                 continue
             if not self._near(player, key):
                 del self.watchers[player]
                 continue
-            self._send(player, key, watch[1])
+            self._push(player, key)
 
-    def _container(self, event, inserting, automatic):
-        dimension = event.dimension if automatic else engine_player_dimension(event.playerId)
-        machine = self.load(dimension, (event.x, event.y, event.z))
-        if machine is None or machine.writing:
+    def on_container(self, event, dimension, inserting, automatic):
+        """放入、取出、漏斗进出：流水账没写完时先写完，再按机器规则拦。"""
+        pos = (event.x, event.y, event.z)
+        key = NodeKey.from_tuple(dimension, pos)
+        record = self.record_of(key)
+        if record is None or record.device_id not in MACHINE_IDS:
+            return
+        machine = self.load(dimension, pos, record.device_id)
+        if machine is None:
+            # 加载失败的机器：不收东西、不自动进出，但玩家能把东西拿出来。
+            if key in self.broken and (inserting or automatic):
+                event.cancel()
+            return
+        if machine.writing:
             return
         if not machine.recover():
             if inserting or automatic:
                 event.cancel()
             else:
-                machine.fence_manual_extraction()
+                # 取出事件取消不了：玩家手里可能已经拿着这一批的东西，作废流水账，不再重放。
+                machine.abandon_journal("手动取出打断了未完成的提交")
             return
         slot = event.collectionIndex
         allowed = machine.accepts(slot, event_item(event)) if inserting else machine.removable(slot, automatic)
         if not allowed:
             event.cancel()
 
-    def _remove(self, event):
-        self.unload(NodeKey(event.dimension, event.x, event.y, event.z))
+    def on_removed(self, dimension, x, y, z):
+        self.unload(NodeKey(dimension, x, y, z))
 
-    def _try_destroy(self, event):
-        if event.fullName not in MACHINE_IDS:
+    def on_try_destroy(self, dimension, x, y, z, block_name):
+        """不拦挖掘：尽力把流水账写完一次，写不完也放行。流水账随方块实体一起消失，
+        容器里的现物照常掉落，不会重放。"""
+        if block_name not in MACHINE_IDS:
             return
-        machine = self.load(event.dimensionId, (event.x, event.y, event.z))
-        if machine is not None and not machine.recover():
-            event.cancel()
+        machine = self.load(dimension, (x, y, z), block_name)
+        if machine is not None:
+            try:
+                machine.recover()
+            except Exception:
+                pass
 
-    def _chunk_unload(self, event):
+    def on_chunk_unloaded(self, dimension, chunk_x, chunk_z):
         for key in list(self.machines):
-            if (key.dimension == event.dimension and key.x // 16 == event.chunkPosX
-                    and key.z // 16 == event.chunkPosZ):
-                self.unload(key)
+            if key.dimension == dimension and key.x // 16 == chunk_x and key.z // 16 == chunk_z:
+                self.unload(key, flush=True)
 
-    def start(self):
-        from ....tooldelta import events
-        self.event_api = ToolDeltaEventApi()
-        if events not in _EVENT_CLASSES:
-            _EVENT_CLASSES[events] = build_event_classes(events)
-        self.events = _EVENT_CLASSES[events]
-        bindings = (
-            (events.ServerBlockEntityTickEvent, self._tick),
-            (events.ServerBlockUseEvent, self._block_use),
-            (events.ServerItemUseOnEvent, self._item_use),
-            (events.BlockRemoveServerEvent, self._remove),
-            (events.ServerPlayerTryDestroyBlockEvent, self._try_destroy),
-            (events.ChunkAcquireDiscardedServerEvent, self._chunk_unload),
-            (events.PlayerTryPutCustomContainerItemServerEvent,
-             lambda event: self._container(event, True, False)),
-            (events.PlayerTryRemoveCustomContainerItemServerEvent,
-             lambda event: self._container(event, False, False)),
-            (events.ItemPushInCustomContainerServerEvent,
-             lambda event: self._container(event, True, True)),
-            (events.ItemPullOutCustomContainerServerEvent,
-             lambda event: self._container(event, False, True)),
-            (self.events[0], self._request),
-        )
-        for cls, handler in bindings:
-            handler = static_listener(handler)
-            self.event_api.listen(cls)(handler)
-            self.registrations.append((cls, handler))
-        self.world.register_block_remove_listener(MACHINE_IDS)
-        self.discover()
+    # -- 界面请求 --------------------------------------------------------
+
+    def receive(self, player, payload):
+        """C2S：`{"action": "watch" | "mode" | "close", "device_ref": {...}, "mode": ...}`。
+
+        身份必须是注册表里那台设备的当前代次，玩家必须在交互距离内；对不上就不回。
+        `watch` 是界面打开时登记，之后每 `PUSH_EVERY_TICKS` 推一次；按一次模式按钮就切一次。
+        """
+        if not player or not isinstance(payload, dict):
+            return
+        action = payload.get("action")
+        if action == "close":
+            self.watchers.pop(player, None)
+            return
+        if action not in ("watch", "mode"):
+            return
+        if self._clock is not None:
+            now = float(self._clock())
+            prev = self._last_request_at.get(player)
+            if prev is not None and (now - prev) < 0.05:
+                return
+            self._last_request_at[player] = now
+        try:
+            ref = DeviceRef.from_dict(payload.get("device_ref"))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return
+        record = self.record_of(ref.node_key)
+        if record is None or not record.ref.matches(ref) or not self._near(player, ref.node_key):
+            self.watchers.pop(player, None)
+            return
+        machine = self.load(ref.node_key.dimension, ref.node_key.as_tuple(), record.device_id)
+        if machine is None:
+            return
+        status = ""
+        if action == "mode" and not machine.set_mode(payload.get("mode")):
+            status = "mode_locked"
+        self.watchers[player] = ref.node_key
+        self._push(player, ref.node_key, status)
+
+    def _near(self, player, key):
+        try:
+            if engine_player_dimension(player) != key.dimension:
+                return False
+            pos = engine_player_position(player)
+            if pos is None:
+                return False
+            center = tuple(value + 0.5 for value in key.as_tuple())
+            return bool(self.reach(center, pos))
+        except Exception:
+            return False
+
+    def _push(self, player, key, status=""):
+        machine = self.machines.get(key)
+        if machine is None or self.publish is None:
+            return
+        data = machine.snapshot()
+        data.update({"dimension": key.dimension, "pos": list(key.as_tuple())})
+        if status:
+            data["status"] = status
+        self.publish(player, data)
+
+    # -- 收尾与诊断 ------------------------------------------------------
+
+    def _flush(self, key, machine):
+        try:
+            machine.flush()
+        except Exception as exc:
+            self.errors[key] = "%s: %s" % (type(exc).__name__, exc)
+
+    def flush(self):
+        for key, machine in list(self.machines.items()):
+            self._flush(key, machine)
 
     def close(self):
-        for cls, handler in self.registrations:
-            self.event_api.remove(cls, handler)
-        self.registrations = []
-        if self.api is not None:
-            self.api.flush()
-            for device_id in FE_MACHINE_IDS:
-                self.api.unregister_provider(self.api.ENERGY, device_id, self.provider)
-            for key in list(self.machines):
-                self.unload(key)
+        self.flush()
+        for key in list(self.machines):
+            self.unload(key)
         self.watchers.clear()
 
-
-def start_production():
-    global _SERVICE
-    if _SERVICE is None:
-        service = ProductionService()
-        service.start()
-        _SERVICE = service
-    return _SERVICE
-
-
-def get_production():
-    return _SERVICE
-
-
-def stop_production():
-    global _SERVICE
-    if _SERVICE is not None:
-        _SERVICE.close()
-        _SERVICE = None
+    def diagnostics(self):
+        return {
+            "machines": len(self.machines),
+            "working": sum(1 for machine in self.machines.values() if machine.working),
+            "watchers": len(self.watchers),
+            "errors": dict(("%s" % (key,), error) for key, error in self.errors.items()),
+            "broken": dict(("%s" % (key,), error) for key, error in self.broken.items()),
+            "details": dict(("%s" % (key,), machine.detail) for key, machine in self.machines.items()
+                            if machine.detail),
+        }

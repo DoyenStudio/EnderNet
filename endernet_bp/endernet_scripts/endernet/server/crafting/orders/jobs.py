@@ -34,8 +34,6 @@
 的入口，也不该有：反解会经过身份归一化，解出来的可能不是原来那个键。
 """
 
-from ....common.protocol import Reason
-
 #: 文本类型。**py2 里 `str` 与 `unicode` 是两个不同的类型**，而
 #: `ResourceKey.canonical()` 在 py2 上返回的是 `unicode`——只判 `str`
 #: 会让一份合法的规范文本被当成「读不懂的键」丢掉。

@@ -109,8 +109,13 @@ DRIVER_PENDING_MAX_ATTEMPTS = 8
 DISK_SCOPE_OCCUPIED = "occupied_slots"
 DISK_SCOPE_HARDDISKS_ONLY = "harddisk_models_only"
 
-#: `DISK_SCOPE_HARDDISKS_ONLY` 时认作硬盘的型号前缀。
-HARDDISK_PREFIX = "endernet:harddisk"
+#: `DISK_SCOPE_HARDDISKS_ONLY` 时认作硬盘的型号前缀（G3 机械 / G4 固态 / G5 全息 / G6 量子）。
+HARDDISK_PREFIX = (
+    "endernet:hdd_",
+    "endernet:ssd_",
+    "endernet:holodisk_",
+    "endernet:quantum_disk_",
+)
 
 #: 介质 ID 的形状。**改它等于改存档**：ID 是介质记录的主键，
 #: 也是物品载体 `userData["endernet:medium"]` 里携带的那一串。
@@ -831,6 +836,7 @@ class MediumBayStore(object):
 
         self._states = {}
         self._mediums = {}
+        self._virtual_mediums = {}
         self._id_counter = 0
         self._orphans = []
         #: 还没写进存档的**介质 ID**。**谁改内容谁标脏**，不由扫描兜底——
@@ -1071,7 +1077,22 @@ class MediumBayStore(object):
 
     def medium(self, medium_id):
         # type: (str) -> Medium
-        return self._mediums.get(medium_id)
+        found = self._mediums.get(medium_id)
+        if found is not None:
+            return found
+        return self._virtual_mediums.get(medium_id)
+
+    def register_virtual_medium(self, medium_id, medium):
+        # type: (str, object) -> None
+        self._virtual_mediums[str(medium_id)] = medium
+
+    def unregister_virtual_medium(self, medium_id):
+        # type: (str) -> object
+        return self._virtual_mediums.pop(str(medium_id), None)
+
+    def is_virtual_medium(self, medium_id):
+        # type: (str) -> bool
+        return str(medium_id) in self._virtual_mediums
 
     def create_medium(self, model_id, tick=0):
         # type: (str, int) -> tuple

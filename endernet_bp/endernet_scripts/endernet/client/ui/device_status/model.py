@@ -91,6 +91,7 @@ MASTER_REASONS = frozenset(
         Reason.MASTER_UNLOADED,
         Reason.MASTER_RECOVERING,
         Reason.CONTROLLER_CONFLICT,
+        Reason.CONTROLLER_DETACHED,
         Reason.CONTROLLER_DOES_NOT_SERVE,
         Reason.NOT_A_CANDIDATE,
     )
@@ -101,12 +102,28 @@ ENERGY_REASONS = frozenset((
 ))
 
 
+try:
+    _UNICODE = unicode  # noqa: F821
+except NameError:
+    _UNICODE = str
+
+
+def _utf8_str(value):
+    # type: (object) -> str
+    """保证返回原生 str（Py2 下为 UTF-8 字节串，避免 BF_BindString 吞 unicode 或 join 抛 UnicodeDecodeError）。"""
+    if value is None:
+        return ""
+    if _UNICODE is not str and isinstance(value, _UNICODE):
+        return value.encode("utf-8")
+    return str(value)
+
+
 def _reason_pair(reason):
     # type: (object) -> tuple
     """`{"code","detail"}` 字典或同形对象都收。"""
     if isinstance(reason, dict):
-        return reason.get("code", ""), reason.get("detail", "")
-    return getattr(reason, "code", ""), getattr(reason, "detail", "")
+        return _utf8_str(reason.get("code", "")), _utf8_str(reason.get("detail", ""))
+    return _utf8_str(getattr(reason, "code", "")), _utf8_str(getattr(reason, "detail", ""))
 
 
 def _tri_text(value, label):
@@ -203,7 +220,7 @@ class DeviceStatusModel(object):
             return OFFLINE_TEXT
         if self.status is None:
             return ""
-        return self.status.state_text
+        return _utf8_str(self.status.state_text)
 
     def color(self):
         # type: () -> list

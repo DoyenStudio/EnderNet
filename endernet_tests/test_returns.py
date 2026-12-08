@@ -62,7 +62,7 @@ GEAR = ResourceKey.item("minecraft:iron_gear")
 WATER = ResourceKey.fluid("minecraft:water")
 
 BASEBAND = "endernet:network_baseband_8"
-CONTROLLER = "endernet:tiny_network_endpoint"
+CONTROLLER = "endernet:tiny_network_controller"
 ENERGY = "endernet:creative_energy_source"
 DRIVER = "endernet:storage_driver"
 CONNECTOR = "endernet:parallel_processor_connector"
@@ -70,7 +70,7 @@ PROCESSOR = "endernet:parallel_processor"
 MEMORY = "endernet:memory_slot"
 TEMPLATE_DEVICE = "endernet:bus_template_io"
 
-DISK = "endernet:database_compressed_tape"
+DISK = "endernet:archive_tape"
 #: 夹具里插进内存槽的那根内存条。128 B 对这批订单（2 单位物 = 2 B）绰绰有余，
 #: 取最小的型号是刻意的：容量不够时应当报 `order_no_memory`，而不是被夹具
 #: 悄悄补上——见 `TestCapacity` 那几条真验容量的用例。

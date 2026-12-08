@@ -51,7 +51,7 @@ from ...common.channels.cable_intent import (
     WRENCH_ID,
     parse_intent,
 )
-from ...common.definitions import PART_HOLDER_ID
+from ...common.definitions import CONTAINER_SCREENS, PART_HOLDER_ID
 from ...common.identity import FACING_NAMES, NodeKey
 from ..interaction import ItemExchange
 from ..runtime import NormalizedEvent
@@ -76,12 +76,14 @@ REASON_CUT = "cut"
 REASON_JOINED = "joined"
 REASON_PANEL_REMOVED = "panel_removed"
 REASON_CABLE_REMOVED = "cable_removed"
+REASON_DEVICE_REMOVED = "device_removed"
 REASON_BAD_REQUEST = "bad_request"
 REASON_UNKNOWN_ACTION = "unknown_action"
 #: 同一玩家同一个服务端 tick 里的第二条及以后（静默丢弃）
 REASON_SAME_TICK = "same_tick"
 REASON_NO_PLAYER = "no_player"
 REASON_NOT_A_CABLE = "not_a_cable"
+REASON_NOT_A_DEVICE = "not_a_device"
 REASON_BLOCK_MISMATCH = "block_mismatch"
 REASON_NOT_READY = "not_ready"
 REASON_TOO_FAR = "too_far"
@@ -204,6 +206,7 @@ class CableIntentService(object):
         push_event=None,
         clock=None,
         items=None,
+        before_remove=None,
     ):
         self.definitions = definitions
         self.registry = registry
@@ -215,6 +218,7 @@ class CableIntentService(object):
         self.reach = reach
         self.push_event = push_event
         self.clock = clock
+        self.before_remove = before_remove
         #: 物品进出：拆下来的进背包，满了掉在脚下
         self.items = items if items is not None else ItemExchange(players, world)
         #: 玩家 → 最近处理过一条意图的服务端 tick（同一 tick 只处理第一条）
@@ -223,10 +227,11 @@ class CableIntentService(object):
         self._actions = {}
         self.stats = {}
         wrench = definitions.get_tool(WRENCH_ID).label if definitions.has_tool(WRENCH_ID) else WRENCH_ID
-        wrench_hint = "要手持%s" % (wrench,)
-        # 切断自己判「没点中」：点面板底座要静默，不能先被「没有点中光缆」拦下
+        wrench_hint = "请手持%s" % (wrench,)
+        # 切断自己判「没点中」：点面板底座要静默，不能先被「未点中光缆」拦下
         self.register(ACTION_CUT, self._toggle_cut, self.is_wrench, wrench_hint, needs_hit=False)
-        self.register(ACTION_DISMANTLE, self._dismantle, self.is_wrench, wrench_hint)
+        self.register(ACTION_DISMANTLE, self._dismantle, self.is_wrench, wrench_hint,
+                      any_block=True, needs_hit=False)
 
     # -- 分派表 ----------------------------------------------------------
 
@@ -282,18 +287,18 @@ class CableIntentService(object):
         record = self.registry.get(node_key)
         faced = record is not None and self.definitions.has_face_data(record.device_id)
         if not faced and not spec.any_block:
-            return self._done(spec, IntentResult(False, REASON_NOT_A_CABLE, "这里没有光缆"))
+            return self._done(spec, IntentResult(False, REASON_NOT_A_CABLE, "目标不是光缆"))
         block = record.device_id if record is not None else self._block_at(node_key)
         if block != intent.block:
             return self._done(spec, IntentResult(
-                False, REASON_BLOCK_MISMATCH, "这一格已经换成别的方块了，请再点一次"))
+                False, REASON_BLOCK_MISMATCH, "方块已变动，请重试"))
         if faced and (not record.loaded or is_pending(record)):
             return self._done(spec, IntentResult(
-                False, REASON_NOT_READY, "这格光缆还没加载好，请稍后再试"))
+                False, REASON_NOT_READY, "设备未加载，请稍候"))
         position = self._ask("position_of", player_id)
         anchor = (intent.pos[0] + 0.5, intent.pos[1] + 0.5, intent.pos[2] + 0.5)
         if not self.reach(anchor, position):
-            return self._done(spec, IntentResult(False, REASON_TOO_FAR, "离光缆太远了"))
+            return self._done(spec, IntentResult(False, REASON_TOO_FAR, "距离过远"))
         item_id = self._ask("held_item_of", player_id) or ""
         if not spec.accepts_item(item_id):
             return self._done(spec, IntentResult(False, REASON_WRONG_ITEM, spec.item_hint))
@@ -304,7 +309,7 @@ class CableIntentService(object):
             if face is None:
                 face = entered
         if hit is None and spec.needs_hit:
-            return self._done(spec, IntentResult(False, REASON_MISSED, "没有点中光缆"))
+            return self._done(spec, IntentResult(False, REASON_MISSED, "未点中光缆"))
         context = IntentContext(
             player_id, intent, record, hit, dimension, position, item_id,
             node_key=node_key, face=face, block=block,
@@ -359,27 +364,27 @@ class CableIntentService(object):
             # 面板底座没有线芯、不连任何东西：没有可切的，静默（作者 2026-11-10 确认按推荐）
             return IntentResult(False, REASON_HOLDER_HAS_NO_LINKS)
         if hit is None:
-            return IntentResult(False, REASON_MISSED, "没有点中光缆")
+            return IntentResult(False, REASON_MISSED, "未点中光缆")
         face = hit.face
         if hit.part == PART_PANEL or face in dict(self.catalog.parts_of(record)):
             return IntentResult(
                 False, REASON_PANEL_TARGETED,
-                "潜行使用扳手交互可拆下面板")
+                "潜行右键可拆下面板")
         index = FACING_NAMES.index(face)
         neighbor_key = record.node_key.neighbors()[index]
         neighbor = self.registry.get(neighbor_key)
         was_cut = CableFaces.from_record(record).is_cut(face)
         if not was_cut and not self._could_link(record, face, neighbor):
             return IntentResult(
-                False, REASON_NOTHING_TO_CUT, "%s面没有能连上的设备" % (FACE_LABELS[face],))
+                False, REASON_NOTHING_TO_CUT, "%s面无可连设备" % (FACE_LABELS[face],))
         cut = not was_cut
         if not self.keeper.set_cut(record.node_key, face, cut):
-            return IntentResult(False, REASON_WRITE_FAILED, "没有写进去，请再试一次")
+            return IntentResult(False, REASON_WRITE_FAILED, "操作失败，请重试")
         message = "已%s%s面的连接" % ("切断" if cut else "恢复", FACE_LABELS[face])
         if self._is_writable_cable(neighbor):
             # 两格光缆之间的切断标记两边各记一份，对称写（照蔚蓝管道）
             if not self.keeper.set_cut(neighbor_key, FACING_NAMES[index ^ 1], cut):
-                message += "（相邻那格没有写进去，请对它再点一次）"
+                message += "（邻格写入失败，请重试）"
         return IntentResult(True, REASON_CUT if cut else REASON_JOINED, message)
 
     def _could_link(self, record, face, neighbor):
@@ -408,12 +413,63 @@ class CableIntentService(object):
 
     def _dismantle(self, context):
         # type: (IntentContext) -> IntentResult
-        """照 AE2：点中面板只拆那一块；点中线芯或臂只拆光缆本身（挂着面板就留下面板底座）。"""
+        """点中面板拆面板，点中光缆只拆光缆本身（有面板留底座），点中整方块网络设备直接拆进背包。"""
+        record = context.record
+        if record is None or not self.definitions.has_face_data(record.device_id):
+            return self._remove_device(context)
+        if context.hit is None:
+            return IntentResult(False, REASON_MISSED, "未点中光缆")
         if context.hit.part == PART_PANEL:
             return self._remove_panel(context, context.hit.face)
-        if self.catalog.parts_of(context.record):
+        if self.catalog.parts_of(record):
             return self._strip_cable(context)
         return self._remove_cable(context)
+
+    def _remove_device(self, context):
+        # type: (IntentContext) -> IntentResult
+        """拆整方块网络设备：方块换成空气（不掉落），设备进背包，容器内物品掉在原地。"""
+        record = context.record
+        if record is None or record.device_id not in self.definitions.devices:
+            return IntentResult(False, REASON_NOT_A_DEVICE, "目标不是网络设备")
+        if not record.loaded:
+            return IntentResult(False, REASON_NOT_READY, "设备未加载，请稍候")
+        node_key = record.node_key
+        device_id = record.device_id
+        if self.before_remove is not None:
+            try:
+                self.before_remove(node_key, device_id)
+            except Exception:
+                pass
+        contents = self._read_container_items(node_key) if device_id in CONTAINER_SCREENS else []
+        if not self._remove_block(node_key):
+            return IntentResult(False, REASON_REMOVE_FAILED, "拆除失败，请重试")
+        self.queue_remove(node_key, device_id)
+        self.items.hand_over(context.player_id, [device_id], context.dimension, context.feet())
+        if contents:
+            self._drop_items(node_key, contents)
+        return IntentResult(
+            True, REASON_DEVICE_REMOVED, "已拆下%s" % (self.definitions.get(device_id).label,))
+
+    def _read_container_items(self, node_key):
+        # type: (NodeKey) -> list
+        reader = getattr(self.world, "read_container_items", None)
+        if reader is None:
+            return []
+        try:
+            return list(reader(node_key) or ())
+        except Exception:
+            return []
+
+    def _drop_items(self, node_key, items):
+        # type: (NodeKey, list) -> None
+        dropper = getattr(self.world, "drop_items_at", None)
+        if dropper is None:
+            return
+        at = (node_key.dimension, node_key.x, node_key.y, node_key.z)
+        try:
+            dropper(at, items)
+        except Exception:
+            pass
 
     def _remove_panel(self, context, face):
         # type: (IntentContext, str) -> IntentResult
@@ -426,16 +482,16 @@ class CableIntentService(object):
         node_key = record.node_key
         part_id = dict(self.catalog.parts_of(record)).get(face)
         if part_id is None:
-            return IntentResult(False, REASON_NO_PANEL, "这一面没有面板")
+            return IntentResult(False, REASON_NO_PANEL, "该面无面板")
         original = dict(CableFaces.from_record(record).parts)
         remaining = dict(original)
         remaining.pop(face, None)
         if not self.keeper.write_faces(node_key, parts=remaining):
-            return IntentResult(False, REASON_WRITE_FAILED, "没有写进去，请再试一次")
+            return IntentResult(False, REASON_WRITE_FAILED, "操作失败，请重试")
         if self.definitions.is_part_holder(record.device_id) and not remaining:
             if not self._remove_block(node_key):
                 self.keeper.write_faces(node_key, parts=original)
-                return IntentResult(False, REASON_REMOVE_FAILED, "没能拆下这块面板，请再试一次")
+                return IntentResult(False, REASON_REMOVE_FAILED, "拆下面板失败，请重试")
             self.queue_remove(node_key, record.device_id)
         self.lifecycle.detach_part(record, face, part_id)
         self.items.hand_over(context.player_id, [part_id], context.dimension, context.feet())
@@ -447,16 +503,16 @@ class CableIntentService(object):
         """只拆光缆、面板留下（AE2）：这一格原地换成面板底座，光缆物品给玩家。
 
         面板、库存标记、会话都不动（同一个实例，`ChangeKind.HOST_CONVERTED`）；面板的状态栏
-        随后变成「面板没有接在光缆上」。
+        随后变成「面板未连接光缆」。
         """
         record = context.record
         cable_id = record.device_id
         if not self.convert(record, PART_HOLDER_ID):
-            return IntentResult(False, REASON_REMOVE_FAILED, "没能拆下这格光缆，请再试一次")
+            return IntentResult(False, REASON_REMOVE_FAILED, "拆除失败，请重试")
         self.items.hand_over(context.player_id, [cable_id], context.dimension, context.feet())
         return IntentResult(
             True, REASON_CABLE_REMOVED,
-            "已拆下%s（面板留在原处）" % (self.definitions.get(cable_id).label,))
+            "已拆下%s（保留面板）" % (self.definitions.get(cable_id).label,))
 
     def _remove_cable(self, context):
         # type: (IntentContext) -> IntentResult
@@ -470,11 +526,11 @@ class CableIntentService(object):
         panels = list(self.catalog.parts_of(record))
         original = dict(CableFaces.from_record(record).parts)
         if original and not self.keeper.write_faces(node_key, parts={}):
-            return IntentResult(False, REASON_WRITE_FAILED, "没有写进去，请再试一次")
+            return IntentResult(False, REASON_WRITE_FAILED, "操作失败，请重试")
         if not self._remove_block(node_key):
             if original:
                 self.keeper.write_faces(node_key, parts=original)
-            return IntentResult(False, REASON_REMOVE_FAILED, "没能拆下这格光缆，请再试一次")
+            return IntentResult(False, REASON_REMOVE_FAILED, "拆除失败，请重试")
         self.queue_remove(node_key, record.device_id)
         for face, part_id in panels:
             self.lifecycle.detach_part(record, face, part_id)
@@ -483,7 +539,7 @@ class CableIntentService(object):
                              context.dimension, context.feet())
         message = "已拆下%s" % (self.definitions.get(record.device_id).label,)
         if panels:
-            message += "（连同 %d 块面板）" % (len(panels),)
+            message += "（含 %d 块面板）" % (len(panels),)
         return IntentResult(True, REASON_CABLE_REMOVED, message)
 
     def _remove_block(self, node_key):

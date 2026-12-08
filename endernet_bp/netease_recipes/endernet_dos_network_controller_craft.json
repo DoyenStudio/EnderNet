@@ -1,0 +1,46 @@
+{
+    "format_version": "1.20.10",
+    "minecraft:recipe_shaped": {
+        "description": {
+            "identifier": "endernet:dos_network_controller_craft"
+        },
+        "tags": [
+            "crafting_table"
+        ],
+        "unlock": {
+            "context": "AlwaysUnlocked"
+        },
+        "pattern": [
+            " P ",
+            "CNC",
+            "GMG"
+        ],
+        "key": {
+            "C": {
+                "item": "endernet:charged_resonance_crystal",
+                "data": 0
+            },
+            "G": {
+                "item": "endernet:resonance_glass",
+                "data": 0
+            },
+            "M": {
+                "item": "endernet:quartz_casing",
+                "data": 0
+            },
+            "N": {
+                "item": "endernet:network_core",
+                "data": 0
+            },
+            "P": {
+                "item": "minecraft:ender_pearl",
+                "data": 0
+            }
+        },
+        "result": {
+            "item": "endernet:dos_network_controller",
+            "data": 0,
+            "count": 1
+        }
+    }
+}

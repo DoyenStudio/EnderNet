@@ -35,14 +35,23 @@
 """
 
 from ..common.crafting_recipe import SLOT_COUNT
-from ..common.identity import DeviceRef, PartKey, is_part_ref, node_key_text
+from ..common.identity import DeviceRef, NodeKey, PartKey, is_part_ref, node_key_text
 from ..common.definitions import (
     CATEGORY_ASSEMBLY,
+    CATEGORY_BASEBAND,
+    CATEGORY_CONTROLLER,
+    CATEGORY_ENERGY_INPUT,
     CATEGORY_MEMORY,
     CATEGORY_PROCESSOR,
+    CATEGORY_PROCESSOR_CONNECTOR,
+    CATEGORY_PRODUCTION,
     CATEGORY_WIRELESS,
+    FE_PER_EN,
+    STORAGE_TRANSFER_ID,
+    TRANSCRIBER_ID,
     PART_KIND_TERMINAL,
     PATTERN_MODE_CRAFTING,
+    REMOTE_MODEM_IDS,
     DefinitionSet,
 )
 from ..common.protocol import (
@@ -56,6 +65,7 @@ from ..common.protocol import (
     ORDER_SOURCE_STAGE_WAITING,
     Reason,
 )
+from ..common.rate_limit import PlayerRateLimiter
 from ..common.resources import ResourceKey
 from .adapters.containers import (
     EngineContainerProvider,
@@ -64,22 +74,38 @@ from .adapters.containers import (
     build_stack_limit,
 )
 from .adapters import ServerEventBinder
+from .adapters.events import push_screen
 from .adapters import engine_play_sound
 from ..common.definitions import ENERGY_INPUT_ID, TEMPLATE_PORT_ID
-from ..common.materials import GENERATOR_ID
+from ..common.materials import GENERATOR_ID, MACHINE_BLOCKS
 from .adapters.compat import EnergyInputs
+from .adapters.production import ProductionService, bind_production
 from .adapters.compat import RadiumFluidProvider
 from .adapters.compat import TemplateFluidReturns
 from .adapters import AdapterSyncPort
+from .sync import device_info
 from .adapters import notify_order_completed
 from .adapters.channels import CableIntentPort, publish_slot_display
 from .adapters import resource_display_name as template_resource_name
 from .adapters import EngineExtraDataBackend
-from .adapters import EngineRecipeSource
+from .adapters.multiblock import (
+    BlockEntityStateStore,
+    EngineChunkKeepalive,
+    EngineMultiblockBlockReader,
+    NullMultiblockBlockReader,
+)
+from .adapters import AssemblyRecipeSource, EngineRecipeSource
 from .adapters import ToolDeltaWorldAdapter
 from .application import ApplicationService
 from .devices import CableIntentService, CableStateKeeper, DeviceCatalog, PanelService
 from .devices import StatusLooks, TunnelService, WirelessService
+from .devices.remote_modems import RemoteModemService
+from .devices.wireless_terminals import (
+    WIRELESS_DATA_KEY,
+    WIRELESS_TITLE,
+    WirelessTerminalService,
+    parse_binding_data,
+)
 from .interaction import ItemExchange, PlaceFeedback
 from .crafting.orders import OrderPolicy
 from .crafting.orders import AbsentReturns, FactoryService
@@ -112,6 +138,7 @@ from .devices import (
     port_blocker,
 )
 from .devices import DeviceRegistry
+from .multiblock import MultiblockManager
 from .devices import MemorySlotStore
 from .devices.transcriber import TranscriberService
 from .devices.storage_transfer import StorageTransferService
@@ -192,9 +219,9 @@ def _energy_builder(policy, inputs_of=None):
 def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories,
                      returns=None, workbench=None, recipes=None,
                      crafting_policy=None, grid_stack_limit=None,
-                     templates=None, template_policy=None):
+                     templates=None, template_policy=None, template_recipes=None):
     # type: (object, object, object, object, object, object, object, object,
-    #        object, object, object, object) -> object
+    #        object, object, object, object, object) -> object
     """把**驱动器状态集合**与**接口状态集合**绑进存储服务的构造器。
 
     服务槽位是逐运行时各造一份的，而驱动器、介质与接口是**跨网络共享**的
@@ -228,6 +255,7 @@ def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories
             grid_stack_limit=grid_stack_limit,
             templates=templates,
             template_policy=template_policy,
+            template_recipes=template_recipes,
             reflow_sink=_reflow_sink_for(returns, runtime),
         )
 
@@ -237,11 +265,11 @@ def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories
 #: 合成终端的方块型号。与 `definitions.py` 的 `DEVICES` 是同一个字符串，
 #: 这里再写一份是因为启动层要在不 import 定义表条目的前提下判型号；
 #: `test_crafting_workbench` 有一条用例把它与定义表钉在一起。
-CRAFTING_TERMINAL_DEVICE_ID = "endernet:crafting_terminal_panel"
+CRAFTING_TERMINAL_DEVICE_ID = "endernet:crafting_terminal"
 
 #: 样板终端的方块型号（11-05）。与 `definitions.py` 的 `DEVICES` 是同一个
 #: 字符串，理由与上一行相同。
-TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal_panel"
+TEMPLATE_TERMINAL_DEVICE_ID = "endernet:template_terminal"
 
 
 def _template_slot_row(index, entry, locked=False):
@@ -485,7 +513,8 @@ def _returns_port_for(returns, runtime):
 
 
 def _factory_builder(policy, planner, patterns, ports, returns=None, on_slots_changed=None,
-                     preview_policy=None, memory_store=None, on_order_completed=None):
+                     preview_policy=None, memory_store=None, on_order_completed=None,
+                     multiblock_capacity=None, multiblock_executor=None):
     # type: (object, object, object, object, object, object, object, object) -> object
     """把规划器、样板索引与接口状态集合绑进工厂服务的构造器。
 
@@ -538,6 +567,8 @@ def _factory_builder(policy, planner, patterns, ports, returns=None, on_slots_ch
             # ——内存条装在方块容器里，不能因为网络断开、主控被移除而消失。
             memory_store=memory_store,
             on_order_completed=on_order_completed,
+            multiblock_capacity=multiblock_capacity,
+            multiblock_executor=multiblock_executor,
         )
 
     return build
@@ -619,6 +650,9 @@ class ServerBootstrap(object):
         on_slot_display=None,
         fluid_provider=None,
         template_fluid_returns=None,
+        multiblock_reader=None,
+        multiblock_keepalive=None,
+        multiblock_state_store=None,
     ):
         # type: (DefinitionSet, object, int, int, int, object, int, object, str, object, object, object, int, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, object, int, int, object, object, object, object) -> None
         self.definitions = definitions if definitions is not None else DefinitionSet()
@@ -628,7 +662,30 @@ class ServerBootstrap(object):
         #: 这就是「假时钟可精确重现低速累积、卡顿和恢复」的入口。
         self.clock = clock if clock is not None else LogicalClock()
         self.world = world if world is not None else ToolDeltaWorldAdapter()
-        self.energy_inputs = EnergyInputs(self.world) if hasattr(self.world, "energy_block_entity") else None
+        #: 生产机器（2026-11-18 起归组合根装配）：事件经 `event_binder` 转进来，有没有电、开工停工
+        #: 与能源服务对话，距离与终端会话同一条口径。
+        self.production = ProductionService(
+            self.world, power_of=self._production_power, on_state=self._note_production_state,
+            reach=self._within_reach, record_of=lambda key: self.registry.get(key))
+        #: T4 多方块管理器（纯领域核心 + 可注入读写/常加载/持久适配）。
+        #: 离线构造时默认使用 NullMultiblockBlockReader（不碰引擎）；游戏内由
+        #: `start_server()` 注入 EngineMultiblockBlockReader / EngineChunkKeepalive / BlockEntityStateStore。
+        self._multiblock_keepalive = multiblock_keepalive
+        self.multiblocks = MultiblockManager(
+            multiblock_reader if multiblock_reader is not None else NullMultiblockBlockReader(),
+            keepalive=multiblock_keepalive,
+            state_store=multiblock_state_store,
+        )
+        self.wireless_terminals = WirelessTerminalService(
+            self.definitions, self.multiblocks
+        )
+        self._wireless_use_limiter = PlayerRateLimiter(0.25)
+        self._wireless_return_seq = 0
+        self._mb_coupler_masters = {}
+        self._mb_port_demands = {}
+        self._mb_energy_comps = set()
+        self.energy_inputs = (EnergyInputs(self.world, generator_loader=self.production.generator_at)
+                              if hasattr(self.world, "energy_block_entity") else None)
         self._energy_sim_tick = -1
         self._energy_nodes = set()
         self._fluid_wakes = set()
@@ -695,7 +752,9 @@ class ServerBootstrap(object):
         self._persist_tick = None
         #: 上次写进存档的网络台账 / 终端库存载荷：没变就不重写。
         self._persisted_networks = {}
+        self._persisted_network_sigs = {}
         self._persisted_terminals = None
+        self._persisted_terminal_sig = None
         if repository is None and persistence_backend is not None:
             repository = ExtraDataRepository(persistence_backend)
         self.repository = repository
@@ -858,6 +917,8 @@ class ServerBootstrap(object):
         self.template_policy = TemplatePolicy()
         #: 工作台配方来源。引擎调用写在方法体里，构造它是安全的。
         self.recipes = EngineRecipeSource()
+        #: 样板终端合成模式的配方来源：引擎配方再加装配仓专用配方。工作台只认上面那份。
+        self.template_recipes = AssemblyRecipeSource(self.recipes)
         #: 合成终端的未定口径（文档第 8 节）。**全进程一份**：策略里的
         #: 替身数值必须与实际生效的是同一份，否则诊断报的与真正用的对不上。
         self.crafting_policy = CraftingPolicy()
@@ -981,6 +1042,7 @@ class ServerBootstrap(object):
                         grid_stack_limit=self._craft_stack_limit,
                         templates=self.templates,
                         template_policy=self.template_policy,
+                        template_recipes=self.template_recipes,
                     ),
                     ServiceId.ENERGY: _energy_builder(
                         self.energy_policy, self._energy_inputs_of),
@@ -994,6 +1056,8 @@ class ServerBootstrap(object):
                         self.preview_policy,
                         self.memory_slots,
                         on_order_completed=on_order_completed,
+                        multiblock_capacity=self._multiblock_factory_capacity,
+                        multiblock_executor=self._multiblock_execute_check,
                     ),
                 }
             )
@@ -1026,6 +1090,7 @@ class ServerBootstrap(object):
             registry=SessionRegistry(self.session_policy),
             storage_of=self._sync_storage_of,
             return_cursor=self._return_player_cursor,
+            on_session_closed=self._on_terminal_session_closed,
             context_of=self._sync_context_of,
             # 手动存取命令的出口（11-03）。`submit_command` 只是
             # `application.submit` 的转发，注释写明**永不抛异常**——
@@ -1050,6 +1115,8 @@ class ServerBootstrap(object):
             # 接口设备的配置视图（11-07）。**收设备引用**，与 `status_of`
             # 同一地位——配置是那台设备自己的，不是网络的。
             port_of=self._sync_port_of,
+            # 设备界面上的数（2026-11-18）：网络供能、本机耗能、进度与数据行。收设备引用。
+            info_of=self._sync_info_of,
         )
         if session_check is None:
             # 注入值优先：离线测试与 05/08 的既有用例会自己传探针，
@@ -1081,6 +1148,8 @@ class ServerBootstrap(object):
             repository=repository,
             scheduler_policy=self.scheduler_policy,
             recovery_gate=self.recovery,
+            status_postprocess=self._refine_multiblock_port_status,
+            wireless_resolver=self._resolve_wireless_ref,
         )
         self.application = ApplicationService(
             self.runtimes,
@@ -1103,6 +1172,29 @@ class ServerBootstrap(object):
         #: `patterns` 作为容器变更的接收方传进去（鸭子类型，见适配器的说明）。
         #: **样板状态必须早于这里构造**：绑定期间就会注册容器监听器，
         #: 而它们一触发就要找得到接收方。
+        from .adapters.channels.multiblock_ui import MultiblockUiService
+        self.multiblock_ui = MultiblockUiService(self)
+        self._mb_ui_bound = False
+        self._engine_bound = False
+        self._mb_port_slot_factory = None
+        #: {core_key: (comp_id, medium_id, port_key)}
+        self._mb_singularity_mounts = {}
+        #: {core_key: port_key}
+        self._mb_nano_providers = {}
+        #: {core_key: port_key}
+        self._mb_industrial_providers = {}
+        #: 多方块桥接/端口选路/基带面/邻居缓存与脏容器集（零开销跳过无变化帧）
+        self._mb_nano_bridge_sig = {}
+        self._mb_industrial_bridge_sig = {}
+        self._mb_port_select_key = None
+        self._mb_port_select_cache = {}
+        self._mb_baseband_faces_key = None
+        self._mb_baseband_faces_cache = {}
+        self._mb_link_cache_key = None
+        self._mb_link_cache = {}
+        self._mb_topology_sync_key = None
+        self._dirty_mb_containers = set()
+        self._mb_initial_drain_done = False
         self.event_binder = ServerEventBinder(
             self.queue,
             self.world,
@@ -1112,6 +1204,14 @@ class ServerBootstrap(object):
             event_api=event_api,
             energy_inputs=self.energy_inputs,
             template_fluids=self.template_fluids,
+            production=self.production,
+            multiblocks=self.multiblocks,
+            open_multiblock_ui=self._open_multiblock_ui,
+            open_multiblock_port_ui=self._open_multiblock_port_ui,
+            open_multiblock_container_ui=self._open_multiblock_container_ui,
+            on_multiblock_container_changed=self._on_multiblock_container_changed,
+            on_wireless_terminal_use=self._handle_wireless_terminal_use,
+            on_remote_modem_inspect=self._inspect_remote_modem,
             patterns=self.patterns,
             memory_slots=self.memory_slots,
             # 驱动器槽位的容器事件（2026-10-04）：玩家往驱动器里放/取介质物品时
@@ -1152,6 +1252,7 @@ class ServerBootstrap(object):
         #: 面板共用一份；服务端再拦一道原版物品使用的规则表挂在 `event_binder.use_guard`。
         #: 音效走引擎出口（`adapters.engine_play_sound`），测试替换 `place_feedback.play_sound`。
         self.item_exchange = ItemExchange(self.cable_intent_port, self.world)
+        self.wireless_terminals.items = self.item_exchange
         self.place_feedback = PlaceFeedback(play_sound=engine_play_sound)
         self.cable_intents = CableIntentService(
             self.definitions,
@@ -1166,6 +1267,7 @@ class ServerBootstrap(object):
             push_event=self.push,
             clock=self.clock,
             items=self.item_exchange,
+            before_remove=self._before_wrench_remove,
         )
         #: 光缆面板（阶段 D，13 §7）：「挂面板」「底座换光缆」两个动作登记进同一张分派表；
         #: 打开面板登记进事件适配器的右键开界面入口（`event_binder.openers`，与整方块终端同一个
@@ -1188,6 +1290,16 @@ class ServerBootstrap(object):
         )
         self.slot_displays.panels = self.panels.display_values
         self.cables.on_faces_changed = self._on_cable_faces_changed
+        self.remote_modems = RemoteModemService(
+            self.definitions,
+            self.registry,
+            self.topology,
+            self.multiblocks,
+            world=self.world,
+            persist_world=lambda: self._engine_bound or not isinstance(self.world, ToolDeltaWorldAdapter),
+        )
+        self.topology.add_remote_links(self.remote_modems)
+        self.topology.set_modem_provider(self.remote_modems)
         #: P2P 网络隧道（2026-11-13）：频率索引是拓扑的另一份远程连边，准入按它把关隧道后面的
         #: 设备；配置卡的两个动作登记进同一张意图分派表。无线连接工具同一张表。
         self.tunnels = TunnelService(
@@ -1197,12 +1309,16 @@ class ServerBootstrap(object):
             self.topology,
             self.panels,
             items=self.item_exchange,
+            multiblocks=self.multiblocks,
+            remote_modems=self.remote_modems,
         )
         self.tunnels.register(self.cable_intents)
         self.topology.add_remote_links(self.tunnels)
         self.admission.set_tunnels(self.tunnels)
         self.wireless.items = self.item_exchange
         self.wireless.register(self.cable_intents)
+        from .adapters.channels.multiblock_hologram import register_multiblock_hologram
+        register_multiblock_hologram(self)
         from .network.view_graph import ViewGraph
         from .network.viewer import NetworkViewer
         from ..common.definitions import NETWORK_VISUALIZER_ID
@@ -1210,8 +1326,16 @@ class ServerBootstrap(object):
             ViewGraph(self.definitions, self.registry, self.catalog, self.topology, self.admission,
                       self.tunnels, self.runtimes.device_status),
             self.cable_intents, self.cable_intent_port)
+        # 网络开、关、换主控也改颜色与在线结论：与拓扑、带宽一样标脏。
+        self.runtimes.add_listener(self.network_viewer.mark_dirty)
+        # 手持网络查看器：物品使用与方块交互都取消（连原版箱子、门也不开），只做查看。
         self.event_binder.use_guard.forbid("network_view", items=[NETWORK_VISUALIZER_ID],
-                                          unless_sneaking=False)
+                                          unless_sneaking=False, block_use=True)
+        # 手持物品右键生产机器：只开界面，不放方块、不用物品（下蹲照常）。
+        self.event_binder.use_guard.forbid("production", blocks=[spec.id for spec in MACHINE_BLOCKS])
+        # 手持物品右键多方块核心：触发诊断/快捷投喂，不把方块直接叠在核心上（下蹲照常）。
+        from ..common.multiblock_palette import CORE_BLOCK_IDS
+        self.event_binder.use_guard.forbid("multiblock_core", blocks=sorted(CORE_BLOCK_IDS))
         #: 设备的在线 / 离线外观（2026-11-13）：整方块设备写方块状态 `endernet:status`，面板换离线
         #: 屏幕（面板外观读数加偏移）。结论取设备状态，与设备界面同一个；拓扑、带宽、运行时一变就全部
         #: 重算，此外每帧轮转复查几台（够不够电没有通知）。
@@ -1223,6 +1347,7 @@ class ServerBootstrap(object):
             status_of=self.runtimes.device_status,
             conflict_of=self._controller_conflict,
             mark_panels=self.slot_displays.mark_panels,
+            sweep=2,
         )
         self.panels.offline_of = self.status_looks.panel_offline
         self.topology.add_listener(self.status_looks.mark_all)
@@ -1277,6 +1402,8 @@ class ServerBootstrap(object):
             self.recovery.begin()
         self.restore_persistence()
         if bind_engine:
+            if self._multiblock_keepalive is not None and hasattr(self._multiblock_keepalive, "cleanup_stale"):
+                self._multiblock_keepalive.cleanup_stale()
             # 顺序是有意的：先把本模组方块加入移除事件白名单，再注册监听器，
             # 否则启动瞬间的拆除事件会被引擎直接丢掉。
             self.event_binder.register_remove_whitelist()
@@ -1291,6 +1418,24 @@ class ServerBootstrap(object):
             self.cable_intent_port.listen(self.cable_intents.handle)
             from .adapters.channels.network_view import bind_viewer
             bind_viewer(self.event_binder, self.network_viewer, self.sync_events)
+            from .adapters.channels.multiblock_vfx import bind_multiblock_vfx
+            bind_multiblock_vfx(self.event_binder, self, self.sync_events)
+            from .adapters.channels.multiblock_hologram import bind_multiblock_hologram
+            bind_multiblock_hologram(self.event_binder, self, self.sync_events)
+            from .adapters.channels.multiblock_ui import bind_multiblock_ui
+            bind_multiblock_ui(self.event_binder, self, self.sync_events)
+            from .adapters.channels.item_catalog import bind_catalog
+            self._catalog_service = bind_catalog(self.event_binder, self.sync_events)
+            from .adapters.channels.slot_display import bind_slot_display
+            self._slot_display_requests = bind_slot_display(
+                self.event_binder, self.slot_displays, self.sync_events
+            )
+            self._mb_ui_bound = True
+            self._engine_bound = True
+            self.transcribers.idle_refresh_interval = 15
+            if self.template_recipes is not None:
+                self.patterns.assembly.verify_recipe = self._verify_crafting_pattern
+            bind_production(self.event_binder, self.production, self.sync_events)
             if hasattr(self.sync_port, "on_player_join") and hasattr(self.inventories, "cursor_of"):
                 self.sync_port.on_player_join(self._return_player_cursor)
             if hasattr(self.sync_port, "on_player_death") and hasattr(self.inventories, "cursor_of"):
@@ -1367,6 +1512,21 @@ class ServerBootstrap(object):
         # 加载着、脏集合还没被清，正要落盘的就是刚刚算完的那一版。
         # 放在最后会丢掉停机前最后一帧的改动。
         self.flush_persistence()
+        self.multiblocks.stop()
+        self._mb_coupler_masters.clear()
+        self._mb_port_demands.clear()
+        self._mb_energy_comps.clear()
+        self._mb_singularity_mounts.clear()
+        self._mb_nano_providers.clear()
+        self._mb_industrial_providers.clear()
+        self._mb_ui_bound = False
+        self._engine_bound = False
+        if self.multiblock_ui is not None:
+            self.multiblock_ui.watchers.clear()
+            self.multiblock_ui._last_sent.clear()
+        if self._multiblock_keepalive is not None and hasattr(self._multiblock_keepalive, "cleanup_stale"):
+            self._multiblock_keepalive.cleanup_stale()
+        self.production.close()
         if self.energy_inputs is not None:
             self.energy_inputs.close()
         self._energy_nodes.clear()
@@ -1427,8 +1587,27 @@ class ServerBootstrap(object):
         # 而拓扑若确实还没重建完，`open_if_ready` 会照旧以「分量正在重建」
         # 把运行时关着，与本闸门无关。
         self._finish_recovery()
-        # 事件消费完再重建：同帧的多次变化只算一次重建（02-02）。
+        # 事件消费完再刷新多方块脏区并把端口主控/动态带宽同步进注册表，再由拓扑统一重建，
+        # 保证光缆连接臂、主控冲突、旧控制器红灯与普通设备在线态在同一帧全部收敛。
+        mb_scanned = self.multiblocks.detector.flush_dirty()
+        topo_ver_before = self.topology.version
+        topo_sync_key = (
+            topo_ver_before,
+            self.multiblocks.structure_revision,
+            len(self.registry._by_node),
+        )
+        if mb_scanned > 0 or topo_sync_key != self._mb_topology_sync_key:
+            self._sync_multiblock_ports_to_topology()
+            self._mb_topology_sync_key = topo_sync_key
         rebuild = self.topology.advance(self.rebuild_steps_per_tick)
+        # 拓扑推进后立即按最新连通分量重选多方块主网络端口并同步动态带宽，消除同帧 0u 旁路与跨帧漂移。
+        if getattr(rebuild, "published", False) or mb_scanned > 0 or self.topology.version != topo_ver_before:
+            self._sync_multiblock_port_demands()
+            self._mb_topology_sync_key = (
+                self.topology.version,
+                self.multiblocks.structure_revision,
+                len(self.registry._by_node),
+            )
         # 光缆的方块状态紧跟拓扑发布（13 §5「拓扑重建发布后」）：事实来源是拓扑，
         # 方块状态只是外观；按帧限量，只在变了时写。
         cable_cells = self.cables.advance(self.clock.current_tick())
@@ -1447,9 +1626,38 @@ class ServerBootstrap(object):
         network_states_applied = self._apply_archived_network_states()
         self.transcribers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self.storage_transfers.prepare(self.clock.current_tick(), self._transcriber_energy)
-        self._settle_input_power()
         self._sync_template_fluids()
+        if self._engine_bound:
+            from .adapters.multiblock import drain_port_containers
+            if not self._mb_initial_drain_done:
+                self._mb_initial_drain_done = True
+                drain_port_containers(self.multiblocks, slot_factory=self._mb_port_slot_factory)
+                self._dirty_mb_containers.clear()
+            else:
+                dirty_mb = self._dirty_mb_containers
+                self._dirty_mb_containers = set()
+                drain_port_containers(
+                    self.multiblocks,
+                    slot_factory=self._mb_port_slot_factory,
+                    dirty_cores=dirty_mb,
+                    sweep_tick=self.tick_count,
+                )
+        elif self._mb_port_slot_factory is not None and (self.tick_count % 5 == 0):
+            from .adapters.multiblock import drain_port_containers
+            drain_port_containers(self.multiblocks, slot_factory=self._mb_port_slot_factory)
+        self._multiblock_ctx_cache = self._settle_multiblock_networks(
+            settle_inputs=self._settle_input_power
+        )
+        multiblock_tick = self.multiblocks.tick(
+            network_context_fn=self._multiblock_network_context
+        )
+        self._sync_multiblock_bridges()
+        self.remote_modems.sync_allocations(admission=self.admission)
+        self._publish_multiblock_vfx()
+        if self.multiblock_ui is not None:
+            self.multiblock_ui.tick()
         service_steps = self.runtimes.tick(self.runtime_budget, self._tick_context())
+        self._sync_quantum_active_slots()
         # 在线 / 离线外观紧跟运行时推进：本帧的网络状态算完了再写方块状态；面板外观的变化
         # 由帧尾的槽位模块显示发出去
         looks = self.status_looks.advance()
@@ -1526,6 +1734,7 @@ class ServerBootstrap(object):
             "display_writes": display_writes,
             #: 本帧广播了几台设备的槽位模块读数。恒为 0 是正常的——只在插拔时发。
             "slot_displays": slot_displays,
+            "multiblocks_scanned": mb_scanned + multiblock_tick.get("scanned", 0),
             #: 本帧写进存档的记录数与提交次数（12-03）。恒为 0 是正常的——
             #: 没有脏记录时一次 `SaveExtraData()` 都不发。
             "persisted_records": persisted["records"],
@@ -1721,12 +1930,50 @@ class ServerBootstrap(object):
     def _write_terminal_inventories(self, changed_only=False):
         # type: (bool) -> int
         """终端格子里的实物（合成格、样板终端的真实槽）。`changed_only` 时与上次写的相同就跳过。"""
+        sig = (
+            tuple(sorted((str(k), g.revision) for k, g in self.workbench._grids.items())),
+            tuple(sorted((str(k), s.revision) for k, s in self.templates._states.items())),
+        )
+        if changed_only and self._persisted_terminal_sig is not None and sig == self._persisted_terminal_sig:
+            return 0
         text = dumps_payload(self.terminal_archive.snapshot())
         if changed_only and text == self._persisted_terminals:
+            self._persisted_terminal_sig = sig
             return 0
         written = self.terminal_archive.save(self.repository)
         self._persisted_terminals = text
+        self._persisted_terminal_sig = sig
         return written
+
+    def _network_state_fast_sig(self, storage, factory):
+        # type: (object, object) -> tuple
+        """构建网络台账的无损快速变更签名，避免无变化帧执行高耗时 export_order_book + JSON 序列化。"""
+        s_sig = None
+        if isinstance(storage, StorageService):
+            transfer = getattr(storage, "_transfer", None)
+            pending_n = len(getattr(transfer, "_pending", ())) if transfer is not None else 0
+            s_sig = (
+                storage._network_id(),
+                storage._reservation_seq,
+                tuple((r.reservation_id, r.count) for r in storage._ordered_reservations() if r.active),
+                pending_n,
+            )
+        f_sig = None
+        if isinstance(factory, FactoryService):
+            orders = factory.orders
+            o_sig = (
+                orders._seq if orders is not None else 0,
+                tuple(
+                    (o.order_id, o.status, sum(st.completed for st in o.steps), sum(st.created for st in o.steps))
+                    for o in (orders.orders() if orders is not None else ())
+                ),
+            )
+            waiting = factory.waiting
+            w_sig = (len(waiting._op_order), len(getattr(waiting, "_waiting", ())))
+            returns = getattr(factory.returns, "service", None)
+            r_sig = (len(returns._op_order),) if returns is not None else ()
+            f_sig = (factory._master_instance_id(), o_sig, w_sig, r_sig)
+        return (s_sig, f_sig)
 
     def write_network_states(self, changed_only=False):
         # type: (bool) -> int
@@ -1752,6 +1999,11 @@ class ServerBootstrap(object):
                 continue
             storage = runtime.services.get(ServiceId.STORAGE)
             factory = runtime.services.get(ServiceId.FACTORY)
+            fast_sig = self._network_state_fast_sig(storage, factory)
+            if (changed_only
+                    and record_id in self._persisted_networks
+                    and self._persisted_network_sigs.get(record_id) == fast_sig):
+                continue
             payload = {
                 "schema_version": NETWORK_STATE_SCHEMA_VERSION,
                 "kind": "network_state",
@@ -1767,13 +2019,1030 @@ class ServerBootstrap(object):
             # 比较编码后的文本：载荷里可能挂着活对象的引用，存字典会跟着变。
             text = dumps_payload(payload)
             if changed_only and self._persisted_networks.get(record_id) == text:
+                self._persisted_network_sigs[record_id] = fast_sig
                 continue
             self.repository.write(
                 Record(NETWORK_RECORD_KIND, record_id, payload)
             )
             self._persisted_networks[record_id] = text
+            self._persisted_network_sigs[record_id] = fast_sig
             written += 1
         return written
+
+    @staticmethod
+    def _carrier_capacity_u(device_id):
+        # type: (str) -> int
+        if device_id in (
+            "endernet:network_baseband_32",
+            "endernet:ender_dense_cable",
+            "endernet:wireless_connector",
+        ):
+            return 32
+        if device_id == "endernet:network_baseband_16":
+            return 16
+        return 8
+
+    def _mb_linked_neighbors(self, node_key):
+        # type: (object) -> tuple
+        """按当前拓扑版本与注册表规模缓存多方块端口的已连邻居元组，避免每帧重复 _probe_neighbors。"""
+        cache_key = (self.topology.version, len(self.registry._by_node))
+        if self._mb_link_cache_key != cache_key:
+            self._mb_link_cache_key = cache_key
+            self._mb_link_cache = {}
+        cached = self._mb_link_cache.get(node_key)
+        if cached is None:
+            cached = tuple(self.topology.link_state(node_key).linked)
+            self._mb_link_cache[node_key] = cached
+        return cached
+
+    def _select_multiblock_network_port(self, machine, snap=None):
+        # type: (object, object) -> object
+        """为成型多方块确定唯一权威主网络端口（用于带宽记账、网络结算与存储/样板桥接）。
+
+        优先级：
+        1. 已注册、已连边、所在分量可运行且位于基带线路树上；
+        2. 已注册、已连边且位于基带线路树上；
+        3. 已注册且有真实拓扑连边；
+        4. 已注册端口中的按坐标首项。
+        """
+        if not machine.formed:
+            return None
+        dim = machine.core_key.dimension
+        net_ports = [
+            NodeKey(dim, px, py, pz)
+            for px, py, pz in sorted(machine.functional_poses.get("endernet:multiblock_network_port", ()))
+        ]
+        if not net_ports:
+            return None
+        if snap is None:
+            snap = self.topology.snapshot()
+        cache_key = (snap.version, self.multiblocks.structure_revision, len(self.registry._by_node))
+        if self._mb_port_select_key != cache_key:
+            self._mb_port_select_key = cache_key
+            self._mb_port_select_cache = {}
+        elif machine.core_key in self._mb_port_select_cache:
+            return self._mb_port_select_cache[machine.core_key]
+        best_score = None
+        best_port = None
+        for pkey in net_ports:
+            if self.registry.get(pkey) is None:
+                continue
+            linked = bool(self._mb_linked_neighbors(pkey))
+            comp_id = snap.component_id_of(pkey) if linked else None
+            comp_info = snap.components.get(comp_id) if comp_id is not None else None
+            runnable = bool(comp_info is not None and comp_info.is_runnable())
+            tree = snap.line_trees.get(comp_id) if comp_id is not None else None
+            on_line = bool(tree is not None and tree.line_of(pkey) is not None)
+            score = (1 if (linked and runnable and on_line) else 0,
+                     1 if (linked and on_line) else 0,
+                     1 if linked else 0)
+            if best_score is None or score > best_score:
+                best_score = score
+                best_port = pkey
+        self._mb_port_select_cache[machine.core_key] = best_port
+        return best_port
+
+    def _sync_multiblock_port_demands(self):
+        # type: () -> None
+        """把需要频道的成型多方块的带宽需求写入唯一权威主网络端口，并清理其余端口上的旧需求。"""
+        snap = self.topology.snapshot()
+        desired_demands = {}
+        for core_key in sorted(self.multiblocks.machines.keys(), key=lambda k: k.as_key()):
+            machine = self.multiblocks.machines[core_key]
+            if not machine.formed or int(machine.bandwidth_u) <= 0:
+                continue
+            chosen = self._select_multiblock_network_port(machine, snap=snap)
+            if chosen is not None:
+                desired_demands[chosen] = int(machine.bandwidth_u) * 4
+
+        for pkey in sorted(set(self._mb_port_demands) | set(desired_demands), key=lambda k: k.as_key()):
+            want = desired_demands.get(pkey, 0)
+            rec = self.registry.get(pkey)
+            if rec is None:
+                self._mb_port_demands.pop(pkey, None)
+                continue
+            current = (rec.config or {}).get("multiblock_demand_quarters")
+            if (0 if current is None else int(current)) != want:
+                self.registry.update_config(pkey, {"multiblock_demand_quarters": want})
+                self.admission.note_device_load_changed(pkey)
+            if want == 0:
+                self._mb_port_demands.pop(pkey, None)
+            else:
+                self._mb_port_demands[pkey] = want
+
+    def _sync_multiblock_ports_to_topology(self):
+        # type: () -> None
+        """把成型多方块的骨干主控身份与动态带宽需求同步到已注册端口记录上。
+
+        - 成型的主骨干将其 `endernet:baseband_coupling_port` 标记为 `backbone_master`，
+          使 `TopologyService` 直接把它当作 4 级控制器计入主控计数与新旧控制器冲突；
+        - 需要频道的多方块把 `bandwidth_u * 4` 写入其唯一权威 `endernet:multiblock_network_port`
+          的 `multiblock_demand_quarters`，使 `AdmissionService` 与普通设备共用同一套线路账。
+        """
+        from .multiblock.machines import BackboneMatrixMachine
+
+        desired_masters = {}
+        for core_key in sorted(self.multiblocks.machines.keys(), key=lambda k: k.as_key()):
+            machine = self.multiblocks.machines[core_key]
+            if not machine.formed:
+                continue
+            dim = core_key.dimension
+            if isinstance(machine, BackboneMatrixMachine) and machine.is_master_controller():
+                for px, py, pz in machine.functional_poses.get("endernet:baseband_coupling_port", ()):
+                    pkey = NodeKey(dim, px, py, pz)
+                    if self.registry.get(pkey) is not None:
+                        desired_masters[pkey] = core_key.as_key()
+
+        for pkey in sorted(set(self._mb_coupler_masters) | set(desired_masters), key=lambda k: k.as_key()):
+            want = desired_masters.get(pkey)
+            rec = self.registry.get(pkey)
+            if rec is None:
+                self._mb_coupler_masters.pop(pkey, None)
+                continue
+            if (rec.config or {}).get("backbone_master") != want:
+                self.registry.update_config(pkey, {"backbone_master": want})
+                self.topology.mark_dirty(pkey)
+            if want is None:
+                self._mb_coupler_masters.pop(pkey, None)
+            else:
+                self._mb_coupler_masters[pkey] = want
+
+        self._sync_multiblock_port_demands()
+
+    def _coupled_baseband_faces(self, coupler_keys):
+        # type: (list) -> tuple
+        """从基带耦合端口紧贴的基带核心统计未占外露面 `(faces_8u, faces_16u, faces_32u)`。"""
+        cache_key = (
+            self.topology.version,
+            self.multiblocks.structure_revision,
+            len(self.registry._by_node),
+        )
+        ck_tuple = tuple(coupler_keys)
+        if self._mb_baseband_faces_key != cache_key:
+            self._mb_baseband_faces_key = cache_key
+            self._mb_baseband_faces_cache = {}
+        elif ck_tuple in self._mb_baseband_faces_cache:
+            return self._mb_baseband_faces_cache[ck_tuple]
+        seeds = []
+        for pkey in coupler_keys:
+            for nkey in self._mb_linked_neighbors(pkey):
+                nrec = self.registry.get(nkey)
+                if nrec is not None and self.definitions.category_of(nrec.device_id) == CATEGORY_BASEBAND:
+                    seeds.append(nkey)
+        if not seeds:
+            self._mb_baseband_faces_cache[ck_tuple] = (0, 0, 0)
+            return 0, 0, 0
+        visited = set(seeds)
+        queue = list(seeds)
+        head = 0
+        while head < len(queue):
+            cur = queue[head]
+            head += 1
+            for nkey in self._mb_linked_neighbors(cur):
+                if nkey in visited:
+                    continue
+                nrec = self.registry.get(nkey)
+                if nrec is not None and self.definitions.category_of(nrec.device_id) == CATEGORY_BASEBAND:
+                    visited.add(nkey)
+                    queue.append(nkey)
+        f8 = f16 = f32 = 0
+        for bkey in visited:
+            brec = self.registry.get(bkey)
+            if brec is None:
+                continue
+            linked = set(self._mb_linked_neighbors(bkey))
+            free_faces = 0
+            for nkey in bkey.neighbors():
+                if nkey not in linked:
+                    free_faces += 1
+            if brec.device_id == "endernet:network_baseband_32":
+                f32 += free_faces
+            elif brec.device_id == "endernet:network_baseband_16":
+                f16 += free_faces
+            elif brec.device_id == "endernet:network_baseband_8":
+                f8 += free_faces
+        res = (f8, f16, f32)
+        self._mb_baseband_faces_cache[ck_tuple] = res
+        return res
+
+    def _multiblock_factory_capacity(self, component_id):
+        # type: (str) -> tuple
+        """汇总指定网络分量中在线量子算力集群贡献的并行处理槽、订单内存与模块计数。"""
+        if not component_id or not self.multiblocks.machines:
+            return 0, 0, 0
+        from .multiblock.machines import MachineState, QuantumClusterMachine
+
+        extra_slots = 0
+        extra_mem = 0
+        extra_units = 0
+        for machine in self.multiblocks.machines.values():
+            if (
+                isinstance(machine, QuantumClusterMachine)
+                and machine.formed
+                and machine.state == MachineState.ONLINE
+                and machine.connected_component_id == component_id
+            ):
+                extra_slots += int(machine.contributed_parallel_slots() or 0)
+                extra_mem += int(machine.contributed_memory_bytes() or 0)
+                extra_units += 1
+        return extra_slots, extra_mem, extra_units
+
+    def _sync_quantum_active_slots(self):
+        # type: () -> None
+        """把各网络当前活跃订单占用的并行槽位回填到同分量在线量子算力集群（供 UI 与动态能耗）。"""
+        if not self.multiblocks.machines:
+            return
+        from .multiblock.machines import MachineState, QuantumClusterMachine
+
+        by_comp = {}
+        for machine in self.multiblocks.machines.values():
+            if not isinstance(machine, QuantumClusterMachine):
+                continue
+            if not machine.formed or machine.state != MachineState.ONLINE or not machine.connected_component_id:
+                machine.active_slots = 0
+                continue
+            by_comp.setdefault(machine.connected_component_id, []).append(machine)
+
+        for comp_id, clusters in by_comp.items():
+            rt = self.runtimes.runtime(comp_id)
+            factory = rt.services.get(ServiceId.FACTORY) if rt is not None else None
+            used = int(factory.slots.used()) if isinstance(factory, FactoryService) else 0
+            # 先扣掉单方块并行处理器承担的槽位，剩余由量子算力集群按容量分摊
+            reg_used = len(factory.working_processors()) if isinstance(factory, FactoryService) else 0
+            rem = max(0, used - reg_used)
+            for cluster in sorted(clusters, key=lambda m: m.core_key.as_key()):
+                cap = int(cluster.contributed_parallel_slots() or 0)
+                take = min(cap, rem)
+                cluster.active_slots = take
+                rem -= take
+
+    def _verify_crafting_pattern(self, definition):
+        # type: (object) -> object
+        """按服务端配方源复核合成模式样板，防止伪造/过期样板凭空产出物品（S-03）。"""
+        source = getattr(self, "template_recipes", None) or getattr(self, "recipes", None)
+        if source is None or definition is None:
+            return None
+        from .crafting.terminals.template import detect_crafting_output
+
+        cells = [None] * 9
+        ordered = definition.is_ordered()
+        cursor = 0
+        for item in definition.inputs:
+            if not item.key.is_item() or item.unlimited:
+                return BlockReason(Reason.UNSUPPORTED, u"合成样板含非法输入")
+            if ordered:
+                slot = item.slot
+                if slot is None or not (0 <= slot < 9) or cells[slot] is not None:
+                    return BlockReason(Reason.PATTERN_INVALID, u"合成样板输入槽位不合法")
+                cells[slot] = (item.key.name, int(item.key.aux or 0), int(item.count))
+            else:
+                left = int(item.count)
+                while left > 0:
+                    if cursor >= 9:
+                        return BlockReason(Reason.PATTERN_INVALID, u"合成样板输入超出 9 格")
+                    cells[cursor] = (item.key.name, int(item.key.aux or 0), 1)
+                    cursor += 1
+                    left -= 1
+        try:
+            preview = detect_crafting_output(tuple(cells), source)
+        except Exception:
+            return BlockReason(Reason.NO_ADAPTER, u"暂时读不到服务端配方，已暂停装配")
+        if preview is None or not definition.outputs:
+            return BlockReason(Reason.PATTERN_INVALID, u"合成样板与服务端配方不匹配，已拒绝执行")
+        out = definition.outputs[0]
+        if (
+            len(definition.outputs) != 1
+            or not out.key.is_item()
+            or out.key.name != preview.get("name")
+            or int(out.key.aux or 0) != int(preview.get("aux", 0) or 0)
+            or int(out.count) != int(preview.get("count", 0) or 0)
+        ):
+            return BlockReason(Reason.PATTERN_INVALID, u"合成样板产物与服务端配方不一致，已拒绝执行")
+        return None
+
+    def _multiblock_execute_check(self, ref, device_id, entry):
+        # type: (object, str, object) -> object
+        """多方块虚拟执行前的领域校验：核对宿主多方块成型、在线且具备可用并发通道/加工核心。"""
+        from .adapters.multiblock import match_machine_recipe
+        from .multiblock.machines import (
+            IndustrialMatrixMachine,
+            MachineState,
+            NanoMatrixMachine,
+        )
+
+        coord = ref.node_key.as_tuple()
+        dim = ref.node_key.dimension
+        owner = self.multiblocks.owner_of_port(dim, coord)
+        if owner is None or not owner.formed:
+            return BlockReason(Reason.DEVICE_GONE, u"多方块结构已拆毁或未成型")
+        if owner.state != MachineState.ONLINE:
+            return BlockReason(Reason.NO_BANDWIDTH_PATH, u"多方块当前离线，无法执行配方")
+        if device_id == "endernet:nano_matrix_core":
+            if not isinstance(owner, NanoMatrixMachine) or not owner.unlocks_nano_assembly():
+                return BlockReason(Reason.UNSUPPORTED, u"纳米装配矩阵未就绪或缺少纳米蜂群核心")
+            if self._engine_bound:
+                recipe_blocker = self._verify_crafting_pattern(getattr(entry, "definition", None))
+                if recipe_blocker is not None:
+                    return recipe_blocker
+            return None
+        if device_id == "endernet:industrial_matrix_core":
+            if not isinstance(owner, IndustrialMatrixMachine):
+                return BlockReason(Reason.DEVICE_GONE, u"目标端口不归属谐振工业加工矩阵")
+            defn = getattr(entry, "definition", None)
+            matched_machine = None
+            for mid in owner.MACHINE_TAB_IDS:
+                if owner.parallel_lanes_for(mid) > 0 and match_machine_recipe(mid, defn) is not None:
+                    matched_machine = mid
+                    break
+            if matched_machine is None:
+                return BlockReason(Reason.UNSUPPORTED, u"加工矩阵未安装该配方对应的加工核心")
+            return None
+        return BlockReason(Reason.UNSUPPORTED, u"不支持的多方块虚拟执行设备: %s" % (device_id,))
+
+    def _reactor_stored_en(self, component_id):
+        # type: (str) -> int
+        """汇总指定可运行网络分量中在线熵能反应堆的电容储能（EN）。"""
+        if not component_id:
+            return 0
+        from .multiblock.machines import EntropyReactorMachine, MachineState
+
+        total = 0
+        for machine in self.multiblocks.machines.values():
+            if (
+                isinstance(machine, EntropyReactorMachine)
+                and machine.formed
+                and machine.connected_component_id == component_id
+                and machine.state == MachineState.ONLINE
+            ):
+                total += max(0, int(machine.energy_stored or 0))
+        return total
+
+    def _settle_multiblock_networks(self, settle_inputs=None):
+        # type: (object) -> dict
+        """按真实拓扑、可运行性、带宽准入与主控冲突为所有成型多方块结算网络、频道与实时能源。
+
+        规则：
+        - 主骨干必须通过 `endernet:baseband_coupling_port` 物理紧贴有效网络基带核心，才算入网
+          并作为 4 级主控参与拓扑；基带违规、区块未加载或同网冲突时一律离线且频道池归零；
+        - 其余多方块必须通过唯一权威 `endernet:multiblock_network_port` 经真实拓扑边（尊重扳手
+          切断面与面板占用）接入网络，并直接由 `AdmissionService` 按实际带宽需求核算余量，
+          杜绝副端口 0u 旁路；
+        - 非可运行分量（无主控、主控冲突、基带违规、主控未贴基带、存在未加载成员或重建中）
+          绝不向多方块授予供电（即便分量里放了创造能量源或反应堆）；
+        - 终界熵能反应堆在可运行 3/4 级主控网络中将供电先写入 `EnergyService`，再触发常规
+          接入口/发电机结算（`settle_inputs`），最后仅从反应堆扣减差额，避免首帧闪断与双重扣能。
+        """
+        from .multiblock.machines import BackboneMatrixMachine, EntropyReactorMachine
+
+        if not self.multiblocks.machines:
+            for comp_id in list(self._mb_energy_comps):
+                runtime = self.runtimes.runtime(comp_id)
+                if runtime is not None:
+                    energy = runtime.services.get(ServiceId.ENERGY)
+                    if isinstance(energy, EnergyService):
+                        energy.set_external_balance(0, 0)
+            self._mb_energy_comps.clear()
+            if settle_inputs is not None:
+                settle_inputs()
+            return {}
+
+        snap = self.topology.snapshot()
+        links = {}  # {core_key: (comp_id, ch_ok, avail_u, port_key)}
+        comp_machines = {}  # {comp_id: [core_key, ...]}
+        master_couplers = {}  # {core_key: [coupler_keys]}
+        for core_key in sorted(self.multiblocks.machines.keys(), key=lambda k: k.as_key()):
+            machine = self.multiblocks.machines[core_key]
+            if not machine.formed:
+                continue
+            dim = core_key.dimension
+            if isinstance(machine, BackboneMatrixMachine) and machine.is_master_controller():
+                coupler_keys = [
+                    NodeKey(dim, px, py, pz)
+                    for px, py, pz in sorted(machine.functional_poses.get("endernet:baseband_coupling_port", ()))
+                ]
+                chosen = None
+                for pkey in coupler_keys:
+                    rec = self.registry.get(pkey)
+                    if rec is None:
+                        continue
+                    linked = self._mb_linked_neighbors(pkey)
+                    if any(
+                        self.registry.get(nk) is not None
+                        and self.definitions.category_of(self.registry.get(nk).device_id) == CATEGORY_BASEBAND
+                        for nk in linked
+                    ):
+                        comp_id = snap.component_id_of(pkey)
+                        if comp_id is not None:
+                            chosen = (comp_id, True, 0, pkey)
+                            break
+                if chosen is not None:
+                    master_couplers[core_key] = coupler_keys
+                    links[core_key] = chosen
+                    comp_machines.setdefault(chosen[0], []).append(core_key)
+                else:
+                    machine.update_pool_from_baseband(0, 0, 0)
+                continue
+
+            # 非主骨干：只认唯一权威 endernet:multiblock_network_port 且必须有真实拓扑连边
+            pkey = self._select_multiblock_network_port(machine, snap=snap)
+            if pkey is None:
+                continue
+            rec = self.registry.get(pkey)
+            if rec is None or not self._mb_linked_neighbors(pkey):
+                continue
+            comp_id = snap.component_id_of(pkey)
+            if comp_id is None:
+                continue
+            if int(machine.bandwidth_u) <= 0:
+                ch_ok, avail_u = True, 0
+            else:
+                req_q = int(machine.bandwidth_u) * 4
+                actual_q = int((rec.config or {}).get("multiblock_demand_quarters") or 0)
+                if actual_q != req_q:
+                    self.registry.update_config(pkey, {"multiblock_demand_quarters": req_q})
+                    self.admission.note_device_load_changed(pkey)
+                    self._mb_port_demands[pkey] = req_q
+                adm = self.admission.status_of(rec.ref)
+                ch_ok = (adm.ok is True)
+                avail_u = int(machine.bandwidth_u) if ch_ok else 0
+                if not ch_ok and adm.segment is not None:
+                    avail_u = max(0, (adm.segment.capacity_quarters - adm.segment.used_quarters) // 4)
+            links[core_key] = (comp_id, ch_ok, avail_u, pkey)
+            comp_machines.setdefault(comp_id, []).append(core_key)
+
+        # 2. 按分量判定真实可运行性、主控等级、冲突态，并先向 EnergyService 注入外部供需平衡
+        runnable_master_codes = set()
+        for ck in master_couplers:
+            m = self.multiblocks.machines[ck]
+            cid = links[ck][0]
+            cinfo = snap.components.get(cid)
+            if (cinfo is not None and cinfo.is_runnable()
+                    and cinfo.controller_state != ControllerState.CONFLICT):
+                runnable_master_codes.add(m.network_code)
+
+        comp_state = {}
+        active_energy_comps = set()
+        for comp_id, core_keys in comp_machines.items():
+            comp_info = snap.components.get(comp_id)
+            conflict = bool(comp_info is not None and comp_info.controller_state == ControllerState.CONFLICT)
+            runnable = bool(comp_info is not None and comp_info.is_runnable())
+            comp_reasons = tuple(comp_info.reason_list()) if comp_info is not None else ()
+            tier = 0
+            infinite = False
+            if comp_info is not None and runnable and not conflict:
+                for mkey in comp_info.members:
+                    rec = self.registry.get(mkey)
+                    if rec is not None and rec.device_id == "endernet:creative_energy_source":
+                        infinite = True
+                        break
+                if comp_info.master_candidate is not None:
+                    mrec = self.registry.get_by_ref(comp_info.master_candidate)
+                    if mrec is not None:
+                        tier = self.catalog.controller_tier_of(mrec.device_id)
+
+            reactors = []
+            reactor_supply = 0
+            mb_demand = 0
+            for ck in core_keys:
+                m = self.multiblocks.machines[ck]
+                if ck in master_couplers:
+                    if runnable and not conflict:
+                        f8, f16, f32 = self._coupled_baseband_faces(master_couplers[ck])
+                        m.update_pool_from_baseband(faces_8u=f8, faces_16u=f16, faces_32u=f32)
+                    else:
+                        m.update_pool_from_baseband(0, 0, 0)
+                if not runnable or conflict:
+                    continue
+                _cid, ch_ok, _au, _pk = links[ck]
+                if isinstance(m, EntropyReactorMachine):
+                    if m.formed and tier >= m.blueprint.min_controller_tier:
+                        m.produce_for_settle()
+                        reactors.append(m)
+                        cap_avail = (
+                            min(m.energy_stored, m.max_discharge_rate())
+                            if m.energy_stored > 0 else 0
+                        )
+                        rate = max(m.current_rate, cap_avail)
+                        reactor_supply += rate
+                else:
+                    relay_paired = (
+                        isinstance(m, BackboneMatrixMachine)
+                        and m.mode == "relay"
+                        and m.paired_master_code in runnable_master_codes
+                    )
+                    tier_ok = (
+                        (isinstance(m, BackboneMatrixMachine) and m.mode == "master" and tier >= 4)
+                        or relay_paired
+                        or (tier >= m.blueprint.min_controller_tier)
+                    )
+                    if tier_ok and ch_ok:
+                        mb_demand += int(m.power_demand_en())
+
+            runtime = self.runtimes.runtime(comp_id)
+            energy = runtime.services.get(ServiceId.ENERGY) if runtime is not None else None
+            if isinstance(energy, EnergyService):
+                if runnable and not conflict:
+                    energy.set_external_balance(reactor_supply, mb_demand)
+                    active_energy_comps.add(comp_id)
+                else:
+                    energy.set_external_balance(0, 0)
+
+            comp_state[comp_id] = (
+                runnable, conflict, comp_reasons, tier, infinite,
+                reactors, reactor_supply, mb_demand, energy,
+            )
+
+        # 清理已不再挂载活跃多方块的旧分量的外部能源注入
+        for stale_comp in list(self._mb_energy_comps - active_energy_comps):
+            runtime = self.runtimes.runtime(stale_comp)
+            if runtime is not None:
+                energy = runtime.services.get(ServiceId.ENERGY)
+                if isinstance(energy, EnergyService):
+                    energy.set_external_balance(0, 0)
+        self._mb_energy_comps = active_energy_comps
+
+        # 外部供需写入 EnergyService 后再结算常规能源接入口/发电机，避免首帧缺口与双重扣能
+        if settle_inputs is not None:
+            settle_inputs()
+
+        # 3. 结算各分量供电结论并扣减反应堆差额
+        comp_powered = {}
+        for comp_id, state in comp_state.items():
+            (
+                runnable, conflict, _reasons, _tier, infinite,
+                reactors, reactor_supply, mb_demand, energy,
+            ) = state
+            if conflict or not runnable:
+                powered = False
+            elif infinite:
+                powered = True
+            else:
+                total_supply = reactor_supply
+                total_demand = mb_demand
+                energy_ok = None
+                if isinstance(energy, EnergyService):
+                    totals = energy.totals()
+                    total_supply = max(reactor_supply, int(totals.get("supply_total", 0) or 0))
+                    total_demand = max(mb_demand, int(totals.get("demand_total", 0) or 0))
+                    energy_ok = energy._ok
+                if energy_ok is False:
+                    powered = False
+                elif total_supply > 0 and total_supply >= total_demand:
+                    non_reactor_supply = max(0, total_supply - reactor_supply)
+                    to_draw = max(0, total_demand - non_reactor_supply)
+                    for reactor in reactors:
+                        if to_draw <= 0:
+                            break
+                        to_draw -= reactor.draw_energy(to_draw)
+                    powered = True
+                else:
+                    powered = False
+            comp_powered[comp_id] = powered
+
+        # 4. 生成每台核心的 10 元组上下文（已配对至在线 4 级主骨干的远程/跨维中继塔可共享主控等级）
+        online_master_codes = set()
+        for ck in master_couplers:
+            m = self.multiblocks.machines[ck]
+            cid = links[ck][0]
+            c_runnable, c_conflict = comp_state[cid][0], comp_state[cid][1]
+            if c_runnable and not c_conflict and comp_powered.get(cid, False):
+                online_master_codes.add(m.network_code)
+
+        ctx_map = {}
+        for core_key, m in self.multiblocks.machines.items():
+            if core_key not in links:
+                ctx_map[core_key] = (False, 0, False, False, 0, None, False, False, (), None)
+                continue
+            comp_id, ch_ok, avail_u, pkey = links[core_key]
+            runnable, conflict, comp_reasons, tier, _inf, _rs, _rsup, _md, _en = comp_state[comp_id]
+            powered = comp_powered.get(comp_id, False)
+            eff_tier = tier
+            if (isinstance(m, BackboneMatrixMachine) and m.formed and m.mode == "relay"
+                    and m.paired_master_code in online_master_codes
+                    and runnable and not conflict and powered):
+                eff_tier = max(eff_tier, 4)
+            ctx_map[core_key] = (
+                powered,
+                eff_tier,
+                True,
+                ch_ok,
+                avail_u,
+                comp_id,
+                conflict,
+                runnable,
+                comp_reasons,
+                pkey,
+            )
+        return ctx_map
+
+    def _multiblock_network_context(self, core_key, _machine):
+        # type: (object, object) -> tuple
+        """返回本帧已结算的多方块 10 元组网络上下文。"""
+        cache = getattr(self, "_multiblock_ctx_cache", None)
+        if cache is not None and core_key in cache:
+            return cache[core_key]
+        return (False, 0, False, False, 0, None, False, False, (), None)
+
+    def _refine_multiblock_port_status(self, ref, base_status):
+        # type: (object, object) -> object
+        """同步 `multiblock_network_port` / `baseband_coupling_port` 的通用设备状态，避免与多方块脱节。
+
+        仅覆盖多方块网络端口；未成型、端口冲突、主控等级不足、副口误接他网或宿主多方块离线时
+        一律报告离线并附带真实原因（供网络查看器、设备状态查询等统一读取）。
+        """
+        if ref is None or base_status is None or is_part_ref(ref):
+            return base_status
+        device_id = getattr(base_status, "device_id", None)
+        if device_id in REMOTE_MODEM_IDS:
+            from .network.controller import DeviceNetworkStatus
+
+            st = self.remote_modems.status_of(ref.node_key)
+            if st is None or not st.online:
+                detail = (
+                    st.reason_detail if st is not None and st.reason_detail
+                    else u"未绑定 4 级主骨干"
+                )
+                extra = [BlockReason(Reason.NO_BANDWIDTH_PATH, detail)]
+                return DeviceNetworkStatus(
+                    base_status.node_key,
+                    base_status.generation,
+                    base_status.device_id,
+                    False,
+                    "ok",
+                    None,
+                    base_status.run_state,
+                    False,
+                    False,
+                    base_status.bandwidth_domain_id,
+                    base_status.domain_ids,
+                    ui_applicable=base_status.ui_applicable,
+                    version=base_status.version,
+                    reasons=list(base_status.reasons) + extra,
+                    notes=base_status.notes,
+                )
+            return base_status
+        if device_id not in ("endernet:multiblock_network_port", "endernet:baseband_coupling_port"):
+            return base_status
+        from .multiblock.detector import AreaStatus
+        from .multiblock.machines import BackboneMatrixMachine, MachineState
+        from .network.controller import DeviceNetworkStatus
+
+        node_key = ref.node_key
+        coord = node_key.as_tuple()
+        dim = node_key.dimension
+        owner = self.multiblocks.owner_of_port(dim, coord)
+        if owner is None or not owner.formed:
+            detail = "未归属已成型的多方块结构"
+            for area in self.multiblocks.detector.all_areas():
+                if area.dim != dim or not area.contains(coord[0], coord[1], coord[2]):
+                    continue
+                if area.status == AreaStatus.PORT_CONFLICT:
+                    detail = "端口冲突（与其他多方块共用端口）"
+                    break
+                if area.status == AreaStatus.PAUSED_UNLOADED:
+                    detail = "多方块跨区块未加载"
+                    break
+            extra = [BlockReason(Reason.NO_BANDWIDTH_PATH, detail)]
+            return DeviceNetworkStatus(
+                base_status.node_key,
+                base_status.generation,
+                base_status.device_id,
+                False,
+                "ok",
+                None,
+                base_status.run_state,
+                False,
+                False,
+                base_status.bandwidth_domain_id,
+                base_status.domain_ids,
+                ui_applicable=base_status.ui_applicable,
+                version=base_status.version,
+                reasons=list(base_status.reasons) + extra,
+                notes=base_status.notes,
+            )
+
+        if device_id == "endernet:baseband_coupling_port":
+            if isinstance(owner, BackboneMatrixMachine) and owner.is_master_controller():
+                online = owner.state == MachineState.ONLINE
+                if online == base_status.is_online:
+                    return base_status
+                return DeviceNetworkStatus(
+                    base_status.node_key,
+                    base_status.generation,
+                    base_status.device_id,
+                    online,
+                    "ok",
+                    base_status.master_instance_id if online else None,
+                    base_status.run_state,
+                    base_status.bandwidth_ok,
+                    bool(owner.network_powered) if owner.network_runnable else False,
+                    base_status.bandwidth_domain_id,
+                    base_status.domain_ids,
+                    ui_applicable=base_status.ui_applicable,
+                    version=base_status.version,
+                    reasons=base_status.reasons,
+                    notes=base_status.notes,
+                )
+            return DeviceNetworkStatus(
+                base_status.node_key,
+                base_status.generation,
+                base_status.device_id,
+                False,
+                "ok",
+                None,
+                base_status.run_state,
+                False,
+                False,
+                base_status.bandwidth_domain_id,
+                base_status.domain_ids,
+                ui_applicable=base_status.ui_applicable,
+                version=base_status.version,
+                reasons=[BlockReason(Reason.NO_BANDWIDTH_PATH, "当前骨干中枢不处于主控模式")],
+                notes=base_status.notes,
+            )
+
+        # endernet:multiblock_network_port
+        snap = self.topology.snapshot()
+        port_comp = snap.component_id_of(node_key)
+        if (
+            owner.active_network_port is not None
+            and owner.active_network_port != node_key
+            and port_comp != owner.connected_component_id
+        ):
+            return DeviceNetworkStatus(
+                base_status.node_key,
+                base_status.generation,
+                base_status.device_id,
+                False,
+                "ok",
+                None,
+                base_status.run_state,
+                False,
+                False,
+                base_status.bandwidth_domain_id,
+                base_status.domain_ids,
+                ui_applicable=base_status.ui_applicable,
+                version=base_status.version,
+                reasons=[BlockReason(Reason.NO_BANDWIDTH_PATH, "该多方块已通过其他网络端口接入网络")],
+                notes=base_status.notes,
+            )
+
+        if owner.state == MachineState.ONLINE:
+            return base_status
+
+        extra = []
+        if owner.state == MachineState.OFFLINE_NO_CONTROLLER:
+            extra.append(
+                BlockReason(
+                    Reason.CONTROLLER_DOES_NOT_SERVE,
+                    "需要 %d 级及以上主控制器" % owner.blueprint.min_controller_tier,
+                )
+            )
+        elif owner.state == MachineState.OFFLINE_NO_CHANNELS:
+            extra.append(
+                BlockReason(
+                    Reason.BANDWIDTH_DENIED,
+                    "多方块频道不足（需 %du）" % owner.bandwidth_u,
+                )
+            )
+        elif owner.state == MachineState.OFFLINE_NO_POWER:
+            extra.append(BlockReason(Reason.BROWNOUT, "多方块能源不足"))
+        elif owner.state == MachineState.OFFLINE_NO_NETWORK:
+            extra.append(BlockReason(Reason.NO_BANDWIDTH_PATH, "多方块未接入有效网络"))
+        elif owner.state in (MachineState.BUFFERING, MachineState.STASIS_READONLY):
+            extra.append(BlockReason(Reason.NO_BANDWIDTH_PATH, "多方块处于缓冲/静滞只读态"))
+        return DeviceNetworkStatus(
+            base_status.node_key,
+            base_status.generation,
+            base_status.device_id,
+            False,
+            "ok",
+            base_status.master_instance_id if owner.controller_tier_ok else None,
+            base_status.run_state,
+            bool(owner.channels_ok) if owner.network_connected else False,
+            bool(owner.network_powered) if owner.network_runnable else False,
+            base_status.bandwidth_domain_id,
+            base_status.domain_ids,
+            ui_applicable=base_status.ui_applicable,
+            version=base_status.version,
+            reasons=list(base_status.reasons) + extra,
+            notes=base_status.notes,
+        )
+
+    def _open_multiblock_ui(self, player_id, core_key):
+        if self.multiblock_ui is None:
+            return False
+        if not self._mb_ui_bound and self.multiblock_ui.push_ui is None:
+            return False
+        return self.multiblock_ui.open_for_player(player_id, core_key)
+
+    def _open_multiblock_port_ui(self, player_id, port_key, block_name):
+        if self.multiblock_ui is None:
+            return False
+        if not self._mb_ui_bound and self.multiblock_ui.push_ui is None:
+            return False
+        return self.multiblock_ui.open_port_for_player(player_id, port_key, block_name)
+
+    def _open_multiblock_container_ui(self, player_id, core_key, block_name):
+        if self.multiblock_ui is None:
+            return False
+        if not self._mb_ui_bound and self.multiblock_ui.push_ui is None:
+            return False
+        return self.multiblock_ui.open_container_core_for_player(player_id, core_key, block_name)
+
+    def _on_multiblock_container_changed(self, node_key):
+        self._dirty_mb_containers.add(node_key)
+        owner = self.multiblocks.owner_of_port(node_key.dimension, node_key.as_tuple())
+        if owner is not None:
+            self._dirty_mb_containers.add(owner)
+        if self.multiblock_ui is None:
+            return False
+        return self.multiblock_ui.on_container_changed(node_key)
+
+    def _sync_multiblock_bridges(self):
+        """将已成型的奇点稳定器挂载进网络存储、将纳米装配矩阵与工业加工矩阵样板同步进自动合成样板池。"""
+        from .multiblock.bridges import (
+            SingularityStorageMedium,
+            decode_industrial_matrix_entries,
+            decode_nano_matrix_entries,
+        )
+        from .multiblock.machines import (
+            IndustrialMatrixMachine,
+            MachineState,
+            NanoMatrixMachine,
+            SingularityStabilizerMachine,
+        )
+
+        snap = self.topology.snapshot()
+        # 1. 奇点稳定器 -> StorageService 虚拟存储介质
+        wanted_sg = {}
+        for core_key, machine in self.multiblocks.machines.items():
+            if not isinstance(machine, SingularityStabilizerMachine) or not machine.formed:
+                continue
+            if not machine.can_extract():
+                continue
+            comp_id = machine.connected_component_id
+            if not comp_id:
+                continue
+            rt = self.runtimes.runtime(comp_id)
+            storage = rt.services.get(ServiceId.STORAGE) if rt is not None else None
+            if not isinstance(storage, StorageService):
+                continue
+            # 使用该奇点在网络结算阶段选定的唯一权威网络端口
+            port_rec = None
+            active_pk = getattr(machine, "active_network_port", None)
+            if active_pk is not None and snap.component_id_of(active_pk) == comp_id:
+                port_rec = self.registry.get(active_pk)
+            if port_rec is None:
+                for px, py, pz in sorted(machine.functional_poses.get("endernet:multiblock_network_port", ())):
+                    pkey = NodeKey(core_key.dimension, px, py, pz)
+                    if snap.component_id_of(pkey) == comp_id:
+                        rec = self.registry.get(pkey)
+                        if rec is not None:
+                            port_rec = rec
+                            break
+            if port_rec is None:
+                continue
+            mid = "singularity:%d:%d,%d,%d" % (core_key.dimension, core_key.x, core_key.y, core_key.z)
+            wanted_sg[core_key] = (comp_id, mid, port_rec, machine, storage)
+
+        for old_ck in list(self._mb_singularity_mounts.keys()):
+            old_comp, old_mid, _old_pk = self._mb_singularity_mounts[old_ck]
+            cur = wanted_sg.get(old_ck)
+            if cur is None or cur[0] != old_comp or cur[1] != old_mid:
+                old_rt = self.runtimes.runtime(old_comp)
+                old_storage = old_rt.services.get(ServiceId.STORAGE) if old_rt is not None else None
+                if isinstance(old_storage, StorageService):
+                    old_storage.unmount_medium(old_mid, reason=u"奇点离线或变更网络")
+                self.drivers.unregister_virtual_medium(old_mid)
+                del self._mb_singularity_mounts[old_ck]
+
+        def _on_sg_mutated(sg_machine):
+            if self.multiblocks.state_store is not None:
+                self.multiblocks.state_store.save(sg_machine.core_key, sg_machine.save_state())
+
+        for ck, (comp_id, mid, port_rec, machine, storage) in wanted_sg.items():
+            if (self._mb_singularity_mounts.get(ck) == (comp_id, mid, port_rec.node_key)
+                    and mid in storage.mounted
+                    and self.drivers.medium(mid) is not None):
+                continue
+            if self.drivers.medium(mid) is None:
+                vmed = SingularityStorageMedium(mid, machine, on_mutated=_on_sg_mutated)
+                self.drivers.register_virtual_medium(mid, vmed)
+            ok, _r, _d = storage.mount_medium(
+                mid, port_rec.node_key, -1, device_ref=port_rec.ref,
+                tick=self.clock.current_tick(),
+            )
+            if ok:
+                self._mb_singularity_mounts[ck] = (comp_id, mid, port_rec.node_key)
+
+        # 2. 纳米装配矩阵 -> PatternStore 虚拟样板提供者
+        wanted_nm = {}
+        for core_key, machine in self.multiblocks.machines.items():
+            if not isinstance(machine, NanoMatrixMachine) or not machine.formed:
+                continue
+            comp_id = machine.connected_component_id
+            if not comp_id:
+                continue
+            port_rec = None
+            active_pk = getattr(machine, "active_network_port", None)
+            if active_pk is not None and snap.component_id_of(active_pk) == comp_id:
+                port_rec = self.registry.get(active_pk)
+            if port_rec is None:
+                for px, py, pz in sorted(machine.functional_poses.get("endernet:multiblock_network_port", ())):
+                    pkey = NodeKey(core_key.dimension, px, py, pz)
+                    if snap.component_id_of(pkey) == comp_id:
+                        rec = self.registry.get(pkey)
+                        if rec is not None:
+                            port_rec = rec
+                            break
+            if port_rec is None:
+                continue
+            wanted_nm[core_key] = (port_rec, machine)
+
+        for old_ck in list(self._mb_nano_providers.keys()):
+            old_pk = self._mb_nano_providers[old_ck]
+            cur = wanted_nm.get(old_ck)
+            if cur is None or cur[0].node_key != old_pk:
+                self.patterns.drop_virtual_provider(old_pk)
+                del self._mb_nano_providers[old_ck]
+                self._mb_nano_bridge_sig.pop(old_ck, None)
+
+        for ck, (port_rec, machine) in wanted_nm.items():
+            slot_cap = max(24, machine.pattern_slots)
+            is_online = (machine.state == MachineState.ONLINE)
+            sig = (port_rec.ref, getattr(machine, "pattern_revision", 0), slot_cap, is_online)
+            if self._mb_nano_bridge_sig.get(ck) == sig and self._mb_nano_providers.get(ck) == port_rec.node_key:
+                continue
+            entries = decode_nano_matrix_entries(machine)
+            self.patterns.sync_virtual_provider(
+                port_rec.ref,
+                "endernet:nano_matrix_core",
+                entries,
+                slot_count=slot_cap,
+                loaded=is_online,
+            )
+            self._mb_nano_providers[ck] = port_rec.node_key
+            self._mb_nano_bridge_sig[ck] = sig
+
+        # 3. 谐振工业加工矩阵 -> PatternStore 虚拟样板提供者
+        wanted_im = {}
+        for core_key, machine in self.multiblocks.machines.items():
+            if not isinstance(machine, IndustrialMatrixMachine) or not machine.formed:
+                continue
+            comp_id = machine.connected_component_id
+            if not comp_id:
+                continue
+            port_rec = None
+            active_pk = getattr(machine, "active_network_port", None)
+            if active_pk is not None and snap.component_id_of(active_pk) == comp_id:
+                port_rec = self.registry.get(active_pk)
+            if port_rec is None:
+                for px, py, pz in sorted(machine.functional_poses.get("endernet:multiblock_network_port", ())):
+                    pkey = NodeKey(core_key.dimension, px, py, pz)
+                    if snap.component_id_of(pkey) == comp_id:
+                        rec = self.registry.get(pkey)
+                        if rec is not None:
+                            port_rec = rec
+                            break
+            if port_rec is None:
+                continue
+            wanted_im[core_key] = (port_rec, machine)
+
+        for old_ck in list(self._mb_industrial_providers.keys()):
+            old_pk = self._mb_industrial_providers[old_ck]
+            cur = wanted_im.get(old_ck)
+            if cur is None or cur[0].node_key != old_pk:
+                self.patterns.drop_virtual_provider(old_pk)
+                del self._mb_industrial_providers[old_ck]
+                self._mb_industrial_bridge_sig.pop(old_ck, None)
+
+        for ck, (port_rec, machine) in wanted_im.items():
+            total_slots = max(24, sum(machine.tab_slots_cap(m) for m in machine.MACHINE_TAB_IDS))
+            is_online = (machine.state == MachineState.ONLINE)
+            sig = (port_rec.ref, getattr(machine, "pattern_revision", 0), total_slots, is_online)
+            if self._mb_industrial_bridge_sig.get(ck) == sig and self._mb_industrial_providers.get(ck) == port_rec.node_key:
+                continue
+            entries = decode_industrial_matrix_entries(machine)
+            self.patterns.sync_virtual_provider(
+                port_rec.ref,
+                "endernet:industrial_matrix_core",
+                entries,
+                slot_count=total_slots,
+                loaded=is_online,
+            )
+            self._mb_industrial_providers[ck] = port_rec.node_key
+            self._mb_industrial_bridge_sig[ck] = sig
+
+    def _publish_multiblock_vfx(self):
+        """当奇点/纳米矩阵特效快照变化时，推送给在线客户端。"""
+        publisher = getattr(self, "_multiblock_vfx_publisher", None)
+        if publisher is None:
+            return
+        snapshot = self.multiblocks.vfx_snapshot()
+        if snapshot != getattr(self, "_last_multiblock_vfx", None):
+            self._last_multiblock_vfx = snapshot
+            publisher(snapshot)
 
     def _finish_recovery(self):
         # type: () -> None
@@ -1916,10 +3185,10 @@ class ServerBootstrap(object):
             return
         networks = {}
         for key in self._energy_nodes:
-            if self.energy_inputs.api is not None:
-                record = self.registry.get(key)
-                if record is not None:
-                    self.energy_inputs.load(key, record.device_id)
+            record = self.registry.get(key)
+            # 发电机是本模组自己的缓存，没有 radium 也照样加载；接入口要 radium 收 FE。
+            if record is not None and (self.energy_inputs.api is not None or record.device_id == GENERATOR_ID):
+                self.energy_inputs.load(key, record.device_id)
             runtime = self.runtimes.runtime_of(key)
             if runtime is not None and runtime.is_open():
                 networks.setdefault(runtime, []).append(key)
@@ -2103,6 +3372,9 @@ class ServerBootstrap(object):
         if category == CATEGORY_WIRELESS:
             # 按配对距离的耗能单位（2026-11-13）：没配对为 0，方块实体还没读到为 None（待确认）
             return {"unit_count": self.wireless.distance_units(ref)}
+        if category == CATEGORY_PRODUCTION:
+            working = self.production.is_working(ref.node_key)
+            return {"state": DEVICE_WORK if working else DEVICE_IDLE}
         if category == CATEGORY_PROCESSOR:
             factory = runtime.services.get(ServiceId.FACTORY)
             if not isinstance(factory, FactoryService):
@@ -2121,6 +3393,32 @@ class ServerBootstrap(object):
             if node.category == CATEGORY_PROCESSOR:
                 inputs = self._energy_inputs_of(runtime, node.ref, node.device_id)
                 energy.set_device_state(node.ref, state=inputs["state"])
+
+    def _note_production_state(self, key, working):
+        # type: (object, bool) -> None
+        """充能器、压印机开工停工：改它在能源服务里的状态，下一次结算按新需求算。"""
+        record = self.registry.get(key)
+        runtime = self.runtimes.runtime_of(key)
+        if record is None or runtime is None:
+            return
+        energy = runtime.services.get(ServiceId.ENERGY)
+        if isinstance(energy, EnergyService):
+            energy.set_device_state(record.ref, state=DEVICE_WORK if working else DEVICE_IDLE)
+
+    def _production_power(self, key):
+        # type: (object) -> object
+        """加工机所在网络有没有电：运行时开着、控制器档位够得上、线路频道获准且能源判定为真才算有。"""
+        runtime = self.runtimes.runtime_of(key)
+        if runtime is None or not runtime.is_open():
+            return False
+        record = self.registry.get(key)
+        if (record is not None and runtime.master is not None
+                and not self.catalog.controller_serves(runtime.master.device_id, record.device_id).allowed):
+            return False
+        if record is not None and self.admission.status_of(record.ref).ok is not True:
+            return False
+        energy = runtime.services.get(ServiceId.ENERGY)
+        return energy.power_ok(key) if isinstance(energy, EnergyService) else None
 
     def _note_assembly_energy_changed(self, holder):
         # type: (str) -> None
@@ -2181,14 +3479,45 @@ class ServerBootstrap(object):
 
     def _on_player_leave(self, player_id):
         # type: (str) -> int
-        """玩家离线：关掉他的全部会话，返回关掉的数量。
+        """玩家离线：关掉他的全部会话与通道观察者，返回关掉的终端会话数量。
 
         **不注册它的后果不是报错，是会话泄漏**：人走了，订阅表里还留着
         那个会话，发布窗口从此每帧都以为有人在看，而包发给一个已经不在的
         玩家——那正是 11-02 要防的「无人订阅时的空转」。
         """
         closed = len(self.sync.close_for_player(player_id, "player_left"))
-        self.network_viewer.close(player_id)
+        wt = getattr(self, "wireless_terminals", None)
+        if wt is not None:
+            for wref in wt.refs_of_player(player_id):
+                self._return_wireless_items(player_id, wref)
+            wt.forget_player(player_id)
+        viewer = getattr(self, "network_viewer", None)
+        if viewer is not None:
+            if hasattr(viewer, "forget_player"):
+                viewer.forget_player(player_id)
+            else:
+                viewer.close(player_id)
+        prod = getattr(self, "production", None)
+        if prod is not None and hasattr(prod, "on_player_leave"):
+            prod.on_player_leave(player_id)
+        mb_ui = getattr(self, "multiblock_ui", None)
+        if mb_ui is not None and hasattr(mb_ui, "on_player_leave"):
+            mb_ui.on_player_leave(player_id)
+        ci = getattr(self, "cable_intents", None)
+        if ci is not None and hasattr(ci, "_handled_tick"):
+            ci._handled_tick.pop(player_id, None)
+        vfx_cd = getattr(self, "_multiblock_vfx_cooldowns", None)
+        if isinstance(vfx_cd, dict):
+            vfx_cd.pop(player_id, None)
+        holo_tracker = getattr(self, "_hologram_tracker", None)
+        if holo_tracker is not None and hasattr(holo_tracker, "clear_player"):
+            holo_tracker.clear_player(player_id)
+        cat_srv = getattr(self, "_catalog_service", None)
+        if cat_srv is not None and hasattr(cat_srv, "on_player_leave"):
+            cat_srv.on_player_leave(player_id)
+        slot_req = getattr(self, "_slot_display_requests", None)
+        if slot_req is not None and hasattr(slot_req, "on_player_leave"):
+            slot_req.on_player_leave(player_id)
         forget = getattr(self.inventories, "forget", None)
         if callable(forget):
             forget(player_id)
@@ -2339,13 +3668,16 @@ class ServerBootstrap(object):
 
     def _terminal_kind_of(self, device_ref):
         # type: (object) -> object
-        """这台设备（或这块光缆面板）按哪种**整方块**设备算；对不上返回 None。
+        """这台设备（或这块光缆面板 / 便携无线终端）按哪种**整方块**设备算；对不上返回 None。
 
         面板与对应的整方块终端行为完全相同（全局约束 9）：工作台、样板槽、终端库存表都按
         这个判。对不上 = 代次不对、方块已被拆、那一面已经没有面板（`catalog.resolve`）。
         """
         if device_ref is None:
             return None
+        wt_kind = self.wireless_terminals.kind_of(device_ref)
+        if wt_kind is not None:
+            return wt_kind
         record, device_id = self.catalog.resolve(self.registry, device_ref)
         if record is None:
             return None
@@ -2428,10 +3760,10 @@ class ServerBootstrap(object):
         `_publish_template_state` 那里有兜底，会变成「这一帧不发」而不是
         「预览为空」——后者会被读成「摆的东西没有配方」，而真相是查询坏了。
         """
-        if state.config.mode != PATTERN_MODE_CRAFTING or self.recipes is None:
+        if state.config.mode != PATTERN_MODE_CRAFTING or self.template_recipes is None:
             return None
         return detect_crafting_output(
-            state.config.cells(GROUP_SOURCE), self.recipes)
+            state.config.cells(GROUP_SOURCE), self.template_recipes)
 
     def _template_output_rows(self, config, preview):
         # type: (object, object) -> list
@@ -2579,12 +3911,119 @@ class ServerBootstrap(object):
         `sync/device_status.read_status` 里做，这里只负责把设备身份换成
         结论。
         """
-        status = self.runtimes.device_status(device_ref)
-        if status.device_id == "endernet:transcriber":
-            status.notes = tuple(status.notes) + (self.transcribers.summary(device_ref),)
-        if status.device_id == "endernet:storage_transfer":
-            status.notes = tuple(status.notes) + (self.storage_transfers.summary(device_ref),)
-        return status
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            resolved = self._resolve_wireless_ref(device_ref)
+            if resolved is not None:
+                from .network.controller import DeviceNetworkStatus
+
+                proxy_ref, terminal_kind = resolved
+                base = self.runtimes.device_status(proxy_ref)
+                return DeviceNetworkStatus(
+                    device_ref.node_key,
+                    device_ref.generation,
+                    terminal_kind,
+                    bool(base.is_online),
+                    base.validity,
+                    base.master_instance_id,
+                    base.run_state,
+                    True,
+                    base.power_ok,
+                    base.bandwidth_domain_id,
+                    base.domain_ids,
+                    ui_applicable=True,
+                    version=base.version,
+                    reasons=base.reasons,
+                    notes=base.notes,
+                )
+        return self.runtimes.device_status(device_ref)
+
+    def _sync_info_of(self, device_ref):
+        # type: (object) -> object
+        """一台设备界面上的数（2026-11-18），只读。设备不在注册表或代次对不上返回 None。
+
+        能量取所在网络能源服务的合计：需求、本刻实供、本机耗能，加上网络里接入口与
+        发电机存着的 EN。数据行按设备类别写，写法在 `sync/device_info.py`。
+        """
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            return self._wireless_sync_info_of(device_ref)
+        record = self.registry.get(device_ref.node_key)
+        if record is None or record.ref.generation != device_ref.generation:
+            return None
+        device_id = record.device_id
+        definition = self.definitions.get(device_id)
+        category = definition.category if definition is not None else None
+        runtime = self.runtimes.runtime_for(device_ref)
+        energy_service = runtime.services.get(ServiceId.ENERGY) if runtime is not None else None
+        if not isinstance(energy_service, EnergyService):
+            energy_service = None
+        member = energy_service.member_of(device_ref.node_key) if energy_service is not None else None
+        energy = None
+        if energy_service is not None and member is not None:
+            stored = None
+            if self.energy_inputs is not None:
+                stored = self.energy_inputs.stored_en(
+                    [key for key in self._energy_nodes if runtime.contains_node(key)])
+            reactor_stored = self._reactor_stored_en(runtime.component_id)
+            if reactor_stored > 0:
+                stored = (stored or 0) + reactor_stored
+            energy = device_info.energy_part(
+                energy_service.totals(), member.demand,
+                energy_service.power_ok(device_ref.node_key), stored)
+        state_text = self.runtimes.device_status(device_ref).to_dict()["run_state_text"]
+        rows, progress = [], None
+        if category == CATEGORY_CONTROLLER:
+            totals = energy_service.totals() if energy_service is not None else {}
+            rows = device_info.controller_rows(
+                state_text, len(runtime.member_keys()) if runtime is not None else 0,
+                totals.get("suppliers", 0), energy)
+        elif category == CATEGORY_PROCESSOR:
+            working = member is not None and member.state == DEVICE_WORK
+            rows = device_info.processor_rows(state_text, working, member.demand if member else None)
+            progress = 1.0 if working else 0.0
+        elif category == CATEGORY_PROCESSOR_CONNECTOR:
+            processors = working = 0
+            if energy_service is not None:
+                for key in runtime.member_keys():
+                    other = energy_service.member_of(key)
+                    if other is not None and self.catalog.category_of(other.device_id) == CATEGORY_PROCESSOR:
+                        processors += 1
+                        working += other.state == DEVICE_WORK
+            rows = device_info.connector_rows(state_text, processors, working)
+        elif category == CATEGORY_ENERGY_INPUT:
+            supply = member.supply if member is not None else None
+            if device_id == ENERGY_INPUT_ID:
+                fe = self.energy_inputs.buffered_fe(device_ref.node_key) if self.energy_inputs else None
+                rows = device_info.input_rows(fe, FE_PER_EN, supply)
+            else:
+                rows = device_info.source_rows(supply, energy)
+        elif device_id == TRANSCRIBER_ID:
+            rows = self.transcribers.rows(device_ref)
+            progress = 1.0 if self.transcribers.working(device_ref) else 0.0
+        elif device_id == STORAGE_TRANSFER_ID:
+            rows = self.storage_transfers.rows(device_ref)
+            progress = 1.0 if self.storage_transfers.working(device_ref) else 0.0
+        elif category == CATEGORY_ASSEMBLY:
+            progress = 1.0 if self.patterns.assembly.is_working(device_ref) else 0.0
+        view = {
+            "device_id": device_id,
+            "generation": device_ref.generation,
+            "energy": energy,
+            "rows": rows,
+            "progress": progress,
+        }
+        if device_id in ("endernet:bus_template_io", "endernet:assembly_chamber"):
+            pat_state = self.patterns._states.get(device_ref.node_key.as_key())
+            slot_out = {}
+            if pat_state is not None:
+                for slot_idx, entry in (pat_state.entries or {}).items():
+                    outputs = getattr(getattr(entry, "definition", None), "outputs", None)
+                    if outputs and outputs[0].key.is_item():
+                        slot_out[str(int(slot_idx))] = [
+                            str(outputs[0].key.name),
+                            int(outputs[0].key.aux or 0),
+                        ]
+            view["pattern_outputs"] = slot_out
+        return view
 
     def _sync_port_of(self, device_ref):
         # type: (object) -> object
@@ -2620,6 +4059,8 @@ class ServerBootstrap(object):
         """
         if device_ref is None:
             return None
+        if self.wireless_terminals.is_wireless_ref(device_ref):
+            return self._wireless_sync_context_of(player_id, device_ref)
         blocker = self._part_blocker(device_ref)
         runtime = self.runtimes.runtime_of(device_ref.node_key)
         if runtime is None and blocker is None:
@@ -2639,6 +4080,12 @@ class ServerBootstrap(object):
                 player_dimension=dimension, player_position=position, blocker=blocker,
             )
         master = runtime.master
+        if blocker is None and (master is None or not runtime.is_open()):
+            component = self.topology.snapshot().components.get(runtime.component_id)
+            if component is not None:
+                comp_reasons = component.reason_list()
+                if comp_reasons:
+                    blocker = (comp_reasons[0].code, comp_reasons[0].detail)
         return SessionContext(
             player_id,
             # **传 `record.ref` 而不是 `record`**：`record_ref` 的类型是
@@ -2656,6 +4103,269 @@ class ServerBootstrap(object):
             player_position=position,
             blocker=blocker,
         )
+
+    # -- 便携无线终端（绑定 4 级主骨干 + 信号覆盖范围）-------------------------
+
+    def _resolve_wireless_ref(self, device_ref):
+        # type: (object) -> object
+        """将便携无线终端虚拟引用解析为 `(主骨干耦合口 DeviceRef, 等效终端方块 ID)`。"""
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None:
+            return None
+        master = self.multiblocks.machine_at(binding.master_key)
+        if master is None or not master.formed or not master.is_master_controller():
+            return None
+        comp_id = master.connected_component_id
+        if not comp_id:
+            return None
+        runtime = self.runtimes.runtime(comp_id)
+        if runtime is None or runtime.master is None:
+            return None
+        return (runtime.master.ref, binding.terminal_kind)
+
+    def _wireless_sync_context_of(self, player_id, device_ref):
+        # type: (str, object) -> object
+        """构建便携无线终端的 `SessionContext`：实时校验主骨干在线与信号覆盖范围。"""
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None or binding.player_id != str(player_id):
+            return None
+        dimension = None
+        position = None
+        if self.sync_port is not None:
+            dimension = self.sync_port.dimension_of(player_id)
+            position = self.sync_port.position_of(player_id)
+        cov = self.wireless_terminals.evaluate_coverage(
+            binding.master_key, dimension, position
+        )
+        master = self.multiblocks.machine_at(binding.master_key)
+        runtime = (
+            self.runtimes.runtime(master.connected_component_id)
+            if (master is not None and master.connected_component_id)
+            else None
+        )
+        if not cov.ok:
+            return SessionContext(
+                player_id,
+                binding.ref,
+                TerminalSyncHub.network_id_of(runtime.component_id) if runtime is not None else None,
+                self._epoch_of(runtime.component_id) if runtime is not None else None,
+                runtime.master.instance_id if (runtime is not None and runtime.master is not None) else None,
+                network_workable=False,
+                player_dimension=dimension,
+                player_position=position,
+                blocker=(cov.reason or Reason.OUT_OF_RANGE, cov.detail or u"超出信号覆盖范围"),
+                max_distance=cov.max_range if cov.max_range > 0 else None,
+                anchor_position=cov.anchor_pos,
+                allow_cross_dimension=cov.via_relay,
+            )
+        if runtime is None:
+            return SessionContext(
+                player_id,
+                binding.ref,
+                None,
+                None,
+                None,
+                network_workable=False,
+                player_dimension=dimension,
+                player_position=position,
+                blocker=(Reason.MASTER_ABSENT, u"绑定的 4 级终界骨干未接入网络"),
+                max_distance=cov.max_range,
+                anchor_position=cov.anchor_pos,
+                allow_cross_dimension=cov.via_relay,
+            )
+        master_ctrl = runtime.master
+        blocker = None
+        if master_ctrl is None or not runtime.is_open():
+            component = self.topology.snapshot().components.get(runtime.component_id)
+            if component is not None:
+                comp_reasons = component.reason_list()
+                if comp_reasons:
+                    blocker = (comp_reasons[0].code, comp_reasons[0].detail)
+        return SessionContext(
+            player_id,
+            binding.ref,
+            TerminalSyncHub.network_id_of(runtime.component_id),
+            self._epoch_of(runtime.component_id),
+            master_ctrl.instance_id if master_ctrl is not None else None,
+            network_workable=runtime.is_open(),
+            player_dimension=dimension,
+            player_position=position,
+            blocker=blocker,
+            max_distance=cov.max_range,
+            anchor_position=cov.anchor_pos,
+            allow_cross_dimension=cov.via_relay,
+        )
+
+    def _wireless_sync_info_of(self, device_ref):
+        # type: (object) -> object
+        binding = self.wireless_terminals.get(device_ref)
+        if binding is None:
+            return None
+        resolved = self._resolve_wireless_ref(device_ref)
+        energy = None
+        if resolved is not None:
+            proxy_ref = resolved[0]
+            runtime = self.runtimes.runtime_for(proxy_ref)
+            energy_service = runtime.services.get(ServiceId.ENERGY) if runtime is not None else None
+            if isinstance(energy_service, EnergyService):
+                stored = None
+                if self.energy_inputs is not None:
+                    stored = self.energy_inputs.stored_en(
+                        [key for key in self._energy_nodes if runtime.contains_node(key)]
+                    )
+                reactor_stored = self._reactor_stored_en(runtime.component_id)
+                if reactor_stored > 0:
+                    stored = (stored or 0) + reactor_stored
+                energy = device_info.energy_part(
+                    energy_service.totals(),
+                    0,
+                    energy_service.power_ok(proxy_ref.node_key),
+                    stored,
+                )
+        return {
+            "device_id": binding.terminal_kind,
+            "generation": device_ref.generation,
+            "energy": energy,
+            "rows": [],
+            "progress": None,
+        }
+
+    def _on_terminal_session_closed(self, session):
+        # type: (object) -> None
+        if self.wireless_terminals.is_wireless_ref(session.device_ref):
+            self._return_wireless_items(session.player_id, session.device_ref)
+
+    def _return_wireless_items(self, player_id, ref):
+        # type: (str, object) -> int
+        """回收便携合成/样板终端真实槽位里的物品，先还背包、溢出掉脚下，避免零散丢物。"""
+        items = []
+        grid = self.workbench.get(ref)
+        if grid is not None:
+            grid_items = []
+            for index in range(SLOT_COUNT):
+                entry = grid.entry(index)
+                if entry is not None:
+                    grid_items.append(entry)
+            if grid_items:
+                grid.clear()
+                items.extend(grid_items)
+        state = self.templates.get(ref)
+        if state is not None:
+            for slot in (INPUT_SLOT, RESULT_SLOT):
+                entry = state.slots.entry(slot)
+                if entry is not None:
+                    taken = state.slots.take_at(slot, entry[1])
+                    if taken > 0:
+                        items.append((entry[0], taken))
+        if not items:
+            return 0
+        remainders = []
+        returned = 0
+        endpoint = None
+        bag = None
+        if self.inventories is not None:
+            ep_fn = getattr(self.inventories, "endpoint_of", None)
+            if callable(ep_fn):
+                endpoint = ep_fn(player_id)
+            if endpoint is None:
+                inv_fn = getattr(self.inventories, "inventory_of", None)
+                if callable(inv_fn):
+                    bag = inv_fn(player_id)
+        for key, count in items:
+            moved = 0
+            if endpoint is not None or bag is not None:
+                self._wireless_return_seq += 1
+                op_id = "wt_ret:%d" % self._wireless_return_seq
+                try:
+                    if endpoint is not None:
+                        receipt = endpoint.commit_insert(op_id, key, count)
+                    else:
+                        receipt = bag.insert(op_id, key, count)
+                    moved = int(getattr(receipt, "moved", 0) or 0)
+                except Exception:
+                    moved = 0
+            returned += moved
+            if count > moved:
+                remainders.append((key, count - moved))
+        if remainders:
+            dim = self.sync_port.dimension_of(player_id) if self.sync_port is not None else None
+            pos = self.sync_port.position_of(player_id) if self.sync_port is not None else None
+            if dim is not None and pos is not None:
+                drop_key = NodeKey(int(dim), int(pos[0]), int(pos[1]), int(pos[2]))
+            else:
+                drop_key = ref.node_key
+            try:
+                returned += int(self.world.drop_items_at(drop_key, remainders) or 0)
+            except Exception:
+                pass
+        return returned
+
+    def _inspect_remote_modem(self, player_id, node_key):
+        text = self.remote_modems.inspect_text(node_key)
+        if text:
+            self._send_wireless_tip(player_id, text)
+
+    def _send_wireless_tip(self, player_id, message):
+        # type: (str, object) -> None
+        if not player_id or not message:
+            return
+        try:
+            self.cable_intent_port.notify(player_id, message, WIRELESS_TITLE)
+        except Exception:
+            pass
+
+    def _handle_wireless_terminal_use(
+        self,
+        player_id,
+        item_id,
+        sneaking=False,
+        target_dim=None,
+        target_pos=None,
+        target_block=None,
+    ):
+        # type: (str, str, bool, object, object, object) -> bool
+        """处理便携无线终端的绑定与远程打开交互。"""
+        if not player_id or not self.wireless_terminals.is_wireless_item(item_id):
+            return False
+        if not self._wireless_use_limiter.allow(player_id):
+            return False
+
+        from ..common.multiblock_palette import CORE_BLOCK_IDS
+
+        if target_block == "endernet:backbone_matrix_core" and target_pos is not None:
+            raw = self.item_exchange.held_data(player_id, item_id, WIRELESS_DATA_KEY)
+            if sneaking or parse_binding_data(raw) is None:
+                ok, msg = self.wireless_terminals.bind_to_core(
+                    player_id, item_id, target_dim if target_dim is not None else 0, target_pos
+                )
+                self._send_wireless_tip(player_id, msg)
+                return ok
+
+        if sneaking:
+            if target_block and (
+                self.definitions.category_of(target_block) == CATEGORY_CONTROLLER
+                or target_block in CORE_BLOCK_IDS
+            ):
+                self._send_wireless_tip(
+                    player_id,
+                    u"§c便携无线终端只能绑定到已成型的 4 级终界骨干主控核心",
+                )
+            return False
+
+        pdim = self.sync_port.dimension_of(player_id) if self.sync_port is not None else None
+        ppos = self.sync_port.position_of(player_id) if self.sync_port is not None else None
+        if pdim is None:
+            pdim = target_dim
+        if ppos is None:
+            ppos = target_pos
+        ok, ui_key, params, msg = self.wireless_terminals.prepare_open(
+            player_id, item_id, pdim, ppos
+        )
+        if not ok:
+            self._send_wireless_tip(player_id, msg)
+            return False
+        push_screen(player_id, ui_key, params)
+        return True
 
     def _part_blocker(self, device_ref):
         # type: (object) -> object
@@ -2737,6 +4447,7 @@ class ServerBootstrap(object):
             # P2P 隧道的频率索引与无线连接器的方块实体重读也从同一批变化推导（2026-11-13）
             self.tunnels.observe(change)
             self.wireless.observe(change)
+            self.remote_modems.observe(change)
             # 在线 / 离线外观跟踪哪几格也从同一批变化推导
             self.status_looks.observe(change)
             self.network_viewer.observe(change)
@@ -2763,6 +4474,9 @@ class ServerBootstrap(object):
                 elif change.kind == ChangeKind.REMOVED:
                     self._template_fluid_nodes.discard(key)
                     self.template_fluids.unload(key, flush=False)
+            if self.production is not None and change.kind == ChangeKind.REMOVED:
+                key = change.node_key
+                self.production.on_removed(key.dimension, key.x, key.y, key.z)
             # 样板提供者状态也从**同一批变化**推导（07）。它按能力判定
             # 谁是提供者，因此非提供者的变化在这里是空操作。
             self.patterns.observe(change)
@@ -2810,6 +4524,13 @@ class ServerBootstrap(object):
             self._recent_changes = changes
 
     # -- 光缆面板（阶段 D，13 §7）---------------------------------------
+
+    def _before_wrench_remove(self, node_key, device_id):
+        # type: (NodeKey, str) -> None
+        """扳手拆生产机器前先收尾流水账，防止加工中的原料或产物卡在账里。"""
+        if self.production is not None:
+            self.production.on_try_destroy(
+                node_key.dimension, node_key.x, node_key.y, node_key.z, device_id)
 
     def _on_part_detached(self, change):
         # type: (object) -> None
@@ -2863,6 +4584,8 @@ class ServerBootstrap(object):
         别的设备没有（None）。"""
         if self.definitions.has_face_data(device_id):
             return self.cables.read_config(node_key, device_id)
+        if device_id in REMOTE_MODEM_IDS:
+            return self.remote_modems.read_config(node_key, device_id)
         return self.wireless.read_config(node_key, device_id)
 
     def _discover_panels(self, record):
@@ -2910,6 +4633,8 @@ class ServerBootstrap(object):
             },
             "registry": self.registry.stats(),
             "lifecycle": self.lifecycle.diagnostics(),
+            "production": self.production.diagnostics(),
+            "multiblocks": self.multiblocks.diagnostics(),
             "events": self.event_binder.diagnostics(),
             "queue": self.queue.stats(),
             "changes": dict(self._change_counts),
@@ -3412,7 +5137,12 @@ def start_server():
         on_order_completed=notify_order_completed,
         # 第 5 件（2026-11-05）：槽位模块显示的发送口。不传时读数照算、只是不发。
         on_slot_display=publish_slot_display,
+        # 第 6 件（T4 多方块引擎适配）：批量调色板读取、区块常加载锚定与核心方块实体持久化。
+        multiblock_reader=EngineMultiblockBlockReader(),
+        multiblock_keepalive=EngineChunkKeepalive(),
+        multiblock_state_store=BlockEntityStateStore(),
     )
+    _SERVER.multiblocks.world_reader._world = _SERVER.world
     _SERVER.start()
     return _SERVER
 

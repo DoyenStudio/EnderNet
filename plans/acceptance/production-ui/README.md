@@ -58,3 +58,25 @@
 初次迁移的完整测试、Python 2.7 兼容检查和五个生成器检查见 [offline-checks.txt](offline-checks.txt)，最新压印机检查见本页开头。压印机保留三种模式，进度与能量现已采用仪表显示。
 
 源参考为 SkyBlueTech `resource_pack/ui/ThermalGeneratorUI.json`、`ChargerUI.json`、`SkybluePanelLib.json` 及客户端 `machinery/utils.py`、`define.py`。所用纹理复制到 EnderNet 独立资源路径，共用控件使用 `endernet_production_common` 命名空间。紫色采用前置已有的 rose 渐变纹理配合界面 tint，黄 / 红告警恢复原色。版权与 MIT 许可见 [skybluetech-ui-LICENSE.txt](../../../third_party/skybluetech-ui-LICENSE.txt)。
+
+## 2026-11-18 改版：状态灯、停机提示圈与压印机方案 A
+
+作者在改版预览里选了压印机方案 A，其余照预览的改法。本节取代上文「保留模式按钮、服务器状态提示和常显白框」「旧标题状态灯与其控制代码已移除」「所有 ring 均为白色、常显」几处说法。
+
+- 三台机器：标题页签后 3 像素一盏状态灯（`status_led`，5×5 灯框 + 3×3 色块，悬停区 9×11）。状态到灯色、提示圈、说明的对照表在 `client/ui/shared/production_gauges.py` 的 `STATUS_LOOKS`，只显示中文说明，不再显示服务端的 message 或异常原文。
+- 停机提示圈（`ring_energy` / `ring_input` / `ring_output`）默认隐藏，按状态显示并上色；不再是常显白框。
+- 进度部件（箭头、闪电、火焰）上加悬停区 `progress_hover`：加工机显示模式、进度与剩余秒数，发电机显示剩余燃烧秒数。
+- 压印机方案 A：能量条 (7, 17)；模式按钮 18×18 竖排在 (25, 17 / 35 / 53)，图标是该模式的产物，选中的用按下态 + 高亮框，悬停看模式名与配方；原料格 1 (50, 17)、格 0 (50, 35)、格 2 (50, 53)，格 1 / 2 在当前模式用不到时压暗（`#EnderNetProduction.slot_N_locked`，由 `materials.inputs_of_mode` 算）；箭头 (77, 37)，下方写模式名；成品 26×26 (108, 31)；面板 176×166。服务器状态文字行删掉。
+- 面板脚本删掉没被界面引用的 `energy` / `progress` / `mode` / `status` 文字绑定和服务端不会发的状态名。
+- 能量单位统一显示 EN。
+- 离线：`test_production_ui` 核对三台的控件、压印机坐标与锁格绑定、每个服务端状态都有灯色与中文说明；门禁全绿。**真机待验**：状态灯与提示圈的显示、模式按钮的悬停说明与高亮框、压暗遮罩的层级。
+
+## 2026-11-18 同日再改：机器接网（方案 B）
+
+作者定生产机器全部允许接网、充能器与压印机从网络取 EN。本节取代上一节里的状态灯。
+
+- 标题后的状态灯（`status_led`）删掉，换成与其它网络设备相同的网络状态栏（`stat_bar`）和详情弹窗；状态的中文说明写进进度悬停（`progress_hover`），停机提示圈照旧。
+- 充能器、压印机的能量条画所在网络的供能满足度（`device_info` 推送，与其它网络设备同一套）；发电机的能量条仍画自己的 EN 缓存。
+- 屏改建在 `ProxyPanelBase` 上：哪台机器由容器屏的身份推送决定，不再按方块 id 猜；机器快照通道的请求带 `device_ref`，服务端按注册表核对代次与距离，快照不依赖网络会话（发电机断网也看得到）。
+- 服务端不再自己听方块使用事件、不再有 0.25 秒开屏限流与 8 格距离判断：事件经 `ServerEventBinder` 转进来，距离与终端会话同一条口径。
+- 离线：`test_production`、`test_production_ui`、`test_generator_network`、`test_device_panels` 覆盖；门禁全绿。**真机未验。**

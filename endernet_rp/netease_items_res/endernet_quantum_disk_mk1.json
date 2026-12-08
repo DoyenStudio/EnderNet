@@ -1,0 +1,11 @@
+{
+    "format_version": "1.10",
+    "minecraft:item": {
+        "components": {
+            "minecraft:icon": "endernet:quantum_disk_mk1"
+        },
+        "description": {
+            "identifier": "endernet:quantum_disk_mk1"
+        }
+    }
+}
