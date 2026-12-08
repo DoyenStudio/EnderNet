@@ -1775,5 +1775,122 @@ class TestJsonContract(unittest.TestCase):
         self.assertEqual([], missing)
 
 
+class TestMeiToolModeDrop(TemplateFixture):
+
+    def _install_grids(self, gap=2.0):
+        """注册带真实格子间隙的原料九宫格与产物三格，验证逐格矩形命中。"""
+        class GridItemStub(object):
+            def __init__(self, x, y, w=18.0, h=18.0):
+                self._pos = (x, y)
+                self._size = (w, h)
+
+            def GetGlobalPosition(self):
+                return self._pos
+
+            def GetSize(self):
+                return self._size
+
+        class GridStub(object):
+            def __init__(self, x, y, cols, count):
+                self._pos = (x, y)
+                self._cols = cols
+                self._rows = (count + cols - 1) // cols
+                self._items = {}
+                for idx in range(count):
+                    col, row = idx % cols, idx // cols
+                    self._items[(col, row)] = GridItemStub(
+                        x + col * (18.0 + gap), y + row * (18.0 + gap),
+                    )
+
+            def asGrid(self):
+                return self
+
+            def GetGridItem(self, col, row):
+                return self._items[(col, row)]
+
+            def GetGlobalPosition(self):
+                return self._pos
+
+            def GetSize(self):
+                return (
+                    self._cols * 18.0 + (self._cols - 1) * gap,
+                    self._rows * 18.0 + (self._rows - 1) * gap,
+                )
+
+        controls = {
+            slot_layout.full_path("/template_panel/source_grid"): GridStub(100.0, 200.0, 3, 9),
+            slot_layout.full_path("/template_panel/outputs_grid"): GridStub(220.0, 200.0, 1, 3),
+        }
+        self.panel.GetBaseUIControl = lambda path: controls.get(path)
+
+    def test_dropping_into_source_cell_sends_put_without_bogus_flight(self):
+        from types import SimpleNamespace as NS
+        from endernet_bp.endernet_scripts.endernet.client import mei
+
+        self._install_grids()
+        self.state(mode=MODE_CRAFTING, revision=5)
+        self.select_backpack(0)
+        self.view.selection = (SURFACE_SOURCE, 0)
+        mei.set_template_view(self.view)
+        self.addCleanup(mei.clear_template_view, self.view)
+
+        held = NS(Item=NS(ItemId="minecraft:planks", AuxValue=1), KIND="item", Count=1)
+        # 第 4 格（col=1, row=1）：起点 (120, 220)，尺寸 18x18
+        self.assertIs(mei.on_template_drop(SURFACE_SOURCE, held, (125.0, 225.0)), True)
+        cmd = self.last_command()
+        self.assertEqual(cmd["action"], "template_cell_put")
+        self.assertEqual(cmd["target"], SURFACE_SOURCE)
+        self.assertEqual(cmd["cell"], 4)
+        self.assertEqual(cmd["key"], ResourceKey.item("minecraft:planks", 1).to_dict())
+        self.assertEqual(cmd["slot_version"], 5)
+        self.assertIsNone(cmd["count"])
+        self.assertEqual(self.view.flights, {})
+        self.assertIsNone(self.view.selection)
+
+    def test_gap_hidden_output_and_modal_reject_silently_while_locked_output_explains(self):
+        self._install_grids(gap=4.0)
+        self.state(mode=MODE_CRAFTING, revision=3)
+        # 格子间隙（第 0 格 x=100..118，间隙 118..122）
+        self.assertIsNone(self.view.cell_at(SURFACE_SOURCE, (119.0, 205.0)))
+        # 合成模式下输出格 0、2 不可见
+        self.assertIsNone(self.view.cell_at(SURFACE_OUTPUTS, (225.0, 205.0)))
+        self.assertIsNone(self.view.cell_at(SURFACE_OUTPUTS, (225.0, 250.0)))
+        # 合成模式下输出格 1 可见但锁定
+        self.assertEqual(self.view.cell_at(SURFACE_OUTPUTS, (225.0, 225.0)), 1)
+        self.assertEqual(
+            self.view.on_mei_drop(SURFACE_OUTPUTS, 1, STONE),
+            template_panel.REASON_TEXTS[Reason.TEMPLATE_CELL_LOCKED],
+        )
+        self.assertEqual(self.commands(), [])
+
+        # 模态弹窗盖在上方时不穿透落到原料格
+        self.panel._vars["_endernet_number_set_window"] = Mock()
+        self.assertIsNone(self.view.cell_at(SURFACE_SOURCE, (105.0, 205.0)))
+        self.panel._vars.pop("_endernet_number_set_window")
+
+    def test_factory_mode_allows_dropping_into_every_output_cell(self):
+        self._install_grids(gap=2.0)
+        self.state(mode=MODE_FACTORY, revision=4)
+        for index, y in ((0, 205.0), (1, 225.0), (2, 245.0)):
+            self.assertEqual(self.view.cell_at(SURFACE_OUTPUTS, (225.0, y)), index)
+        self.assertIs(self.view.on_mei_drop(SURFACE_OUTPUTS, 2, STICK), True)
+        cmd = self.last_command()
+        self.assertEqual(cmd["action"], "template_cell_put")
+        self.assertEqual(cmd["target"], SURFACE_OUTPUTS)
+        self.assertEqual(cmd["cell"], 2)
+        self.assertEqual(cmd["key"], STICK.to_dict())
+        self.assertEqual(cmd["slot_version"], 4)
+        self.assertIsNone(cmd["count"])
+
+    def test_pending_request_blocks_concurrent_drop_with_tip(self):
+        self._install_grids()
+        self.state(mode=MODE_CRAFTING, revision=2)
+        self.assertIs(self.view.on_mei_drop(SURFACE_SOURCE, 0, STONE), True)
+        result = self.view.on_mei_drop(SURFACE_SOURCE, 1, STICK)
+        self.assertIsInstance(result, str)
+        self.assertTrue(result)
+        self.assertEqual(len(self.commands()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

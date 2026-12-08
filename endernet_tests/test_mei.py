@@ -719,7 +719,8 @@ class MeiTemplateTransferTests(unittest.TestCase):
         ctx = context()
         screens = NS(IsRegistered=Mock(return_value=False), Register=Mock(return_value=True), Unregister=Mock())
         transfers = NS(Register=Mock(side_effect=['factory', 'crafting']), Unregister=Mock())
-        ctx.UI.Screens, ctx.UI.Transfers = screens, transfers
+        drops = NS(Register=Mock(side_effect=['drop-source', 'drop-outputs']), Unregister=Mock())
+        ctx.UI.Screens, ctx.UI.Transfers, ctx.UI.Drops = screens, transfers, drops
         extension = mei.build_extension(object)()
         extension.OnRegister(ctx)
         screens.Register.assert_called_once_with(mei.TEMPLATE_SCREEN, {'ContentPaths': ['/window']})
@@ -733,8 +734,20 @@ class MeiTemplateTransferTests(unittest.TestCase):
         self.assertEqual(crafting.kwargs['categories'], ['crafting_table', mei.ASSEMBLY_CATEGORY])
         self.assertFalse(factory.kwargs['accepts'](Recipe(mei.ASSEMBLY_CATEGORY, [], [])),
                          '装配仓专用配方按合成样板导入')
+        source_drop, outputs_drop = drops.Register.call_args_list
+        self.assertEqual(
+            source_drop.args,
+            (mei.TEMPLATE_SCREEN, mei.template_drop_path('source'), mei.on_template_drop),
+        )
+        self.assertEqual(source_drop.kwargs, {'alias': 'source', 'point': True})
+        self.assertEqual(
+            outputs_drop.args,
+            (mei.TEMPLATE_SCREEN, mei.template_drop_path('outputs'), mei.on_template_drop),
+        )
+        self.assertEqual(outputs_drop.kwargs, {'alias': 'outputs', 'point': True})
         extension.OnUnload(ctx)
         extension.OnUnload(ctx)
+        self.assertEqual([c.args[0] for c in drops.Unregister.call_args_list], ['drop-source', 'drop-outputs'])
         self.assertEqual([c.args[0] for c in transfers.Unregister.call_args_list], ['factory', 'crafting'])
         screens.Unregister.assert_called_once_with(mei.TEMPLATE_SCREEN)
 
@@ -744,14 +757,64 @@ class MeiTemplateTransferTests(unittest.TestCase):
         ctx.UI.Screens, ctx.UI.Transfers = screens, NS(Register=Mock(return_value='token'), Unregister=Mock())
         extension = mei.build_extension(object)()
         extension.OnRegister(ctx)
+        self.assertEqual(extension.drop_tokens, [])
         extension.OnUnload(ctx)
         screens.Register.assert_not_called()
         screens.Unregister.assert_not_called()
         ctx = context()
+        screens = NS(IsRegistered=Mock(return_value=False), Register=Mock(return_value=True), Unregister=Mock())
+        drops = NS(Register=Mock(side_effect=['d1', 'd2']), Unregister=Mock())
+        ctx.UI.Screens, ctx.UI.Drops = screens, drops
         extension = mei.build_extension(object)()
         extension.OnRegister(ctx)
         self.assertEqual(extension.transfer_tokens, [])
+        self.assertEqual(extension.drop_tokens, ['d1', 'd2'])
         extension.OnUnload(ctx)
+        self.assertEqual([c.args[0] for c in drops.Unregister.call_args_list], ['d1', 'd2'])
+        screens.Unregister.assert_called_once_with(mei.TEMPLATE_SCREEN)
+        ctx = context()
+        extension = mei.build_extension(object)()
+        extension.OnRegister(ctx)
+        self.assertEqual(extension.transfer_tokens, [])
+        self.assertEqual(extension.drop_tokens, [])
+        extension.OnUnload(ctx)
+
+    def test_tool_mode_drop_validates_item_and_routes_to_hit_cell(self):
+        self.view.mode = 'crafting'
+        self.view.cell_at = Mock(return_value=4)
+        self.view.on_mei_drop = Mock(return_value=True)
+        self.assertTrue(mei.on_template_drop('source', stack('minecraft:planks', 2), (50.0, 90.0)))
+        self.view.cell_at.assert_called_once_with('source', (50.0, 90.0))
+        surface, index, key = self.view.on_mei_drop.call_args.args
+        self.assertEqual((surface, index, key.name, key.aux, key.kind), ('source', 4, 'minecraft:planks', 2, 'item'))
+
+    def test_tool_mode_drop_ignores_misses_and_rejects_invalid_items_or_closed_view(self):
+        self.view.mode = 'crafting'
+        self.view.cell_at = Mock(return_value=None)
+        self.view.on_mei_drop = Mock(return_value=True)
+        self.assertIs(mei.on_template_drop('source', stack('minecraft:air'), (1.0, 2.0)), False)
+        self.view.on_mei_drop.assert_not_called()
+
+        self.view.cell_at.return_value = 0
+        for bad in (
+            stack('minecraft:air'),
+            stack(Attr=NS(EnchantData=[1])),
+            stack(ExtraData={'tag': 1}),
+            fluid_stack('minecraft:water'),
+            NS(KIND='energy', Item=None),
+        ):
+            result = mei.on_template_drop('source', bad, (50.0, 90.0))
+            self.assertIsInstance(result, str)
+            self.assertTrue(result)
+        self.view.on_mei_drop.assert_not_called()
+
+        self.view.mode = 'factory'
+        self.assertTrue(mei.on_template_drop('source', fluid_stack('minecraft:water'), (50.0, 90.0)))
+        _, _, key = self.view.on_mei_drop.call_args.args
+        self.assertEqual((key.kind, key.name, key.aux), ('fluid', 'minecraft:water', 0))
+
+        mei.clear_template_view(self.view)
+        self.assertEqual(mei.on_template_drop('source', stack('minecraft:stone'), (50.0, 90.0)), '请先打开样板终端')
 
     def test_machine_pages_enable_import_but_fuel_without_output_stays_disabled(self):
         for name, ignored in [('resonance_inscriber_recipes', False), ('resonance_charger_recipes', False),

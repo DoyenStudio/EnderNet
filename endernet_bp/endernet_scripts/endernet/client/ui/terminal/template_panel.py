@@ -699,6 +699,41 @@ class TemplateView(object):
         self.close_recipe_windows()
         return self._send(ACTION_MEI_IMPORT, config=config)
 
+    def cell_at(self, surface, pos):
+        # type: (str, object) -> object
+        """定位屏幕坐标 `(x, y)` 命中的可见虚格下标；模态遮挡、间隙或隐藏格返回 `None`。"""
+        top_modal = getattr(self.screen, "top_modal", None)
+        if top_modal is not None and top_modal() is not None:
+            return None
+        if (surface not in VIRTUAL_SURFACES
+                or not isinstance(pos, (tuple, list)) or len(pos) < 2):
+            return None
+        for index in range(CELLS_OF[surface]):
+            if not self.visible(surface, index):
+                continue
+            if slot_layout.contains(slot_layout.slot_rect(self.screen, surface, index), pos):
+                return index
+        return None
+
+    def on_mei_drop(self, surface, index, key):
+        # type: (str, int, object) -> object
+        """将 MEI 工具模式拖放的条目写入指定虚格；返回 True / False / 拒收原因文本。"""
+        error = self.mei_import_error()
+        if error is not None:
+            return error
+        if (surface not in VIRTUAL_SURFACES
+                or isinstance(index, bool) or not isinstance(index, INTEGER_TYPES)
+                or not 0 <= index < CELLS_OF[surface]
+                or not self.visible(surface, index)):
+            return False
+        if self.locked(surface, index):
+            return REASON_TEXTS[Reason.TEMPLATE_CELL_LOCKED]
+        self.selection = None
+        self.presses.clear()
+        return bool(self._send(
+            ACTION_CELL_PUT, target=surface, cell=index, key=key, flight=False,
+        ))
+
     def _pending_backpack_item(self):
         # type: () -> object
         """背包里选中的那一格 `(引擎槽号, key, 数量)`；没有返回 `None`。
@@ -725,8 +760,9 @@ class TemplateView(object):
     # -- 发命令 --------------------------------------------------------
 
     def _send(self, action, target=None, cell=None, key=None, count=None,
-              slot=None, slot_version=None, recipe=None, config=None):
-        # type: (str, object, object, object, object, object, object, object, object) -> str
+              slot=None, slot_version=None, recipe=None, config=None,
+              flight=True):
+        # type: (str, object, object, object, object, object, object, object, object, bool) -> str
         """发一条命令，返回 `request_id`（没发出去时 `None`）。
 
         **`slot_version` 一条命令一个意思**：配置编辑那几条是**配置修订号**
@@ -750,7 +786,7 @@ class TemplateView(object):
             config=config,
         )
         self._requests[request_id] = action
-        if action == ACTION_CELL_PUT:
+        if action == ACTION_CELL_PUT and flight:
             view = self.screen.list_view
             selected = self.screen.backpack.selected
             if selected is not None:

@@ -5,12 +5,15 @@ from ..common.materials import (
     ASSEMBLY_RECIPES, MACHINE_BLOCKS, MACHINE_RECIPES, GENERATOR_FUELS, GENERATOR_RATE, FUEL_TICKS, MODE_LABELS,
 )
 from ..common.resources import ResourceKey
+from .ui.shared import slot_layout
 from .ui.shared.production_gauges import ENERGY_UNIT, energy_display
 
 _BUILT = {}
 _SERVICE = None
 _TEMPLATE_VIEW = None
 TEMPLATE_SCREEN = "endernet_template_terminal_panel.main"
+#: 工具模式可放置物品的样板虚格区（原料九宫格、工厂产物三格）。
+TEMPLATE_DROP_SURFACES = ("source", "outputs")
 CRAFTING_CATEGORY = "crafting_table"
 #: 装配仓专用配方（`ASSEMBLY_RECIPES`）：借 MEI 工作台的九宫格页显示，导入样板时与工作台配方同走合成模式
 ASSEMBLY_CATEGORY = "endernet:assembly"
@@ -167,6 +170,29 @@ def clear_template_view(view):
     global _TEMPLATE_VIEW
     if _TEMPLATE_VIEW is view:
         _TEMPLATE_VIEW = None
+
+
+def template_drop_path(surface):
+    # type: (str) -> str
+    """MEI `ctx.UI.Drops` 登记用的全路径（从 ScreenNode 根算起）。"""
+    return slot_layout.full_path(slot_layout.DEVICE_GRIDS[surface][0])
+
+
+def on_template_drop(surface, stack, pos):
+    # type: (str, object, object) -> object
+    """MEI 工具模式拖放到样板虚格：先命中可见格子，再校验物品并写入配置。"""
+    view = _TEMPLATE_VIEW
+    if view is None:
+        return u"请先打开样板终端"
+    index = view.cell_at(surface, pos)
+    if index is None:
+        return False
+    allow_fluid = getattr(view, "mode", None) == "factory"
+    try:
+        key = ResourceKey.from_dict(_stack_key(stack, allow_fluid=allow_fluid))
+    except (AttributeError, TypeError, ValueError) as error:
+        return error.args[0] if error.args else u"不支持此物品"
+    return view.on_mei_drop(surface, index, key)
 
 
 def _positive_count(count, max_count=None):
@@ -508,12 +534,14 @@ def build_extension(base):
         def __init__(self):
             self.registered = []
             self.transfer_tokens = []
+            self.drop_tokens = []
             self.registered_screen = False
 
         def OnRegister(self, ctx):
             screens = getattr(ctx.UI, "Screens", None)
             transfers = getattr(ctx.UI, "Transfers", None)
-            if screens is not None and transfers is not None:
+            drops = getattr(ctx.UI, "Drops", None)
+            if screens is not None and (transfers is not None or drops is not None):
                 is_registered = getattr(screens, "IsRegistered", lambda _name: False)
                 attached = is_registered(TEMPLATE_SCREEN)
                 if not attached:
@@ -522,13 +550,24 @@ def build_extension(base):
                     self.registered_screen = screens.Register(
                         TEMPLATE_SCREEN, {"ContentPaths": ["/window"]})
                     attached = self.registered_screen
-                if attached:
+                if attached and transfers is not None:
                     for handler, options in (
                             (TemplateTransferHandler(False), {"accepts": _factory_recipe}),
                             (TemplateTransferHandler(True), {"categories": list(CRAFTING_CATEGORIES)})):
                         token = transfers.Register(TEMPLATE_SCREEN, handler, **options)
                         if token:
                             self.transfer_tokens.append(token)
+                if attached and drops is not None:
+                    for surface in TEMPLATE_DROP_SURFACES:
+                        token = drops.Register(
+                            TEMPLATE_SCREEN,
+                            template_drop_path(surface),
+                            on_template_drop,
+                            alias=surface,
+                            point=True,
+                        )
+                        if token:
+                            self.drop_tokens.append(token)
             registry = ctx.Registry.SourceRegistry
             for index, machine in enumerate(MACHINE_BLOCKS):
                 layout = LAYOUT_OF[machine.id]
@@ -571,6 +610,11 @@ def build_extension(base):
                 raise ValueError("Cannot register MEI UI: %s" % ASSEMBLY_CATEGORY)
 
         def OnUnload(self, ctx):
+            drops = getattr(ctx.UI, "Drops", None)
+            if drops is not None:
+                for token in self.drop_tokens:
+                    drops.Unregister(token)
+            self.drop_tokens = []
             transfers = getattr(ctx.UI, "Transfers", None)
             if transfers is not None:
                 for token in self.transfer_tokens:
