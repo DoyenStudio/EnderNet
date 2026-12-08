@@ -1012,6 +1012,13 @@ for _name, _source in PROGRESS_BARS:
     _bind_progress_bar(_name, _source)
 
 
+def _touch_moved(start, end):
+    # type: (object, object) -> bool
+    if not start or not end:
+        return False
+    return abs(start[0] - end[0]) > 5 or abs(start[1] - end[1]) > 5
+
+
 class TerminalListView(object):
     """把 `TerminalCache` 接成 `endernet_common_terminal_panel` 上的一份可见列表。
 
@@ -1058,6 +1065,8 @@ class TerminalListView(object):
         #: 网络列表那一行的长按记录 `({资源键}, 按下时刻)`。见 `on_row_press`：
         #: **记的是完整资源键，不是行号**——排序或增量一到行号就换了意义。
         self._row_press = None
+        self._row_touch = None
+        self._row_scroll = None
         #: 下单预览窗口（11 增量）。与列表同寿命，挂在宿主屏上供绑定取值。
         self.preview = order_preview_window.OrderPreviewWindow(screen, self.cache.client)
         if getattr(screen, "preview", None) is None:
@@ -1303,6 +1312,8 @@ class TerminalListView(object):
         没有会话、没有列表视图时记成 `None`：那时抬起什么都不该发生。
         """
         self._row_press = None
+        self._row_touch = None
+        self._row_scroll = None
         index = params.get("#collection_index")
         if (self.closed or isinstance(index, bool)
                 or not isinstance(index, INTEGER_TYPES)
@@ -1335,6 +1346,8 @@ class TerminalListView(object):
         """
         press = self._row_press
         self._row_press = None
+        self._row_touch = None
+        self._row_scroll = None
         if press is None:
             return None
         key, has_pattern, at = press
@@ -1397,12 +1410,14 @@ class TerminalListView(object):
         # 就开数量窗并**在这里返回**——判定放在下标范围与会话检查之前，是因为
         # 它要的是「刚才那一下按下」，与这一行现在是什么无关。
         press = self._row_press
-        start = getattr(self, "_row_touch", None)
+        start = self._row_touch
         end = slot_layout.click_rect(params)
         scroll = getattr(self, "_row_scroll", None)
         moved = _touch_moved(start, end)
         if press and (moved or (scroll is not None and self._scroll_position() != scroll)):
             self._row_press = None
+            self._row_touch = None
+            self._row_scroll = None
             return
         long_key = self._take_long_press()
         if long_key is not None:
@@ -2123,6 +2138,8 @@ class TerminalListView(object):
                 self.screen.preview = None
             preview.close()
         self._row_press = None
+        self._row_touch = None
+        self._row_scroll = None
         self.backpack = None
         self._scroll = None
 
