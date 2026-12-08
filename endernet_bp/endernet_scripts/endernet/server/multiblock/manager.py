@@ -9,7 +9,6 @@ from ...common.identity import NodeKey
 from ...common.multiblocks import MULTIBLOCK_BLOCKS
 from ...common.multiblock_palette import (
     AIR_BLOCK_ID,
-    ALL_MONITORED_BLOCK_IDS,
     BLUEPRINTS_BY_CORE,
     CORE_BLOCK_IDS,
 )
@@ -18,12 +17,10 @@ from .machines import (
     BackboneMatrixMachine,
     ChunkAnchorMachine,
     EntropyReactorMachine,
-    IndustrialMatrixMachine,
     MACHINE_CLASSES,
     MachineState,
     NanoMatrixMachine,
     QuantumClusterMachine,
-    SingularityStabilizerMachine,
 )
 
 

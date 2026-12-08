@@ -22,15 +22,9 @@
 3. **不确定不重放。** `UNCERTAIN` 是给恢复流程的输入，不是重试许可。
 """
 
-from ....common.protocol import (
-    ContainerCapabilities,
-    Reason,
-    TransferReceipt,
-    TransferStatus,
-)
+from ....common.protocol import ContainerCapabilities
 from ....common.resources import item_dict_from_key, item_key_from_dict
-from ....common.resources.key import ResourceKey, _require_count
-from ....common import settings
+from ....common.resources.key import ResourceKey  # noqa: F401 (仅用于 # type: 注释)
 from ...storage.contracts import ContainerAdapter, ContainerEntry, UNCERTAIN  # noqa: F401
 
 

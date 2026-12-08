@@ -34,7 +34,7 @@
 
 import heapq
 
-from ...common.identity import DeviceRef  # noqa: F401（供 # type: 注释与 matches_ref）
+from ...common.identity import DeviceRef  # noqa: F401 (供 # type: 注释与 matches_ref)
 
 try:  # pragma: no cover - 仅在 Python 3 下成立
     from time import perf_counter as _perf_counter

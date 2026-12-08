@@ -1172,7 +1172,6 @@ class OrderExecutor(object):
                 order.move_to(OrderStatus.BLOCKED, order.blockers[0].detail, tick)
                 return False
         # 05 已按稳定介质身份恢复原预留，必须与订单镜像对得上。
-        storage = self._storage()
         for canonical, row in sorted(order.reservations.items()):
             count = int(row.get("reserved", 0))
             actual = self._live_reserved(order, canonical)

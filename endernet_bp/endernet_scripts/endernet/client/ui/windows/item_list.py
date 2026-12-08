@@ -36,7 +36,7 @@ from .names import (
 )
 
 if 0 > 1:
-    from .....tooldelta.ui import ToolDeltaScreen
+    from .....tooldelta.ui import ToolDeltaScreen  # noqa: F401
 
 try:
     INTEGER_TYPES = (int, long)

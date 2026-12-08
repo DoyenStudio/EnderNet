@@ -1534,10 +1534,11 @@ class StorageService(NetworkService):
     def _reindex_keys(self, keys):
         # type: (tuple) -> None
         """提交之后只更新受影响的键：不重扫全部介质。"""
+        mounted_ids = sorted(self.mounted)
         for key in keys:
             stored = 0
             sources = set()
-            for medium_id in sorted(self.mounted):
+            for medium_id in mounted_ids:
                 medium = self.drivers.medium(medium_id)
                 if medium is None:
                     continue

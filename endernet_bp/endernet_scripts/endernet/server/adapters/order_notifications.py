@@ -41,7 +41,8 @@ def notify_order_completed(order, message=None, command=None, name_of=None,
     if online is None:
         from mod.server.extraServerApi import GetPlayerList
 
-        online = lambda player_id: player_id in GetPlayerList()
+        def online(player_id):
+            return player_id in GetPlayerList()
     if not online(order.player_id):
         return False
     if message is None:

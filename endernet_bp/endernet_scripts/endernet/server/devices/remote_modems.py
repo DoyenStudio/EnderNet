@@ -18,7 +18,6 @@ import math
 
 from ...common.definitions import (
     DENSE_CHANNEL_MODEM_ID,
-    REMOTE_CHANNEL_MODEM_ID,
     REMOTE_MODEM_IDS,
     REMOTE_MODEM_MAX_U,
 )
@@ -140,6 +139,10 @@ class RemoteModemService(object):
         self._allocated_on = {}
         #: {modem_key: cap_quarters} 上一次写入拓扑的线路根容量
         self._last_root_cap_q = {}
+        #: set[NodeKey] 已知已加载的光猫节点，用于 O(1) 空闲快路径
+        self._modem_keys = set()
+        #: 上一次同步时的 DeviceRegistry.version
+        self._last_registry_version = None
 
     # -- 配置持久化 ----------------------------------------------------------
 
@@ -171,15 +174,23 @@ class RemoteModemService(object):
         rec = self.registry.get(node_key)
         if rec is None or rec.device_id not in REMOTE_MODEM_IDS:
             return False, u"该方块不是远程信道接入器"
-        code = str(master_code or "").strip()
-        if not code:
+        raw = master_code if master_code is not None else ""
+        if not isinstance(raw, (str, type(u""))):
             return False, u"配置卡未记录有效的 4 级主骨干网码"
+        code_text = raw.strip()
+        if (
+            not code_text
+            or len(code_text) > 64
+            or not all(32 < ord(c) < 127 for c in code_text)
+        ):
+            return False, u"配置卡未记录有效的 4 级主骨干网码"
+        code = str(code_text)
         if self._should_persist_world() and hasattr(self.world, "write_modem_master_code"):
             try:
                 if not self.world.write_modem_master_code(node_key, code):
-                    return False, u"写入远程信道接入器数据失败，请重试"
+                    return False, u"写入接入器数据失败，请重试"
             except Exception:
-                return False, u"写入远程信道接入器数据失败，请重试"
+                return False, u"写入接入器数据失败，请重试"
         self.registry.update_config(node_key, {CONFIG_MODEM_CODE: code})
         self._mark_pair_dirty(node_key)
         self.sync_allocations(force=True)
@@ -199,7 +210,7 @@ class RemoteModemService(object):
             return False, u"该方块不是远程信道接入器"
         old_code = (rec.config or {}).get(CONFIG_MODEM_CODE) or ""
         if not old_code:
-            return False, u"该远程信道接入器尚未绑定主骨干"
+            return False, u"该接入器尚未绑定主骨干"
         if self._should_persist_world() and hasattr(self.world, "write_modem_master_code"):
             try:
                 self.world.write_modem_master_code(node_key, "")
@@ -209,17 +220,45 @@ class RemoteModemService(object):
         self._release_modem(node_key)
         self._mark_pair_dirty(node_key)
         self.sync_allocations(force=True)
-        return True, u"已解除远程信道接入器与主骨干 %s 的绑定" % old_code
+        return True, u"已解绑主骨干 %s" % old_code
 
     # -- 生命周期观察 --------------------------------------------------------
 
     def observe(self, change):
-        if change.node_key is None:
+        nk = change.node_key
+        if nk is None:
+            return
+        if change.kind in (ChangeKind.ADDED, ChangeKind.LOADED):
+            device_id = getattr(change, "device_id", None)
+            if device_id is None:
+                rec = self.registry.get(nk)
+                device_id = rec.device_id if rec is not None else None
+            if device_id in REMOTE_MODEM_IDS:
+                self._modem_keys.add(nk)
             return
         if change.kind in (ChangeKind.REMOVED, ChangeKind.UNLOADED):
-            if change.node_key in self._states or change.node_key in self._modem_to_coupler:
-                self._release_modem(change.node_key)
-                self._mark_pair_dirty(change.node_key)
+            if nk in self._modem_keys or nk in self._states or nk in self._modem_to_coupler:
+                self._release_modem(nk)
+                self._mark_pair_dirty(nk)
+                self._states.pop(nk, None)
+                self._last_root_cap_q.pop(nk, None)
+                self._modem_keys.discard(nk)
+                coupler = self._modem_to_coupler.pop(nk, None)
+                if coupler is not None:
+                    bucket = self._coupler_to_modems.get(coupler)
+                    if bucket is not None:
+                        bucket.discard(nk)
+                        if not bucket:
+                            self._coupler_to_modems.pop(coupler, None)
+            if nk in self._coupler_to_modems:
+                attached = self._coupler_to_modems.pop(nk, set())
+                for mk in attached:
+                    self._modem_to_coupler.pop(mk, None)
+                    self._release_modem(mk)
+                    self._states.pop(mk, None)
+                    self._last_root_cap_q.pop(mk, None)
+                    if self.registry.get(mk) is not None:
+                        self.topology.mark_dirty(mk)
 
     # -- 拓扑远程连边与线路根容量提供者 --------------------------------------
 
@@ -260,7 +299,7 @@ class RemoteModemService(object):
             self.sync_allocations()
             st = self._states.get(node_key)
         if st is None or not st.master_code:
-            return u"§e[%s] §7未绑定主骨干（潜行右键主骨干复制网码后，用配置卡右键此方块绑定）" % label
+            return u"§e[%s] §7未绑定主骨干（用配置卡绑定主骨干网码）" % label
         if st.online:
             route = u"中继0%损耗" if st.via_relay else (u"直连%.1f%%损耗" % st.loss_pct)
             return (
@@ -278,6 +317,44 @@ class RemoteModemService(object):
         # 待拓扑发布稳定后再统一核对，彻底避免大型远端网 (>16 节点) 触发重建-拆线振荡死循环。
         if not force and not self.topology.is_idle():
             return 0
+
+        reg_ver = getattr(self.registry, "version", None)
+        if reg_ver is not None:
+            if reg_ver != self._last_registry_version:
+                modems = []
+                modem_keys = set()
+                for rec in self.registry.all_records():
+                    if rec.device_id in REMOTE_MODEM_IDS and rec.loaded:
+                        modems.append(rec)
+                        modem_keys.add(rec.node_key)
+                self._modem_keys = modem_keys
+                self._last_registry_version = reg_ver
+            else:
+                if (
+                    not self._modem_keys
+                    and not self._states
+                    and not self._modem_to_coupler
+                    and not self._coupler_to_modems
+                ):
+                    return 0
+                modems = []
+                for mk in list(self._modem_keys):
+                    rec = self.registry.get(mk)
+                    if rec is not None and rec.device_id in REMOTE_MODEM_IDS and rec.loaded:
+                        modems.append(rec)
+            if (
+                not modems
+                and not self._states
+                and not self._modem_to_coupler
+                and not self._coupler_to_modems
+            ):
+                return 0
+        else:
+            modems = []
+            for rec in self.registry.all_records():
+                if rec.device_id in REMOTE_MODEM_IDS and rec.loaded:
+                    modems.append(rec)
+
         from ..multiblock.machines import BackboneMatrixMachine, MachineState
 
         # 1. 索引所有在线的 4 级主骨干与已配对在线星穹中继塔
@@ -292,11 +369,7 @@ class RemoteModemService(object):
                 elif m.mode == "relay" and m.state == MachineState.ONLINE and m.paired_master_code:
                     relays_by_master.setdefault(m.paired_master_code, []).append(m)
 
-        # 2. 收集全部已加载光猫，按坐标确定性排序（防抢池顺序抖动）
-        modems = []
-        for rec in self.registry.all_records():
-            if rec.device_id in REMOTE_MODEM_IDS and rec.loaded:
-                modems.append(rec)
+        # 2. 按坐标确定性排序（防抢池顺序抖动）
         modems.sort(key=lambda r: r.node_key.as_key())
         active_keys = set(r.node_key for r in modems)
 
@@ -323,7 +396,7 @@ class RemoteModemService(object):
                 new_states[mk] = ModemState(
                     mk, rec.device_id, "", False, max_u=max_u,
                     reason_code="unbound",
-                    reason_detail=u"未绑定主骨干（请用配置卡右键绑定 4 级主骨干）",
+                    reason_detail=u"未绑定主骨干（请用配置卡绑定）",
                 )
                 continue
 
@@ -333,7 +406,7 @@ class RemoteModemService(object):
                 new_states[mk] = ModemState(
                     mk, rec.device_id, code, False, max_u=max_u,
                     reason_code="master_missing",
-                    reason_detail=u"找不到已成型的 4 级主骨干 %s" % code,
+                    reason_detail=u"找不到主骨干 %s" % code,
                 )
                 continue
 
@@ -361,7 +434,7 @@ class RemoteModemService(object):
                     mk, rec.device_id, code, False, max_u=max_u,
                     master_core_key=master.core_key,
                     reason_code="master_no_coupler",
-                    reason_detail=u"主骨干 %s 缺少有效基带耦合端口" % code,
+                    reason_detail=u"主骨干 %s 缺少基带耦合口" % code,
                 )
                 continue
 
@@ -389,7 +462,7 @@ class RemoteModemService(object):
                 if nearest_relay_gap is not None:
                     detail = u"跨维超出星穹中继塔信号范围（最近 %.0f/%d 格）" % nearest_relay_gap
                 else:
-                    detail = u"跨维接入需在当前维度部署已配对且在线的星穹中继塔"
+                    detail = u"跨维需在当前维度部署已配对在线中继塔"
                 new_states[mk] = ModemState(
                     mk, rec.device_id, code, False, max_u=max_u,
                     master_core_key=master.core_key,

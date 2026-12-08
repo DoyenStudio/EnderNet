@@ -165,7 +165,7 @@ from .network import (
     ServiceRegistry,
 )
 from .network import SchedulerService
-from .network import BasebandState, ControllerState, TopologyService
+from .network import ControllerState, TopologyService
 from .runtime import EventKind, EventQueue
 from .runtime import ChangeKind, DeviceLifecycle
 from .runtime import LogicalClock, SchedulerPolicy

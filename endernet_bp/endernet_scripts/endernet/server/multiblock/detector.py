@@ -11,8 +11,8 @@
    多方块，防止两座紧邻多方块互抢端口。
 """
 
-from ...common.identity import NodeKey
-from ...common.multiblock_palette import AIR_BLOCK_ID, StructureValidationResult
+from ...common.identity import NodeKey  # noqa: F401 (仅用于 # type: 注释)
+from ...common.multiblock_palette import StructureValidationResult  # noqa: F401 (仅用于 # type: 注释)
 
 
 def chunks_in_box(min_pos, max_pos):

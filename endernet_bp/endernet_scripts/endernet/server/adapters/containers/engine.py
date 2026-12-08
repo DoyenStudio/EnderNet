@@ -56,12 +56,8 @@ from ....common.resources import (
     item_key_from_dict,
 )
 from ....common.resources import normalize_engine_item  # noqa: F401 (转出给服务端调用点)
-from ....common.protocol import (
-    ContainerCapabilities,
-    Reason,
-    TransferReceipt,
-    TransferStatus,
-)
+from ....common.protocol import ContainerCapabilities
+from ....common.protocol import TransferReceipt  # noqa: F401 (仅用于 # type: 注释)
 from ....common.resources import ResourceKey  # noqa: F401 (仅用于 # type: 注释)
 from ....common.resources.key import _fast_copy
 from ...storage import InventoryEndpoint, slot_extract, slot_insert

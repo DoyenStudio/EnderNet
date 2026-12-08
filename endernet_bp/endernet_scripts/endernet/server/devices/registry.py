@@ -168,6 +168,7 @@ class DeviceRegistry(object):
         self.replacements = 0
         self.reloads = 0
         self.conversions = 0
+        self.version = 0
 
     # -- 注册 / 注销 ---------------------------------------------------
 
@@ -187,6 +188,7 @@ class DeviceRegistry(object):
                 existing.loaded = True
                 self._unloaded.discard(node_key)
                 self.reloads += 1
+                self.version += 1
                 return RegisterOutcome(existing, RegisterKind.RELOADED)
             # 同一位置同一方块的重复通知（放置事件叠加复查等）。
             return RegisterOutcome(existing, RegisterKind.DUPLICATE)
@@ -209,6 +211,7 @@ class DeviceRegistry(object):
         )
         self._by_node[node_key] = record
         self._by_chunk.setdefault(node_key.chunk_key(), set()).add(node_key)
+        self.version += 1
         return RegisterOutcome(record, kind, replaced)
 
     def convert(self, node_key, device_id):
@@ -227,6 +230,7 @@ class DeviceRegistry(object):
             return None
         record.device_id = device_id
         self.conversions += 1
+        self.version += 1
         return record
 
     def unregister(self, node_key):
@@ -275,6 +279,7 @@ class DeviceRegistry(object):
             if not bucket:
                 del self._by_chunk[node_key.chunk_key()]
         self._unloaded.discard(node_key)
+        self.version += 1
         return record
 
     # -- 记录的 config -------------------------------------------------
@@ -309,6 +314,7 @@ class DeviceRegistry(object):
             return False
         record.loaded = True
         self._unloaded.discard(node_key)
+        self.version += 1
         return True
 
     def mark_unloaded(self, node_key):
@@ -322,6 +328,7 @@ class DeviceRegistry(object):
             return False
         record.loaded = False
         self._unloaded.add(node_key)
+        self.version += 1
         return True
 
     def unload_chunk(self, chunk_key):

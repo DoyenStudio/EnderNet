@@ -31,7 +31,7 @@
 from ...common.protocol import BlockReason, Reason
 from ..persistence import Record
 from .controller import (
-    AccessGrant,  # noqa: F401（供 # type: 注释）
+    AccessGrant,  # noqa: F401 (仅用于 # type: 注释)
     MasterController,
     RequestLedger,
     RunState,
@@ -45,7 +45,7 @@ from .controller import (
 from .node import NetworkNode
 from .services import (
     AssemblyProfile,
-    NetworkService,  # noqa: F401（供 # type: 注释）
+    NetworkService,  # noqa: F401 (仅用于 # type: 注释)
     ServiceFactory,
     ServiceId,
 )

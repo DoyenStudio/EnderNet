@@ -29,7 +29,8 @@
 """
 
 from ...common.definitions import ORDER_MIN_CONTROLLER_TIER
-from ...common.identity import DeviceRef, NodeKey, ref_key  # noqa: F401（供 # type: 注释）
+from ...common.identity import DeviceRef  # noqa: F401 (仅用于 # type: 注释)
+from ...common.identity import ref_key
 from ...common.protocol import (
     BlockReason,
     CommandKind,

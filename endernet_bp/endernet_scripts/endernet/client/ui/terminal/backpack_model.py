@@ -52,6 +52,7 @@
 """
 
 from ....common.resources import engine_item_key
+from ....common.resources.key import _fast_copy
 from ..shared import stack_size
 
 #: 界面槽号的两个区段。与 `common_terminal_panel.json` 的两个 collection
@@ -221,9 +222,6 @@ def _read_engine_items():
     """
     from .....tooldelta.api.client.player import GetLocalPlayerHotbarAndInvItems
     return GetLocalPlayerHotbarAndInvItems(get_user_data=True)
-
-
-from ....common.resources.key import _fast_copy
 
 
 def _raw_item_sig(raw):

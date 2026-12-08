@@ -451,13 +451,15 @@ def main():
             path.write_text(expected, encoding="utf-8")
     defs_path = RP / "ui/_ui_defs.json"
     defs = json.loads(defs_path.read_text(encoding="utf-8"))
+    defs_changed = False
     for relative in files:
         if relative not in defs["ui_defs"]:
             if args.check:
                 failures.append(relative + " missing registration")
             else:
                 defs["ui_defs"].append(relative)
-    if not args.check:
+                defs_changed = True
+    if not args.check and defs_changed:
         defs_path.write_text(json.dumps(defs, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
     if failures:
         raise SystemExit("\n".join(failures))

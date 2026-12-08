@@ -971,6 +971,7 @@ class ServerEventBinder(object):
                 and not self._is_sneaking(use.player_id)):
             held_item = self._held_item_id(use.player_id, use.item_id)
             if held_item not in (CONFIG_CARD_ID, WRENCH_ID) and held_item not in WIRELESS_TERMINAL_IDS:
+                event.cancel()
                 if self._open_limiter.allow(use.player_id):
                     self.on_remote_modem_inspect(
                         use.player_id,

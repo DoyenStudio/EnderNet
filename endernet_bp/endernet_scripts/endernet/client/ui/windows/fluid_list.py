@@ -13,7 +13,7 @@ from .names import (
 )
 
 if 0 > 1:
-    from .....tooldelta.ui import ToolDeltaScreen
+    from .....tooldelta.ui import ToolDeltaScreen  # noqa: F401
 
 
 def show_fluid_list_window(screen, fluid_ids, max_fluids, title="流体列表"):

@@ -22,10 +22,8 @@ from ....common.resources.item_codec import with_engine_empty_values
 from ...crafting import patterns as pattern_codec
 from ...multiblock.machines import (
     ChunkAnchorMachine,
-    EntropyReactorMachine,
     IndustrialMatrixMachine,
     NanoMatrixMachine,
-    SingularityStabilizerMachine,
 )
 from ..engine_text import engine_item_data, engine_text
 from ..multiblock import (
@@ -680,7 +678,7 @@ class MultiblockUiService(object):
         self.publish(player_id, snap)
 
     def _parse_int(self, value, default=None):
-        if isinstance(value, bool):
+        if isinstance(value, (bool, float)):
             return default
         try:
             return int(value)
@@ -836,11 +834,17 @@ class MultiblockUiService(object):
 
         if action == "anchor_feed_crystal":
             for eslot, item in sorted(self.inv.all_slots(player_id).items()):
-                if item.get("newItemName") == "endernet:resonance_stabilizer_crystal":
-                    taken, _ = self.inv.consume_slot(player_id, eslot, 1)
-                    if taken > 0:
-                        machine.feed_crystal(taken)
-                        return u"§a已补充稳态结晶 +1（当前 %d）" % machine.crystal_buffer, True
+                if item.get("newItemName") != "endernet:resonance_stabilizer_crystal":
+                    continue
+                raw_aux = item.get("newAuxValue")
+                if raw_aux is None:
+                    raw_aux = item.get("auxValue", 0)
+                if isinstance(raw_aux, bool) or self._parse_int(raw_aux) != 0:
+                    continue
+                taken, _ = self.inv.consume_slot(player_id, eslot, 1)
+                if taken > 0:
+                    machine.feed_crystal(taken)
+                    return u"§a已补充稳态结晶 +1（当前 %d）" % machine.crystal_buffer, True
             return u"§e背包中没有谐振稳态结晶", False
 
         return u"", False
