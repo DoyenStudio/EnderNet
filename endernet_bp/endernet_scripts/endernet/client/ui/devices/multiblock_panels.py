@@ -368,14 +368,37 @@ class EntropyReactorPanel(MultiblockContainerProxyBase):
         d = snap.get("data") or {}
         stored = int(d.get("energy_stored") or 0)
         cap = max(1, int(d.get("energy_capacity") or 1))
+        pct = min(100, int((stored * 100) // cap))
         mode = str(d.get("mode") or "A")
         burn = int(d.get("burn_ticks_left") or 0)
+        cur_rate = int(d.get("current_rate") or 0)
+        eff_supply = int(d.get("effective_supply") or 0)
+        throttled = bool(d.get("throttled"))
+        if cur_rate > 0:
+            mode_tag = u"燃耗中"
+            out_text = u"+%d EN/t" % cur_rate
+            if eff_supply > cur_rate:
+                out_text = u"+%d (峰值%d)" % (cur_rate, eff_supply)
+        elif throttled:
+            mode_tag = u"满电节流"
+            out_text = u"电容 ≤%d/t" % eff_supply if eff_supply > 0 else u"待机"
+        elif stored > 0:
+            mode_tag = u"电容放电"
+            out_text = u"电容 ≤%d/t" % eff_supply
+        else:
+            mode_tag = u"缺料待机"
+            out_text = u"0 EN/t"
+        fuel_total = int(d.get("fuel_total") or 0)
+        if mode == "B":
+            fuel_text = u"料%d · 粉%d" % (fuel_total, int(d.get("catalyst_dust") or 0))
+        else:
+            fuel_text = u"待燃 %d" % fuel_total
         return [
-            (u"模式", u"%s (%s)" % (mode, u"节流" if d.get("throttled") else u"供能")),
-            (u"发电", u"+%d EN/t" % int(d.get("current_rate") or 0)),
-            (u"储电", u"%s / %s" % (_format_num(stored), _format_num(cap))),
-            (u"燃耗", (u"%d t" % burn) if burn > 0 else u"待机"),
-            (u"燃料", u"料%d · 粉%d" % (int(d.get("fuel_total") or 0), int(d.get("catalyst_dust") or 0))),
+            (u"模式", u"%s (%s)" % (mode, mode_tag)),
+            (u"供能", out_text),
+            (u"储电", u"%s/%s (%d%%)" % (_format_num(stored), _format_num(cap), pct)),
+            (u"燃耗", (u"%d t" % burn) if burn > 0 else (u"满电待机" if throttled else u"待机")),
+            (u"燃料", fuel_text),
         ], ""
 
 

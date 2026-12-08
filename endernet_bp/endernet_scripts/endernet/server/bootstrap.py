@@ -1588,9 +1588,6 @@ class ServerBootstrap(object):
         network_states_applied = self._apply_archived_network_states()
         self.transcribers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self.storage_transfers.prepare(self.clock.current_tick(), self._transcriber_energy)
-        self._multiblock_ctx_cache = self._settle_multiblock_networks(
-            settle_inputs=self._settle_input_power
-        )
         if self._engine_bound:
             from .adapters.multiblock import drain_port_containers
             if not self._mb_initial_drain_done:
@@ -1609,6 +1606,9 @@ class ServerBootstrap(object):
         elif self._mb_port_slot_factory is not None and (self.tick_count % 5 == 0):
             from .adapters.multiblock import drain_port_containers
             drain_port_containers(self.multiblocks, slot_factory=self._mb_port_slot_factory)
+        self._multiblock_ctx_cache = self._settle_multiblock_networks(
+            settle_inputs=self._settle_input_power
+        )
         multiblock_tick = self.multiblocks.tick(
             network_context_fn=self._multiblock_network_context
         )
@@ -2474,10 +2474,13 @@ class ServerBootstrap(object):
                 _cid, ch_ok, _au, _pk = links[ck]
                 if isinstance(m, EntropyReactorMachine):
                     if m.formed and tier >= m.blueprint.min_controller_tier:
+                        m.produce_for_settle()
                         reactors.append(m)
-                        rate = m.current_rate
-                        if rate <= 0 and m.energy_stored > 0:
-                            rate = min(m.energy_stored, 16384 if m.mode == "B" else 2048)
+                        cap_avail = (
+                            min(m.energy_stored, m.max_discharge_rate())
+                            if m.energy_stored > 0 else 0
+                        )
+                        rate = max(m.current_rate, cap_avail)
                         reactor_supply += rate
                 else:
                     relay_paired = (

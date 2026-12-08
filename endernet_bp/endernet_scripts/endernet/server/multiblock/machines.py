@@ -1076,6 +1076,8 @@ class EntropyReactorMachine(MultiblockMachine):
     def __init__(self, core_key, blueprint):
         super(EntropyReactorMachine, self).__init__(core_key, blueprint)
         self.mode = "A"
+        self.fuel_core_count = 0
+        self.annihilation_core_count = 0
         self.capacitor_count = 0
         self.energy_capacity = self.CAPACITOR_EN
         self.energy_stored = 0
@@ -1083,15 +1085,34 @@ class EntropyReactorMachine(MultiblockMachine):
         self.current_rate = 0
         self.fuel_queue = {}  # {item_id: count}
         self.catalyst_dust = 0
+        self._generated_this_frame = False
 
     def _recompute_structure_metrics(self):
-        self.mode = "B" if self.variant_id == "er_b" else "A"
+        self.fuel_core_count = len(
+            self.functional_poses.get("endernet:resonance_fuel_core", ())
+        )
+        self.annihilation_core_count = len(
+            self.functional_poses.get("endernet:entropy_annihilation_core", ())
+        )
+        self.mode = (
+            "B"
+            if (self.variant_id == "er_b" or self.annihilation_core_count > 0)
+            else "A"
+        )
         self.capacitor_count = len(
             self.functional_poses.get("endernet:resonance_capacitor_block", ())
         )
         self.energy_capacity = max(1, self.capacitor_count) * self.CAPACITOR_EN
         if self.energy_stored > self.energy_capacity:
             self.energy_stored = self.energy_capacity
+
+    def max_discharge_rate(self):
+        # type: () -> int
+        """电容瞬时最大放电速率（EN/t）：模式 A 2048，模式 B 按湮灭核数 4096~16384。"""
+        if self.mode == "B":
+            cores = self.annihilation_core_count if self.annihilation_core_count > 0 else 4
+            return max(4096, min(4, cores) * 4096)
+        return 2048
 
     def requires_network_connection(self):
         return True
@@ -1137,13 +1158,28 @@ class EntropyReactorMachine(MultiblockMachine):
         else:
             self.state = MachineState.ONLINE
 
+    def accepts_item(self, item_id):
+        # type: (str) -> bool
+        """判定当前模式是否接受该燃料/催化剂（模式 A 不误吞末影粉；模式 B 向下兼容模式 A 燃料）。"""
+        if item_id == "endernet:ender_dust":
+            return self.mode == "B"
+        spec = self.FUELS.get(item_id)
+        if spec is None:
+            return False
+        return self.mode == "B" or spec[0] == "A"
+
     def feed_fuel(self, item_id, count=1):
         if count <= 0:
             return False
         if item_id == "endernet:ender_dust":
+            if self.mode != "B":
+                return False
             self.catalyst_dust += int(count)
             return True
-        if item_id not in self.FUELS:
+        spec = self.FUELS.get(item_id)
+        if spec is None:
+            return False
+        if self.mode != "B" and spec[0] != "A":
             return False
         self.fuel_queue[item_id] = self.fuel_queue.get(item_id, 0) + int(count)
         return True
@@ -1152,12 +1188,12 @@ class EntropyReactorMachine(MultiblockMachine):
         # 95% 满电自动节流，绝不白烧燃料
         if self.energy_stored >= int(self.energy_capacity * 0.95):
             return False
-        # 优先烧高能匹配燃料
+        # 优先烧高能匹配燃料；模式 B 向下兼容模式 A 燃料作为备用燃料
         candidates = sorted(
             self.FUELS.items(), key=lambda kv: -kv[1][1]
         )
         for fid, (req_mode, rate, ticks, need_dust) in candidates:
-            if req_mode != self.mode:
+            if req_mode == "B" and self.mode != "B":
                 continue
             if self.fuel_queue.get(fid, 0) <= 0:
                 continue
@@ -1172,7 +1208,7 @@ class EntropyReactorMachine(MultiblockMachine):
             return True
         return False
 
-    def tick(self):
+    def _step_burn(self):
         if not self.formed:
             return
         if self.burn_ticks_left <= 0:
@@ -1182,16 +1218,28 @@ class EntropyReactorMachine(MultiblockMachine):
             self.burn_ticks_left -= 1
             self.energy_stored = min(self.energy_capacity, self.energy_stored + self.current_rate)
             if self.burn_ticks_left == 0:
-                self.current_rate = 0
+                # 燃尽当帧立即尝试无缝续燃，消除燃料切换间隙的 1 tick 闪断
+                if not self._try_ignite():
+                    self.current_rate = 0
+
+    def produce_for_settle(self):
+        """在网络能源结算前执行本帧产电（与 tick() 互斥防重），消除冷启动与切燃料闪断。"""
+        if not self.formed or self._generated_this_frame:
+            return
+        self._step_burn()
+        self._generated_this_frame = True
+
+    def tick(self):
+        if self._generated_this_frame:
+            self._generated_this_frame = False
+            return
+        self._step_burn()
 
     def power_supply_en(self):
         if not self.formed or self.state != MachineState.ONLINE:
             return 0
-        if self.current_rate > 0:
-            return self.current_rate
-        if self.energy_stored > 0:
-            return 16384 if self.mode == "B" else 2048
-        return 0
+        cap_avail = min(self.energy_stored, self.max_discharge_rate()) if self.energy_stored > 0 else 0
+        return max(self.current_rate, cap_avail)
 
     def draw_energy(self, amount):
         if not self.formed or amount <= 0:
@@ -1224,7 +1272,11 @@ class EntropyReactorMachine(MultiblockMachine):
     def ui_data(self):
         return {
             "mode": self.mode,
+            "fuel_core_count": self.fuel_core_count,
+            "annihilation_core_count": self.annihilation_core_count,
             "current_rate": self.current_rate,
+            "discharge_rate": self.max_discharge_rate(),
+            "effective_supply": self.power_supply_en(),
             "energy_stored": self.energy_stored,
             "energy_capacity": self.energy_capacity,
             "capacitor_count": self.capacitor_count,
@@ -1239,8 +1291,8 @@ class EntropyReactorMachine(MultiblockMachine):
         lines = super(EntropyReactorMachine, self).status_lines()
         if self.formed:
             lines.append(
-                u"§f模式 %s | 实时输出: +%d EN/t | 缓存: %d / %d EN"
-                % (self.mode, self.current_rate, self.energy_stored, self.energy_capacity)
+                u"§f模式 %s | 燃耗产出: +%d EN/t | 供电上限: %d EN/t | 缓存: %d / %d EN"
+                % (self.mode, self.current_rate, self.power_supply_en(), self.energy_stored, self.energy_capacity)
             )
             lines.append(
                 u"§f电容块: %d | 剩余燃耗: %d tick | 末影粉催化: %d"

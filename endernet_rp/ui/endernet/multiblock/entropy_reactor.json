@@ -42,7 +42,7 @@
                     "layer": 0,
                     "size": [
                         176,
-                        196
+                        198
                     ],
                     "controls": [
                         {
@@ -133,7 +133,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             25,
-                                                            20
+                                                            18
                                                         ]
                                                     }
                                                 },
@@ -144,7 +144,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             26,
-                                                            82
+                                                            84
                                                         ],
                                                         "layer": 2,
                                                         "color": [
@@ -161,7 +161,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             52,
-                                                            78
+                                                            80
                                                         ],
                                                         "$container_slot_index": 0
                                                     }
@@ -173,7 +173,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             52,
-                                                            78
+                                                            80
                                                         ],
                                                         "size": [
                                                             18,
@@ -190,7 +190,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             88,
-                                                            82
+                                                            84
                                                         ],
                                                         "layer": 2,
                                                         "color": [
@@ -207,7 +207,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             122,
-                                                            78
+                                                            80
                                                         ],
                                                         "$container_slot_index": 1
                                                     }
@@ -219,7 +219,7 @@
                                                         "anchor_to": "top_left",
                                                         "offset": [
                                                             122,
-                                                            78
+                                                            80
                                                         ],
                                                         "size": [
                                                             18,

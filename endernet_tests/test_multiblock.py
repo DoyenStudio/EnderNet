@@ -1031,11 +1031,11 @@ class TestMultiblockGuiAndBridges(unittest.TestCase):
         pearl = {"newItemName": "minecraft:ender_pearl", "newAuxValue": 0, "count": 4}
         cube = {"newItemName": "endernet:dense_mass_cube", "newAuxValue": 0, "count": 2}
         dust = {"newItemName": "endernet:ender_dust", "newAuxValue": 0, "count": 3}
-        # 反应堆核心 2 格槽位校验：模式 A 槽 0 拒收模式 B 燃料、放行末影珍珠；槽 1 只收末影粉
+        # 反应堆核心 2 格槽位校验：模式 A 槽 0 拒收模式 B 燃料、放行末影珍珠；模式 A 不耗末影粉，槽 1 拒收防误吞
         self.assertFalse(accepts_multiblock_container_put(server.multiblocks, er.core_key, 0, cube))
         self.assertTrue(accepts_multiblock_container_put(server.multiblocks, er.core_key, 0, pearl))
         self.assertFalse(accepts_multiblock_container_put(server.multiblocks, er.core_key, 1, pearl))
-        self.assertTrue(accepts_multiblock_container_put(server.multiblocks, er.core_key, 1, dust))
+        self.assertFalse(accepts_multiblock_container_put(server.multiblocks, er.core_key, 1, dust))
 
         inv = _FakeInvOps({
             2: {"newItemName": "endernet:resonance_stabilizer_crystal", "newAuxValue": 0, "count": 3},
@@ -1072,9 +1072,10 @@ class TestMultiblockGuiAndBridges(unittest.TestCase):
             server.multiblocks,
             slot_factory=lambda k: fake_containers.get(k, _FakePortSlots(size=36)),
         )
-        self.assertEqual(drained, 53)
+        self.assertEqual(drained, 50)
         self.assertEqual(er.fuel_queue.get("minecraft:ender_pearl"), 4)
-        self.assertEqual(er.catalyst_dust, 3)
+        self.assertEqual(er.catalyst_dust, 0)
+        self.assertIsNotNone(fake_containers[er.core_key].items[1])  # 模式 A 保留末影粉，不误吞
         self.assertEqual(er.fuel_queue.get("minecraft:blaze_powder"), 6)
         self.assertIsNotNone(fake_containers[NodeKey(0, er_io[0], er_io[1], er_io[2])].items[1])
         self.assertAlmostEqual(sg.mass_buffer, before_sg_mass + 40.0, places=2)

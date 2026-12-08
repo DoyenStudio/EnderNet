@@ -423,16 +423,10 @@ def accepts_multiblock_container_put(manager, node_key, slot_index, item_dict):
 
     if isinstance(machine, EntropyReactorMachine):
         if slot_index is not None and int(slot_index) == 1:
-            return item_id == "endernet:ender_dust"
+            return machine.mode == "B" and item_id == "endernet:ender_dust"
         if slot_index is not None and int(slot_index) == 0:
-            return (
-                item_id in EntropyReactorMachine.FUELS
-                and EntropyReactorMachine.FUELS[item_id][0] == machine.mode
-            )
-        return (item_id == "endernet:ender_dust") or (
-            item_id in EntropyReactorMachine.FUELS
-            and EntropyReactorMachine.FUELS[item_id][0] == machine.mode
-        )
+            return item_id in EntropyReactorMachine.FUELS and machine.accepts_item(item_id)
+        return machine.accepts_item(item_id)
     return None
 
 
@@ -906,11 +900,7 @@ def drain_port_containers(manager, slot_factory=None, dirty_cores=None, sweep_ti
                         consumed_total += count
                         machine_changed = True
                 elif bp_id == "entropy_reactor":
-                    valid = (item_id == "endernet:ender_dust") or (
-                        item_id in EntropyReactorMachine.FUELS
-                        and EntropyReactorMachine.FUELS[item_id][0] == machine.mode
-                    )
-                    if valid and slots.write(idx, EMPTY_SLOT_ITEM):
+                    if machine.accepts_item(item_id) and slots.write(idx, EMPTY_SLOT_ITEM):
                         machine.feed_fuel(item_id, count)
                         consumed_total += count
                         machine_changed = True
