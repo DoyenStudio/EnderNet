@@ -24,9 +24,13 @@ from ...common.channels.multiblock_hologram import (
     MAX_ERROR_HIGHLIGHTS,
     build_event_classes,
     diff_hologram_blocks,
+    hologram_lacked_requirements,
     variant_label,
 )
 from ...common.multiblock_palette import AIR_BLOCK_ID, BLUEPRINTS_BY_ID
+from ...common.multiblocks import MULTIBLOCK_BLOCKS
+
+_BLOCK_LABELS = dict((spec.id, spec.label) for spec in MULTIBLOCK_BLOCKS)
 
 _SERVICE = None
 _EVENT_CLASSES = {}
@@ -250,6 +254,7 @@ class MultiblockHologramClient(object):
         self._had_pending = False
         self._last_missing_count = 0
         self._last_wrong_count = 0
+        self._last_lacked = {}
 
     def _notify_dismiss(self):
         if self._send_dismiss_cb is not None:
@@ -307,6 +312,7 @@ class MultiblockHologramClient(object):
         self._had_pending = False
         self._last_missing_count = 0
         self._last_wrong_count = 0
+        self._last_lacked = {}
         if _GLOBAL_OWNER is self:
             _GLOBAL_OWNER = None
         if notify_server and was_active:
@@ -367,7 +373,7 @@ class MultiblockHologramClient(object):
         }
         _GLOBAL_OWNER = self
         missing_n, wrong_n = self._refresh_visuals(force_tip=True)
-        self._had_pending = (missing_n > 0 or wrong_n > 0)
+        self._had_pending = (missing_n > 0 or wrong_n > 0 or bool(self._last_lacked))
 
     def _within_range(self):
         if self._active is None:
@@ -398,15 +404,34 @@ class MultiblockHologramClient(object):
             self.clear(notify_server=True)
             return 0, 0
 
+        # 复用单次方块读缓存，同时计算缺失/错块与必需端口/核心数量约束
+        read_cache = {}
+
+        def _cached_read(pos):
+            val = read_cache.get(pos)
+            if val is None:
+                val = self.port.get_block_name(pos)
+                read_cache[pos] = val
+            return val
+
         missing, wrong = diff_hologram_blocks(
             cfg["blueprint_id"],
             cfg["variant_id"],
             cfg["core_pos"],
             cfg["facing"],
-            self.port.get_block_name,
+            _cached_read,
         )
+        lacked = hologram_lacked_requirements(
+            cfg["blueprint_id"],
+            cfg["variant_id"],
+            cfg["core_pos"],
+            cfg["facing"],
+            _cached_read,
+        )
+        prev_lacked = self._last_lacked
         self._last_missing_count = len(missing)
         self._last_wrong_count = len(wrong)
+        self._last_lacked = dict(lacked)
 
         # 1. 增量更新每格居中微缩方块（放好一块只消那一格，无整座闪烁）
         for old_pos in list(self._ghost_cells.keys()):
@@ -431,26 +456,41 @@ class MultiblockHologramClient(object):
                 if mid:
                     self._error_models[wpos] = mid
 
+        def _lacked_text(items):
+            segs = []
+            for key, cnt in sorted(items.items()):
+                name = _BLOCK_LABELS.get(key, key)
+                segs.append(u"%s×%d" % (name, int(cnt)))
+            return u"、".join(segs)
+
         # 3. 提示反馈
         if force_tip:
             parts = [
                 u"§b[全息投影] §f%s · %s (%d/%d)"
                 % (cfg["blueprint_label"], cfg["variant_label"], cfg["tier_index"], cfg["tier_count"])
             ]
-            if not missing and not wrong:
+            if not missing and not wrong and not lacked:
                 parts.append(u"§a · 已全部就位")
             else:
                 if missing:
                     parts.append(u"§7 · 待放 %d 块" % len(missing))
                 if wrong:
                     parts.append(u"§c · 错块 %d 处" % len(wrong))
+                if not missing and not wrong and lacked:
+                    parts.append(u"§e · 还需替换放入: %s" % _lacked_text(lacked))
             self.port.show_tip(u"".join(parts))
-        elif self._had_pending and not missing and not wrong:
+        elif not missing and not wrong and lacked and lacked != prev_lacked:
+            self.port.show_tip(
+                u"§e[全息投影] 外壳已齐，还需替换放入: %s" % _lacked_text(lacked)
+            )
+        elif self._had_pending and not missing and not wrong and not lacked:
             self.clear(
                 tip_text=u"§a[全息投影] %s · %s 已搭建完成！"
                 % (cfg["blueprint_label"], cfg["variant_label"]),
                 notify_server=True,
             )
+        if missing or wrong or lacked:
+            self._had_pending = True
         return len(missing), len(wrong)
 
     def on_tick(self, _event=None):

@@ -119,7 +119,8 @@ def diff_hologram_blocks(blueprint_id, variant_id, core_pos, facing, read_block_
 
     返回 `(missing_blocks, wrong_positions)`：
     - `missing_blocks`: `{(wx, wy, wz): canonical_block_id}`，仅含当前为空气的目标槽位；
-    - `wrong_positions`: `[(wx, wy, wz), ...]`（已排序），含槽位放错方块或必空空腔被异物占据的位置。
+    - `wrong_positions`: `[(wx, wy, wz), ...]`（已排序），含槽位放错方块或必空空腔被异物占据的位置；
+      只要实际方块属于该槽位 `allowed` 候选集中的任意一种，均视为合法，绝不标红。
     """
     bp = BLUEPRINTS_BY_ID.get(blueprint_id)
     if bp is None:
@@ -146,6 +147,35 @@ def diff_hologram_blocks(blueprint_id, variant_id, core_pos, facing, read_block_
 
     wrong.sort()
     return missing, wrong
+
+
+def hologram_lacked_requirements(blueprint_id, variant_id, core_pos, facing, read_block_fn):
+    # type: (str, str, tuple, str, object) -> dict
+    """核对当前已放置方块是否满足蓝图必需端口/核心数量约束（含单品与组内合计）。
+
+    返回 `{block_id_or_group_label: lacked_count}`；为空 dict 表示全部数量约束均已满足。
+    """
+    bp = BLUEPRINTS_BY_ID.get(blueprint_id)
+    if bp is None:
+        return {}
+    pal = bp.variant_by_id(variant_id).rotated(facing)
+    cx, cy, cz = int(core_pos[0]), int(core_pos[1]), int(core_pos[2])
+    found_counts = {}
+    for (rx, ry, rz), allowed in pal.slots.items():
+        pos = (cx + rx, cy + ry, cz + rz)
+        actual = read_block_fn(pos) or AIR_BLOCK_ID
+        if actual in allowed:
+            found_counts[actual] = found_counts.get(actual, 0) + 1
+    lacked = {}
+    for bid, req in pal.require_counts.items():
+        have = found_counts.get(bid, 0)
+        if have < req:
+            lacked[bid] = req - have
+    for bids, req, lbl in getattr(pal, "require_any_counts", ()):
+        have = sum(found_counts.get(bid, 0) for bid in bids)
+        if have < req:
+            lacked[lbl] = req - have
+    return lacked
 
 
 def build_palette_dict(missing_blocks):

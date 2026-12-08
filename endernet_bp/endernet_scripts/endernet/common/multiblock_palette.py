@@ -101,8 +101,9 @@ class StructurePalette(object):
         air_poses=None,
         require_counts=None,
         functional_ids=None,
+        require_any_counts=None,
     ):
-        # type: (str, str, dict, object, object, object) -> None
+        # type: (str, str, dict, object, object, object, object) -> None
         self.variant_id = variant_id
         self.core_id = core_id
         #: {(rx, ry, rz): tuple[str, ...]}，不含 (0, 0, 0)
@@ -119,6 +120,12 @@ class StructurePalette(object):
         self.slots = norm_slots
         self.air_poses = frozenset(p for p in (air_poses or ()) if p != (0, 0, 0))
         self.require_counts = dict(require_counts) if require_counts else {}
+        #: 组数量约束：tuple[(frozenset[str], int, unicode)]，要求组内任意方块合计不少于 min_count
+        norm_any = []
+        for entry in (require_any_counts or ()):
+            bids, req, lbl = entry
+            norm_any.append((frozenset(bids), int(req), lbl))
+        self.require_any_counts = tuple(norm_any)
         self.functional_ids = frozenset(functional_ids) if functional_ids else frozenset()
 
         # 预计算包围盒（包含核心、全部槽位与必空空腔）
@@ -144,6 +151,11 @@ class StructurePalette(object):
                 raise ValueError(
                     "%s: require_counts block %s not in palette" % (variant_id, bid)
                 )
+        for bids, _req, _lbl in self.require_any_counts:
+            if not any(bid in self.allowed_poses_by_block for bid in bids):
+                raise ValueError(
+                    "%s: require_any_counts group %r not in palette" % (variant_id, tuple(sorted(bids)))
+                )
 
     def rotated(self, facing):
         # type: (str) -> StructurePalette
@@ -164,6 +176,7 @@ class StructurePalette(object):
             air_poses=new_air,
             require_counts=self.require_counts,
             functional_ids=self.functional_ids,
+            require_any_counts=self.require_any_counts,
         )
 
     def all_monitored_block_ids(self):
@@ -230,12 +243,16 @@ class StructurePalette(object):
                 False, blueprint_id, self.variant_id, facing, mismatches=mismatches
             )
 
-        # 3. 校验最少必需方块数量（仅计允许位置）
+        # 3. 校验最少必需方块数量（仅计允许位置；含单品与组内合计约束）
         lacked = {}
         for bid, req in pal.require_counts.items():
             have = found_counts.get(bid, 0)
             if have < req:
                 lacked[bid] = req - have
+        for bids, req, lbl in pal.require_any_counts:
+            have = sum(found_counts.get(bid, 0) for bid in bids)
+            if have < req:
+                lacked[lbl] = req - have
         if lacked:
             return StructureValidationResult(
                 False, blueprint_id, self.variant_id, facing, lacked_blocks=lacked
@@ -381,23 +398,24 @@ def _make_backbone_blueprint():
     acc = "endernet:routing_accelerator_core"
 
     # 1) 5x6x5 四柱星穹主骨干 (Master)
+    # 常见科技模组可替换设计：底层与 y=1 外壳柱均可替换放入 NP / cp 端口，玻璃窗支持 (G, F) 互换
     v_m = {}
-    base_opt = (F, NP, cp)
+    shell_m = (F, NP, cp)
     for x in range(5):
         for z in range(5):
             if x in (0, 4) and z in (0, 4):
                 continue
-            v_m[(x, 0, z)] = base_opt if (x in (0, 4) or z in (0, 4)) else F
+            v_m[(x, 0, z)] = shell_m if (x in (0, 4) or z in (0, 4)) else F
     v_m[(2, 0, 0)] = (cp, F, NP)
     v_m[(0, 0, 2)] = (NP, F, cp)
     for ox, oz in ((0, 2), (4, 2), (2, 0), (2, 4)):
-        v_m[(ox, 1, oz)] = F
+        v_m[(ox, 1, oz)] = shell_m
     for cx, cz in ((1, 1), (3, 1), (1, 3), (3, 3)):
         for y in (1, 2, 3, 4):
-            v_m[(cx, y, cz)] = F if y in (1, 4) else G
+            v_m[(cx, y, cz)] = F if y in (1, 4) else (G, F)
     for y in (1, 2, 3):
         v_m[(2, y, 2)] = (acc, F)
-    v_m[(2, 4, 2)] = G
+    v_m[(2, 4, 2)] = (G, F)
     v_m[(2, 5, 2)] = F
     for ox, oz in ((1, 2), (3, 2), (2, 1), (2, 3)):
         v_m[(ox, 5, oz)] = F
@@ -420,10 +438,10 @@ def _make_backbone_blueprint():
     v_r[(2, 1, 2)] = F
     v_r[(2, 2, 2)] = (acc, F)
     for dx, dz in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        v_r[(2 + dx, 1, 2 + dz)] = F
-        v_r[(2 + dx, 2, 2 + dz)] = G
+        v_r[(2 + dx, 1, 2 + dz)] = (F, NP)
+        v_r[(2 + dx, 2, 2 + dz)] = (G, F)
         v_r[(2 + dx * 2, 2, 2 + dz * 2)] = F
-        v_r[(2 + dx * 2, 3, 2 + dz * 2)] = G
+        v_r[(2 + dx * 2, 3, 2 + dz * 2)] = (G, F)
         v_r[(2 + dx * 2, 4, 2 + dz * 2)] = F
     relay_pal = StructurePalette(
         "relay_tower",
@@ -446,7 +464,9 @@ def _make_quantum_cluster_blueprint():
     epar = "endernet:entangled_parallel_unit"
     cpl = "endernet:quantum_coupler"
     blades = (mem, par, cpl, emem, epar)
+    compute_units = frozenset((mem, par, emem, epar))
 
+    # 底层边缘与四角柱均可替换放置网络端口；内部刀片位支持任意刀片或用终界合金框架(F)留空占位渐进升级
     v = {}
     for x in range(5):
         for z in range(5):
@@ -455,21 +475,21 @@ def _make_quantum_cluster_blueprint():
             v[(x, 0, z)] = (F, NP) if (x in (0, 4) or z in (0, 4)) else F
     v[(0, 0, 2)] = (NP, F)
     for y in (1, 2, 3):
-        v[(2, y, 2)] = (cpl, mem, par, emem, epar)
+        v[(2, y, 2)] = (cpl, mem, par, emem, epar, F)
     for x in (0, 1, 3, 4):
         for z in (0, 1, 3, 4):
             for y in (1, 2, 3):
                 if x in (0, 4) and z in (0, 4):
-                    v[(x, y, z)] = F
+                    v[(x, y, z)] = (F, NP)
                 elif (x + y + z) % 2 == 0:
-                    v[(x, y, z)] = (cpl, mem, par, emem, epar)
+                    v[(x, y, z)] = (cpl, mem, par, emem, epar, F)
                 elif (x + z) % 2 == 0:
-                    v[(x, y, z)] = (mem, emem, par, epar, cpl)
+                    v[(x, y, z)] = (mem, emem, par, epar, cpl, F)
                 else:
-                    v[(x, y, z)] = (par, epar, mem, emem, cpl)
+                    v[(x, y, z)] = (par, epar, mem, emem, cpl, F)
     for i in range(5):
-        v[(i, 4, 2)] = F if i in (0, 2, 4) else G
-        v[(2, 4, i)] = F if i in (0, 2, 4) else G
+        v[(i, 4, 2)] = (F, NP) if i in (0, 4) else (F if i == 2 else (G, F))
+        v[(2, 4, i)] = (F, NP) if i in (0, 4) else (F if i == 2 else (G, F))
     for x in (1, 3):
         for z in (1, 3):
             v[(x, 4, z)] = F
@@ -486,6 +506,7 @@ def _make_quantum_cluster_blueprint():
         _shift(v, (2, 0, 4)),
         air_poses=air,
         require_counts={NP: 1},
+        require_any_counts=((compute_units, 1, u"量子/纠缠算力单元"),),
         functional_ids=(NP,) + blades,
     )
     return MultiblockBlueprint(
@@ -499,7 +520,7 @@ def _make_nano_matrix_blueprint():
     sw = "endernet:nanite_swarm_core"
     hsw = "endernet:hyper_nanite_core"
     oc = "endernet:molecular_overclock_unit"
-    swarm_family = (sw, hsw)
+    swarm_set = frozenset((sw, hsw))
 
     def _build_pal(variant_id, hyper_ring=False):
         v = {}
@@ -511,11 +532,11 @@ def _make_nano_matrix_blueprint():
         v[(0, 0, 2)] = (NP, F)
         for ox, oz in ((1, 1), (3, 1), (1, 3), (3, 3)):
             v[(ox, 0, oz)] = (vault, F)
-        v[(2, 0, 2)] = (hsw, sw) if hyper_ring else swarm_family
+        v[(2, 0, 2)] = (hsw, sw, F) if hyper_ring else (sw, hsw, F)
         for ox, oz, ix, iz in ((0, 2, 1, 2), (4, 2, 3, 2), (2, 0, 2, 1), (2, 4, 2, 3)):
-            v[(ox, 1, oz)] = F
-            v[(ox, 2, oz)] = F
-            v[(ix, 1, iz)] = (hsw, sw) if hyper_ring else swarm_family
+            v[(ox, 1, oz)] = (F, NP)
+            v[(ox, 2, oz)] = (F, NP)
+            v[(ix, 1, iz)] = (hsw, sw, F) if hyper_ring else (sw, hsw, F)
             v[(ix, 3, iz)] = F
         v[(2, 4, 2)] = F
         v[(2, 3, 2)] = (oc, F)
@@ -527,6 +548,7 @@ def _make_nano_matrix_blueprint():
             core,
             _shift(v, (2, 0, 4)),
             require_counts={NP: 1, vault: 1},
+            require_any_counts=((swarm_set, 1, u"纳米蜂群核心"),),
             functional_ids=(NP, vault, sw, hsw, oc),
         )
 
@@ -551,23 +573,28 @@ def _make_singularity_blueprint():
             c = 2
             arc = _circle_ring(2)
             for u, w in arc:
-                b = ring if (tier == 2 and (abs(u) == 2 or abs(w) == 2)) else F
+                if tier == 2 and (abs(u) == 2 or abs(w) == 2):
+                    b = ring
+                else:
+                    # T1 经纬环允许提前升级为引力约束环，不误标红
+                    b = (F, ring)
                 v[(c + u, c + w, c)] = b
                 v[(c, c + w, c + u)] = b
             if tier == 2:
                 for u, w in arc:
-                    v[(c + u, c, c + w)] = (ring, mp)
+                    v[(c + u, c, c + w)] = (ring, mp, F)
             else:
                 for ox, oz in ((0, 2), (4, 2), (2, 0), (2, 4)):
-                    v[(ox, c, oz)] = (ring, mp)
-            v[(c, 0, c)] = F
-            v[(1, 0, c)] = (NP, F)
-            v[(3, 0, c)] = (mp, F)
-            v[(c, 0, 1)] = (mi, F)
+                    v[(ox, c, oz)] = (ring, mp, F)
+            # 底座端口位彻底解除单格死锁：NP / mp / mi / F 在底面可自由互换
+            v[(c, 0, c)] = (F, NP, mp, mi)
+            v[(1, 0, c)] = (NP, F, mp, mi)
+            v[(3, 0, c)] = (mp, F, NP, mi)
+            v[(c, 0, 1)] = (mi, F, NP, mp)
             if tier == 2:
-                v[(0, c, c)] = (mp, ring)
-                v[(4, c, c)] = (mp, ring)
-            v[(c, 4, c)] = G
+                v[(0, c, c)] = (mp, ring, F)
+                v[(4, c, c)] = (mp, ring, F)
+            v[(c, 4, c)] = (G, F)
             # 中央黑洞悬空位必须为空气
             air = {(0, 2, -1)}
             core_pos = (c, 0, 3)
@@ -585,10 +612,10 @@ def _make_singularity_blueprint():
         arc3 = _circle_ring(3)
         for u, w in arc3:
             is_diag = (abs(u) == 2 and abs(w) == 2)
-            b_merid = ring if (tier == 4 or not is_diag) else F
+            b_merid = ring if (tier == 4 or not is_diag) else (F, ring)
             v[(c + u, c + w, c)] = b_merid
             v[(c, c + w, c + u)] = b_merid
-            v[(c + u, c, c + w)] = (ring, mp) if (tier == 4 or is_diag) else (F, mp)
+            v[(c + u, c, c + w)] = (ring, mp, F) if (tier == 4 or is_diag) else (F, ring, mp)
         if tier == 4:
             for u, w in _circle_ring(2):
                 v[(c + u, 1, c + w)] = ring
@@ -596,16 +623,18 @@ def _make_singularity_blueprint():
             for dx in (-2, 2):
                 for dy in (-2, 2):
                     for dz in (-2, 2):
-                        v[(c + dx, c + dy, c + dz)] = G
-        v[(c, 0, c)] = F
-        v[(2, 0, c)] = (NP, F)
-        v[(c, 0, 2)] = (mi, F)
+                        v[(c + dx, c + dy, c + dz)] = (G, F)
+        # 底座端口位自由互换（含对称另一侧 (4,0,c)）
+        v[(c, 0, c)] = (F, NP, mp, mi)
+        v[(2, 0, c)] = (NP, F, mp, mi)
+        v[(4, 0, c)] = (F, NP, mp, mi)
+        v[(c, 0, 2)] = (mi, F, NP, mp)
         ports = [(0, c, c), (6, c, c), (c, c, 0), (c, c, 6)]
         if tier == 4:
             ports += [(1, c, 1), (5, c, 1), (1, c, 5), (5, c, 5)]
         for p in ports:
             v[p] = (mp, ring, F)
-        v[(c, 6, c)] = G
+        v[(c, 6, c)] = (G, F)
         core_pos = (c, 0, 4)
         # 中央 3x3x3 黑洞核心空腔必须为空气
         air = set()
@@ -636,36 +665,44 @@ def _make_entropy_reactor_blueprint():
     fuel = "endernet:resonance_fuel_core"
     ann = "endernet:entropy_annihilation_core"
     cap = "endernet:resonance_capacitor_block"
+    core_family_a = (fuel, ann)
+    core_family_b = (ann, fuel)
+    core_set = frozenset((fuel, ann))
 
     def _build_mode(mode):
-        col = ann if mode == "B" else fuel
         v = {}
+        shell = (F, NP, IO)
         for y in (0, 5):
             for x in range(5):
                 for z in range(5):
                     if x in (0, 4) and z in (0, 4):
                         continue
-                    v[(x, y, z)] = (F, NP, IO) if (y == 0 and (x in (0, 4) or z in (0, 4))) else F
+                    v[(x, y, z)] = shell if (x in (0, 4) or z in (0, 4)) else F
         for cx, cz in ((1, 1), (3, 1), (1, 3), (3, 3)):
             v[(cx, 0, cz)] = (cap, F)
             v[(cx, 5, cz)] = (cap, F) if mode == "B" else (G, cap, F)
-        v[(2, 5, 2)] = G
+        v[(2, 5, 2)] = (G, F)
         v[(0, 0, 2)] = (NP, F, IO)
         v[(4, 0, 2)] = (IO, F, NP)
         for y in (1, 2, 3, 4):
+            # 四根侧柱也允许替换为 NP / IO 端口，玻璃窗支持 (G, F) 互换
             for ox, oz in ((0, 2), (4, 2), (2, 0), (2, 4)):
-                v[(ox, y, oz)] = F
+                v[(ox, y, oz)] = shell
             for gx, gz in ((0, 1), (0, 3), (4, 1), (4, 3), (1, 0), (3, 0), (1, 4), (3, 4)):
-                v[(gx, y, gz)] = G
-            v[(2, y, 2)] = col
+                v[(gx, y, gz)] = (G, F)
+            # 中央 4 格堆芯支持燃耗核与湮灭核混装渐进升级（至少 1 颗湮灭核即激活模式 B）
+            v[(2, y, 2)] = core_family_b if mode == "B" else core_family_a
         for y in (2, 3):
             for cx, cz in ((1, 1), (3, 1), (1, 3), (3, 3)):
                 v[(cx, y, cz)] = (cap, F) if mode == "B" else (F, cap)
+        req_counts = {NP: 1, IO: 1, ann: 1} if mode == "B" else {NP: 1, IO: 1}
+        req_any = () if mode == "B" else ((core_set, 1, u"谐振燃耗/熵能湮灭核"),)
         return StructurePalette(
             "er_%s" % mode.lower(),
             core,
             _shift(v, (2, 0, 4)),
-            require_counts={NP: 1, IO: 1},
+            require_counts=req_counts,
+            require_any_counts=req_any,
             functional_ids=(NP, IO, fuel, ann, cap),
         )
 
@@ -688,19 +725,21 @@ def _make_industrial_matrix_blueprint():
     procs = (inscriber, charger, infuser, hot_press, fabricator)
 
     def _pref(first):
-        return (first,) + tuple(p for p in procs if p != first)
+        # 11 个内部加工位支持任意 5 种加工核心自由混搭，或用终界合金框架(F)留空占位渐进扩展
+        return (first,) + tuple(p for p in procs if p != first) + (F,)
 
     v = {}
+    shell = (F, NP, IO)
     for x in range(5):
         for z in range(5):
             if x in (0, 4) and z in (0, 4):
                 continue
-            v[(x, 0, z)] = (F, NP, IO) if (x in (0, 4) or z in (0, 4)) else F
+            v[(x, 0, z)] = shell if (x in (0, 4) or z in (0, 4)) else F
     v[(0, 0, 2)] = (NP, F, IO)
     v[(4, 0, 2)] = (IO, F, NP)
     for cx, cz in ((1, 1), (3, 1), (1, 3), (3, 3)):
         for y in (1, 2, 3):
-            v[(cx, y, cz)] = F
+            v[(cx, y, cz)] = shell
     v[(2, 1, 2)] = _pref(hot_press)
     v[(2, 2, 2)] = _pref(fabricator)
     v[(2, 3, 2)] = _pref(inscriber)
@@ -713,8 +752,8 @@ def _make_industrial_matrix_blueprint():
     for (ix, iz), (ox, oz), b1, b2 in wings:
         v[(ix, 1, iz)] = _pref(b1)
         v[(ix, 2, iz)] = _pref(b2)
-        v[(ox, 1, oz)] = G
-        v[(ox, 2, oz)] = G
+        v[(ox, 1, oz)] = (G, F)
+        v[(ox, 2, oz)] = (G, F)
         v[(ox, 3, oz)] = F
     for ox, oz in ((1, 2), (3, 2), (2, 1), (2, 3)):
         v[(ox, 4, oz)] = F
@@ -725,6 +764,7 @@ def _make_industrial_matrix_blueprint():
         core,
         _shift(v, (2, 0, 4)),
         require_counts={NP: 1, IO: 1},
+        require_any_counts=((frozenset(procs), 1, u"谐振工业加工核心"),),
         functional_ids=(NP, IO) + procs,
     )
     return MultiblockBlueprint(
@@ -748,7 +788,7 @@ def _make_chunk_anchor_blueprint():
             v[(1, y, 1)] = coil
             if y % 2 == 1:
                 for ox, oz in ((0, 1), (2, 1), (1, 0), (1, 2)):
-                    v[(ox, y, oz)] = G
+                    v[(ox, y, oz)] = (G, F)
         v[(1, height - 1, 1)] = cap
         return StructurePalette(
             "ca_%d" % height,
