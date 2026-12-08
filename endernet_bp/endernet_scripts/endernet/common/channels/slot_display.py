@@ -105,7 +105,11 @@ SLOT_DISPLAY_REQUEST = "endernet:slot_display_request"
 SLOT_DISPLAY_UPDATE = "endernet:slot_display"
 
 REQUEST_FIELDS = ("pos", "dimension")
+BATCH_REQUEST_FIELDS = ("requests",)
 UPDATE_FIELDS = ("pos", "dimension", "facing", "slots")
+BATCH_UPDATE_FIELDS = ("updates",)
+#: 单次批量外观请求允许携带的坐标上限（防恶意超大包，客户端调度池也会按此分批）。
+MAX_BATCH_REQUEST_SIZE = 128
 
 
 def slot_variable(slot):
@@ -178,11 +182,36 @@ def request_payload(node_key):
     return {"pos": list(node_key.as_tuple()), "dimension": node_key.dimension}
 
 
+def batch_request_payload(node_keys):
+    # type: (object) -> dict
+    """编成批量请求载荷；空列表直接拒绝。"""
+    items = [request_payload(node_key) for node_key in node_keys]
+    if not items:
+        raise ValueError("slot_display_request batch 不能为空")
+    return {"requests": items}
+
+
 def parse_request(data):
     # type: (dict) -> NodeKey
     """解出请求的位置。形状不对就抛（与 `parse_identity` 同一纪律）。"""
     _require_fields(data, REQUEST_FIELDS, "slot_display_request")
     return _node_key(data)
+
+
+def parse_requests(data, max_batch=MAX_BATCH_REQUEST_SIZE):
+    # type: (dict, int) -> tuple
+    """解出单条或批量请求的坐标元组。形状不对或超出上限一律抛异常。"""
+    if isinstance(data, dict) and "requests" in data:
+        _require_fields(data, BATCH_REQUEST_FIELDS, "slot_display_request")
+        items = data["requests"]
+        if not isinstance(items, (list, tuple)):
+            raise TypeError("requests 必须是列表，得到 %r" % (type(items),))
+        if not items or len(items) > int(max_batch):
+            raise ValueError(
+                "requests 长度必须在 1..%d 之间，得到 %d" % (int(max_batch), len(items))
+            )
+        return tuple(parse_request(item) for item in items)
+    return (parse_request(data),)
 
 
 def update_payload(node_key, facing, slots):
@@ -194,6 +223,15 @@ def update_payload(node_key, facing, slots):
         "facing": facing or "",
         "slots": [int(value) for value in slots],
     }
+
+
+def batch_update_payload(updates):
+    # type: (object) -> dict
+    """服务端侧：把多条单点读数打包成一条批量下发载荷。"""
+    items = list(updates)
+    if not items:
+        raise ValueError("slot_display batch 不能为空")
+    return {"updates": items}
 
 
 def parse_update(data):
@@ -213,6 +251,20 @@ def parse_update(data):
             raise ValueError("slots 里有非法取值 %r" % (value,))
         values.append(int(value))
     return node_key, facing, tuple(values)
+
+
+def parse_updates(data):
+    # type: (dict) -> tuple
+    """客户端侧：解出单条或批量读数 `((NodeKey, facing, slots), ...)`。形状不对就抛。"""
+    if isinstance(data, dict) and "updates" in data:
+        _require_fields(data, BATCH_UPDATE_FIELDS, "slot_display")
+        items = data["updates"]
+        if not isinstance(items, (list, tuple)):
+            raise TypeError("updates 必须是列表，得到 %r" % (type(items),))
+        if not items:
+            raise ValueError("updates 不能为空")
+        return tuple(parse_update(item) for item in items)
+    return (parse_update(data),)
 
 
 def _node_key(data):

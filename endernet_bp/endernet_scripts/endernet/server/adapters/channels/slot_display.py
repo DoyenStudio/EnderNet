@@ -19,7 +19,12 @@
 
 import time
 
-from ....common.channels.slot_display import build_event_classes, parse_request
+from ....common.channels.slot_display import (
+    MAX_BATCH_REQUEST_SIZE,
+    batch_update_payload,
+    build_event_classes,
+    parse_requests,
+)
 
 #: 进程内共享的事件类：`引擎 events 模块 -> (请求, 下发)`。
 #: 广播与请求监听**必须用同一份类**：每建一份新类都是引擎侧的一次新注册
@@ -98,8 +103,8 @@ class SlotDisplayRequests(object):
 
     def __init__(self, bus, events, tracker_of, player_dim=None, player_pos=None,
                  max_distance=MAX_DISPLAY_DISTANCE, min_interval=MIN_REQUEST_INTERVAL,
-                 clock=None):
-        # type: (object, object, object, object, object, float, float, object) -> None
+                 clock=None, max_batch=MAX_BATCH_REQUEST_SIZE):
+        # type: (object, object, object, object, object, float, float, object, int) -> None
         self.bus = bus
         self.request, self.update = shared_event_classes(events)
         #: `() -> SlotDisplayTracker | None`。由装配层注入，不反向导入 bootstrap。
@@ -108,6 +113,7 @@ class SlotDisplayRequests(object):
         self.player_pos = player_pos
         self.max_distance = float(max_distance)
         self.min_interval = float(min_interval)
+        self.max_batch = int(max_batch)
         self.clock = clock
         self._last_request_at = {}
         self.stats = {"answered": 0, "unknown": 0, "rejected": 0, "throttled": 0}
@@ -136,24 +142,35 @@ class SlotDisplayRequests(object):
                 return
             self._last_request_at[player_id] = now
         try:
-            node_key = parse_request(event.payload)
+            node_keys = parse_requests(event.payload, max_batch=self.max_batch)
         except (KeyError, TypeError, ValueError):
             self.stats["rejected"] += 1
             return
-        if self.player_dim is not None and self.player_pos is not None:
-            if not _within_display_range(
-                player_id, node_key.dimension, node_key.as_tuple(),
-                self.max_distance, self.player_dim, self.player_pos,
-            ):
-                self.stats["rejected"] += 1
-                return
         tracker = self.tracker_of()
-        payload = tracker.answer(node_key) if tracker is not None else None
-        if payload is None:
-            self.stats["unknown"] += 1
-            return
-        self.update(payload).send(player_id)
-        self.stats["answered"] += 1
+        seen = set()
+        updates = []
+        for node_key in node_keys:
+            key = node_key.as_key()
+            if key in seen:
+                continue
+            seen.add(key)
+            if self.player_dim is not None and self.player_pos is not None:
+                if not _within_display_range(
+                    player_id, node_key.dimension, node_key.as_tuple(),
+                    self.max_distance, self.player_dim, self.player_pos,
+                ):
+                    self.stats["rejected"] += 1
+                    continue
+            payload = tracker.answer(node_key) if tracker is not None else None
+            if payload is None:
+                self.stats["unknown"] += 1
+                continue
+            updates.append(payload)
+            self.stats["answered"] += 1
+        if len(updates) == 1:
+            self.update(updates[0]).send(player_id)
+        elif len(updates) > 1:
+            self.update(batch_update_payload(updates)).send(player_id)
 
 
 def bind_slot_display(binder, tracker, events=None, player_dim=None, player_pos=None,

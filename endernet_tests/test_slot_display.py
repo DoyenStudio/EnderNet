@@ -23,20 +23,33 @@ from endernet.common.channels.slot_display import (
     FACING_VARIABLE,
     FACING_YAW,
     FIRST_MODEL,
+    MAX_BATCH_REQUEST_SIZE,
     MEMORY,
     UNKNOWN,
+    batch_request_payload,
+    batch_update_payload,
     build_event_classes,
     model_items,
     model_value,
     parse_request,
+    parse_requests,
     parse_update,
+    parse_updates,
     request_payload,
     slot_count,
     slot_variable,
     update_payload,
 )
-from endernet.client.channels.slot_display import SlotDisplayClient
-from endernet.server.adapters.channels.slot_display import SlotDisplayRequests
+from endernet.client.channels.slot_display import (
+    REQUEST_BATCH_DELAY,
+    REQUEST_BATCH_INTERVAL,
+    SlotDisplayClient,
+    SlotDisplayRequestPool,
+)
+from endernet.server.adapters.channels.slot_display import (
+    MIN_REQUEST_INTERVAL,
+    SlotDisplayRequests,
+)
 from endernet.server.devices.slot_display import SlotDisplayTracker
 
 REPO = testsupport.REPO_ROOT
@@ -242,6 +255,31 @@ class TestPayloads(unittest.TestCase):
         self.assertEqual(event.player_id, "p1")
         self.assertNotIn("__id__", event.payload)
         self.assertEqual(parse_request(event.payload), NodeKey(0, 1, 2, 3))
+
+    def test_batch_request_and_update_round_trip_and_limits(self):
+        keys = (NodeKey(0, 1, 64, 2), NodeKey(0, 2, 64, 2))
+        batch_req = batch_request_payload(keys)
+        self.assertEqual(parse_requests(batch_req), keys)
+        self.assertEqual(parse_requests(request_payload(keys[0])), (keys[0],))
+        for broken in (
+            {"requests": []},
+            {"requests": "bad"},
+            {"requests": [request_payload(keys[0])], "extra": 1},
+            {"requests": [request_payload(NodeKey(0, i, 64, 0)) for i in range(MAX_BATCH_REQUEST_SIZE + 1)]},
+        ):
+            with self.assertRaises((KeyError, TypeError, ValueError)):
+                parse_requests(broken)
+        u1 = update_payload(keys[0], "north", (0, 2) + (0,) * 8)
+        u2 = update_payload(keys[1], "", (0, 3, 0, 0, 0, 0))
+        batch_upd = batch_update_payload([u1, u2])
+        self.assertEqual(
+            parse_updates(batch_upd),
+            ((keys[0], "north", (0, 2) + (0,) * 8), (keys[1], "", (0, 3, 0, 0, 0, 0))),
+        )
+        self.assertEqual(parse_updates(u1), ((keys[0], "north", (0, 2) + (0,) * 8),))
+        for broken in ({"updates": []}, {"updates": "bad"}, {"updates": [u1], "extra": 1}):
+            with self.assertRaises((KeyError, TypeError, ValueError)):
+                parse_updates(broken)
 
 
 # -- 服务端 ----------------------------------------------------------------
@@ -501,6 +539,213 @@ class TestClient(unittest.TestCase):
     def test_stop_unlistens_everything(self):
         self.client.stop()
         self.assertTrue(all(handlers == [] for handlers in self.bus.handlers.values()))
+
+
+class _FakeTimerScheduler(object):
+    """可控虚拟时钟与定时器，离线精确验证 0.1s 延迟与 0.1s 间隔调度。"""
+
+    def __init__(self, start=100.0):
+        self.now = float(start)
+        self._next_id = 1
+        self.timers = {}  # id -> (due, callback)
+        self.scheduled_delays = []
+        self.cancelled = []
+
+    def clock(self):
+        return self.now
+
+    def schedule(self, delay, callback):
+        handle = self._next_id
+        self._next_id += 1
+        self.scheduled_delays.append(delay)
+        self.timers[handle] = (self.now + float(delay), callback)
+        return handle
+
+    def cancel(self, handle):
+        if handle in self.timers:
+            self.cancelled.append(handle)
+            self.timers.pop(handle, None)
+
+    def advance(self, seconds):
+        target = self.now + float(seconds)
+        while True:
+            ready = [(due, hid, cb) for hid, (due, cb) in self.timers.items() if due <= target + 1e-9]
+            if not ready:
+                break
+            ready.sort(key=lambda item: (item[0], item[1]))
+            due, hid, cb = ready[0]
+            self.timers.pop(hid, None)
+            if due > self.now:
+                self.now = due
+            cb()
+        self.now = target
+
+
+class TestClientRequestPool(TrackerFixture):
+    def test_delay_coalesces_requests_and_respects_interval(self):
+        sched = _FakeTimerScheduler(start=10.0)
+        sent = []
+        pool = SlotDisplayRequestPool(
+            send_batch=lambda batch: sent.append((round(sched.now, 4), list(batch))),
+            delay=REQUEST_BATCH_DELAY,
+            interval=REQUEST_BATCH_INTERVAL,
+            max_batch=3,
+            schedule=sched.schedule,
+            cancel_timer=sched.cancel,
+            clock=sched.clock,
+        )
+        k1 = NodeKey(0, 1, 64, 0)
+        k2 = NodeKey(0, 2, 64, 0)
+        k3 = NodeKey(0, 3, 64, 0)
+        k4 = NodeKey(0, 4, 64, 0)
+        pool.enqueue(k1)
+        sched.advance(0.03)
+        pool.enqueue(k2)
+        pool.enqueue(k2)  # 重复入池应去重
+        sched.advance(0.02)
+        pool.enqueue(k3)
+        pool.enqueue(k4)
+        self.assertEqual(sent, [], "未满 0.1s 延迟前不应发送")
+        sched.advance(0.05)  # 总计 0.10s：发出第一批（最多 3 个）
+        self.assertEqual(len(sent), 1)
+        self.assertAlmostEqual(sent[0][0], 10.1, places=4)
+        self.assertEqual(sent[0][1], [k1, k2, k3])
+        self.assertEqual(pool.stats["deduplicated"], 1)
+        # 剩余 k4 在下一个 0.1s 间隔后发送
+        sched.advance(0.09)
+        self.assertEqual(len(sent), 1)
+        sched.advance(0.01)
+        self.assertEqual(len(sent), 2)
+        self.assertAlmostEqual(sent[1][0], 10.2, places=4)
+        self.assertEqual(sent[1][1], [k4])
+
+    def test_cancel_and_clear_suppress_stale_timers(self):
+        sched = _FakeTimerScheduler(start=20.0)
+        sent = []
+        pool = SlotDisplayRequestPool(
+            send_batch=sent.append,
+            schedule=sched.schedule,
+            cancel_timer=sched.cancel,
+            clock=sched.clock,
+        )
+        k1 = NodeKey(0, 1, 64, 0)
+        pool.enqueue(k1)
+        self.assertTrue(pool.cancel_key(k1.as_key()))
+        sched.advance(0.5)
+        self.assertEqual(sent, [])
+        self.assertEqual(pool.stats["cancelled"], 1)
+        # 即使外部定时回调未被取消器拦截，clear 后旧代次也必须静默忽略
+        stale_callbacks = []
+        pool2 = SlotDisplayRequestPool(
+            send_batch=sent.append,
+            schedule=lambda _d, cb: stale_callbacks.append(cb) or None,
+            clock=sched.clock,
+        )
+        pool2.enqueue(k1)
+        pool2.clear()
+        for cb in stale_callbacks:
+            cb()
+        self.assertEqual(sent, [])
+
+    def test_rejoin_burst_passes_50ms_server_rate_limit_without_dropping_panels(self):
+        """回归测试：重进游戏同帧加载大量空光缆 + 多个终端面板 + 驱动器，
+        服务端保持 50ms 限流，经客户端 0.1s 调度池合批后全部正常渲染且零丢包。"""
+        sched = _FakeTimerScheduler(start=50.0)
+        events = FakeEvents()
+        bus = FakeBus()
+        writes = []
+        # 构造 3 格挂有终端面板的光缆 + 5 格空光缆 + 1 台内存槽
+        panel_values = {
+            NodeKey(0, 1, 64, 0).as_key(): (0, 0, 3, 0, 0, 0),
+            NodeKey(0, 2, 64, 0).as_key(): (0, 0, 4, 0, 0, 0),
+            NodeKey(0, 3, 64, 0).as_key(): (0, 0, 5, 0, 0, 0),
+        }
+        empty_cables = set(NodeKey(0, x, 64, 0).as_key() for x in range(10, 15))
+
+        def panels_of(nk):
+            if nk.as_key() in panel_values:
+                return panel_values[nk.as_key()]
+            if nk.as_key() in empty_cables:
+                return (0, 0, 0, 0, 0, 0)
+            return None
+
+        self.tracker.panels = panels_of
+        mem_key = NodeKey(0, 20, 64, 0)
+        mem_state = self.memories.add(FakeState(mem_key))
+        mem_state.entries = {0: Entry(self.sticks[0])}
+        mem_state.revision = 1
+        self.facings[mem_key.as_key()] = "east"
+
+        server_srv = SlotDisplayRequests(
+            bus, events, lambda: self.tracker,
+            player_dim=lambda _p: 0,
+            player_pos=lambda _p: (5.0, 64.0, 0.0),
+            max_distance=128.0,
+            min_interval=MIN_REQUEST_INTERVAL,
+            clock=sched.clock,
+        )
+        server_srv.start()
+        pool = SlotDisplayRequestPool(
+            delay=REQUEST_BATCH_DELAY,
+            interval=REQUEST_BATCH_INTERVAL,
+            max_batch=4,  # 故意设小以验证多批 0.1s 间隔发送同样不会触发 50ms 限流
+            schedule=sched.schedule,
+            cancel_timer=sched.cancel,
+            clock=sched.clock,
+        )
+        client = SlotDisplayClient(
+            bus, events, Loaded, Removed,
+            lambda pos, name, value: writes.append((pos, name, value)) or True,
+            request_pool=pool,
+        )
+        client.start()
+
+        # 模拟重进游戏瞬间：空光缆先于面板光缆触发加载事件
+        for x in range(10, 15):
+            bus.dispatch(Loaded, EngineEvent("endernet:ender_glass_cable", x, 64, 0))
+        for x in (1, 2, 3):
+            bus.dispatch(Loaded, EngineEvent("endernet:ender_glass_cable", x, 64, 0))
+        bus.dispatch(Loaded, EngineEvent(MEMORY_SLOT, 20, 64, 0))
+
+        self.assertEqual(events.to_server, [], "入池后应等待 0.1s 再发送")
+
+        # 逐步推进虚拟时间，把客户端发出的每批请求投递到服务端并把回包投递回客户端
+        for _step in range(4):
+            before = len(events.to_server)
+            sched.advance(0.1)
+            for raw_req in events.to_server[before:]:
+                ev = server_srv.request.unmarshal(dict(raw_req, __id__="p1"))
+                bus.dispatch(server_srv.request, ev)
+            while events.to_client:
+                _pid, raw_upd = events.to_client.pop(0)
+                bus.dispatch(client.update, client.update.unmarshal(raw_upd))
+
+        # 服务端 50ms 限流仍生效，但经 0.1s 调度池发送全程零限流
+        self.assertEqual(server_srv.stats["throttled"], 0)
+        self.assertEqual(server_srv.stats["answered"], 4)
+        self.assertEqual(pool.stats["batches_sent"], 3)
+        by_pos = {}
+        for pos, name, value in writes:
+            by_pos.setdefault(pos, {})[name] = value
+        self.assertEqual(by_pos[(1, 64, 0)]["variable.p2"], 3.0)
+        self.assertEqual(by_pos[(2, 64, 0)]["variable.p2"], 4.0)
+        self.assertEqual(by_pos[(3, 64, 0)]["variable.p2"], 5.0)
+        self.assertEqual(by_pos[(20, 64, 0)][slot_variable(0)], float(FIRST_MODEL))
+        self.assertEqual(by_pos[(20, 64, 0)][FACING_VARIABLE], float(FACING_YAW["east"]))
+
+        # 验证服务端 50ms 限流本身仍保持启用（直接短间隔连发会被拦）
+        bus.dispatch(
+            server_srv.request,
+            server_srv.request.unmarshal(dict(request_payload(NodeKey(0, 1, 64, 0)), __id__="p1")),
+        )
+        bus.dispatch(
+            server_srv.request,
+            server_srv.request.unmarshal(dict(request_payload(NodeKey(0, 2, 64, 0)), __id__="p1")),
+        )
+        self.assertEqual(server_srv.stats["throttled"], 1)
+
+        client.stop()
+        server_srv.stop()
 
 
 # -- 生成的资源 ------------------------------------------------------------
