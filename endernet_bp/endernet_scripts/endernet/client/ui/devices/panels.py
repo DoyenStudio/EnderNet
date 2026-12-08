@@ -34,7 +34,6 @@ from .port_panel import (
     SETTINGS_MODE_TEXT,
     SUMMARY_BUTTON,
     ItemPortPanelBase,
-    PortConfigPanelBase,
 )
 from .production_panel import (
     ResonanceMediumFabricatorPanel, EnderInfuserPanel, ResonanceChargerPanel, ResonanceHotPressPanel,
@@ -198,14 +197,8 @@ class BusItemInputPanel(ItemPortPanelBase):
 
 
 @RegistToolDeltaScreen("endernet_bus_template_io.main", is_proxy=True)
-class BusTemplatePanel(NativePatternPreviewMixin, PortConfigPanelBase):
-    """总线样板接口（`endernet:bus_template_io`），样板与产物使用原生容器，投料缓冲读服务端摘要。"""
-
-    @Binder.binding(Binder.BF_BindString, "#EnderNetTemplatePort.buffer_summary")
-    def buffer_summary(self):
-        model = self.port_config
-        summary = model.buffer_summary if model is not None else None
-        return summary.encode("utf-8") if summary and not isinstance(summary, str) else summary or ""
+class BusTemplatePanel(NativePatternPreviewMixin, ProxyPanelBase):
+    """总线样板接口（`endernet:bus_template_io`）：样板与产物使用原生容器，界面仅接入公共状态、详情与样板预览。"""
 
     INFO_POWER = False
 
@@ -215,7 +208,7 @@ class BusTemplatePanel(NativePatternPreviewMixin, PortConfigPanelBase):
 
     def OnDestroy(self):
         self.reset_pattern_preview_shift()
-        PortConfigPanelBase.OnDestroy(self)
+        ProxyPanelBase.OnDestroy(self)
 
 
 @RegistToolDeltaScreen("endernet_assembly_chamber.main", is_proxy=True)
