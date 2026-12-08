@@ -58,6 +58,7 @@ from ...common.definitions import (
     CATEGORY_CONTROLLER,
     CONFIG_CARD_ID,
     PART_KIND_TUNNEL,
+    REMOTE_MODEM_IDS,
     ConnectionRules,
 )
 from ...common.identity import FACING_NAMES, NodeKey, PartKey, opposite_face
@@ -164,7 +165,7 @@ class TunnelService(object):
     """
 
     def __init__(self, definitions, registry, catalog, topology, panels, items=None, rng=None,
-                 multiblocks=None):
+                 multiblocks=None, remote_modems=None):
         self.definitions = definitions
         self.registry = registry
         self.catalog = catalog
@@ -172,6 +173,7 @@ class TunnelService(object):
         self.panels = panels
         self.items = items if items is not None else ItemExchange(None, None)
         self.multiblocks = multiblocks
+        self.remote_modems = remote_modems
         self._random = rng if rng is not None else random.Random()
         #: PartKey -> (频率, 角色) 或 None（读过、没设）：面板配置的缓存，宿主卸载也留着
         self._configs = {}
@@ -400,9 +402,14 @@ class TunnelService(object):
 
     def card_input(self, context):
         # type: (object) -> IntentResult
-        """潜行右键：点中 4 级主骨干核心复制网码；点中隧道设为输入；别处清空卡。"""
-        if getattr(context.intent, "block", None) == BACKBONE_CORE_ID and self.multiblocks is not None:
+        """潜行右键：点中 4 级主骨干核心复制网码；点中光猫解除绑定；点中隧道设为输入；别处清空卡。"""
+        block = getattr(context.intent, "block", None)
+        if block == BACKBONE_CORE_ID and self.multiblocks is not None:
             return self._card_copy_backbone(context)
+        if block in REMOTE_MODEM_IDS and self.remote_modems is not None:
+            key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+            ok, msg = self.remote_modems.unbind_modem(key)
+            return IntentResult(ok, "modem_unpaired" if ok else REASON_BACKBONE_INVALID, msg, CARD_TITLE)
         part_key = self._tunnel_hit(context)
         if part_key is None:
             return self._write_card(context, None, REASON_CARD_CLEARED, "已清空配置卡")
@@ -424,9 +431,12 @@ class TunnelService(object):
 
     def card_output(self, context):
         # type: (object) -> IntentResult
-        """右键：点中星穹中继塔核心写入配对网码；点中隧道设为卡里频率的输出。"""
-        if getattr(context.intent, "block", None) == BACKBONE_CORE_ID and self.multiblocks is not None:
+        """右键：点中星穹中继塔核心或远程信道接入器写入主骨干网码；点中隧道设为卡里频率的输出。"""
+        block = getattr(context.intent, "block", None)
+        if block == BACKBONE_CORE_ID and self.multiblocks is not None:
             return self._card_pair_relay(context)
+        if block in REMOTE_MODEM_IDS and self.remote_modems is not None:
+            return self._card_pair_modem(context)
         part_key = self._tunnel_hit(context)
         if part_key is None:
             return IntentResult(False, REASON_NOT_A_TUNNEL, "未点中 P2P 隧道", CARD_TITLE)
@@ -504,6 +514,19 @@ class TunnelService(object):
             "星穹中继塔已配对至主骨干 %s（信号半径 %d 格）" % (code, machine.signal_range()),
             CARD_TITLE,
         )
+
+    def _card_pair_modem(self, context):
+        card = self.items.held_data(context.player_id, CONFIG_CARD_ID, CARD_DATA_KEY)
+        if card is None:
+            return IntentResult(False, REASON_CARD_UNREADABLE, "读取配置卡失败", CARD_TITLE)
+        code = str(card.get("code") or "") if card.get(CARD_KIND) == CARD_KIND_BACKBONE else ""
+        if not code:
+            return IntentResult(
+                False, REASON_CARD_EMPTY,
+                "配置卡未记录主骨干网码，请先潜行右键 4 级主控核心复制", CARD_TITLE)
+        key = NodeKey.from_tuple(context.dimension, context.intent.pos)
+        ok, msg = self.remote_modems.bind_modem(key, code)
+        return IntentResult(ok, REASON_BACKBONE_PAIRED if ok else REASON_BACKBONE_INVALID, msg, CARD_TITLE)
 
     def _tunnel_hit(self, context):
         # type: (object) -> object

@@ -50,6 +50,8 @@ PART_CONFIG_FIELD = "endernet:part_config"
 #: 无线连接器的配对（2026-11-13）：对端的 `"维度,x,y,z,实例标记"`，没配对为空串。实例标记就是
 #: 这台连接器自己的 `TERMINAL_INVENTORY_FIELD`（`terminal_inventory_id`，新方块 = 新标记）。
 WIRELESS_LINK_FIELD = "endernet:wireless_link"
+#: 远程信道接入器（终界光猫）绑定的 4 级主骨干网码字段
+MODEM_CODE_FIELD = "endernet:modem_master_code"
 
 #: 方块原地换型（面板底座 ↔ 光缆）时要搬到新方块实体里的「按面」字段前缀
 _PER_FACE_FIELDS = (TERMINAL_INVENTORY_FIELD, PART_CONFIG_FIELD)
@@ -445,6 +447,29 @@ class ToolDeltaWorldAdapter(object):
             return False
         entity[WIRELESS_LINK_FIELD] = engine_text(text)
         return (entity[WIRELESS_LINK_FIELD] or "") == text
+
+    def modem_master_code(self, node_key):
+        # type: (NodeKey) -> object
+        """读取远程信道接入器方块实体中的主骨干网码；未绑定为 `""`，读不到返回 None。"""
+        from ....tooldelta.api.server.block import GetBlockEntityData
+
+        entity = GetBlockEntityData(node_key.dimension, node_key.as_tuple())
+        if entity is None:
+            return None
+        value = entity[MODEM_CODE_FIELD]
+        return str(value) if value else ""
+
+    def write_modem_master_code(self, node_key, code):
+        # type: (NodeKey, str) -> bool
+        """写远程信道接入器绑定的 4 级主骨干网码（空串 = 解绑）。"""
+        from ....tooldelta.api.server.block import GetBlockEntityData
+
+        entity = GetBlockEntityData(node_key.dimension, node_key.as_tuple())
+        if entity is None:
+            return False
+        text = str(code or "")
+        entity[MODEM_CODE_FIELD] = engine_text(text)
+        return str(entity[MODEM_CODE_FIELD] or "") == text
 
     def give_items(self, player_id, item_ids):
         # type: (str, list) -> list

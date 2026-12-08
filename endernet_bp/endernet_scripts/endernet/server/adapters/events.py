@@ -22,6 +22,7 @@ from ...common.definitions import (
     CONTAINER_SCREENS,
     ENERGY_INPUT_ID,
     INFO_SCREENS,
+    REMOTE_MODEM_IDS,
     SIX_WAY_ITEM_PORTS,
     TERMINAL_OPEN_LIMIT_SECONDS,
     TERMINAL_SCREENS,
@@ -258,6 +259,7 @@ class ServerEventBinder(object):
         open_multiblock_container_ui=None,
         on_multiblock_container_changed=None,
         on_wireless_terminal_use=None,
+        on_remote_modem_inspect=None,
     ):
         self.queue = queue
         self.world = world
@@ -299,6 +301,7 @@ class ServerEventBinder(object):
         self.open_multiblock_container_ui = open_multiblock_container_ui
         self.on_multiblock_container_changed = on_multiblock_container_changed
         self.on_wireless_terminal_use = on_wireless_terminal_use
+        self.on_remote_modem_inspect = on_remote_modem_inspect
         #: 玩家维度解析。默认是引擎实现；注入替身即可在离线测试里走通
         #: 「自定义容器事件没有维度」那条路径——而插槽拒收正挂在它上面。
         self.player_dimension = (
@@ -963,6 +966,17 @@ class ServerEventBinder(object):
                 block_name,
             )
             return
+        if (self.on_remote_modem_inspect is not None
+                and block_name in REMOTE_MODEM_IDS
+                and not self._is_sneaking(use.player_id)):
+            held_item = self._held_item_id(use.player_id, use.item_id)
+            if held_item not in (CONFIG_CARD_ID, WRENCH_ID) and held_item not in WIRELESS_TERMINAL_IDS:
+                if self._open_limiter.allow(use.player_id):
+                    self.on_remote_modem_inspect(
+                        use.player_id,
+                        NodeKey(use.dimension, use.pos[0], use.pos[1], use.pos[2]),
+                    )
+                return
         if self.multiblocks is not None and block_name in CORE_BLOCK_IDS:
             held_item = self._held_item_id(use.player_id, use.item_id)
             if held_item in WIRELESS_TERMINAL_IDS and self.on_wireless_terminal_use is not None:

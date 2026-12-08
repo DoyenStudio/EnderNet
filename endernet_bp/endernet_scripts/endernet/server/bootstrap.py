@@ -51,6 +51,7 @@ from ..common.definitions import (
     TRANSCRIBER_ID,
     PART_KIND_TERMINAL,
     PATTERN_MODE_CRAFTING,
+    REMOTE_MODEM_IDS,
     DefinitionSet,
 )
 from ..common.protocol import (
@@ -97,6 +98,7 @@ from .adapters import ToolDeltaWorldAdapter
 from .application import ApplicationService
 from .devices import CableIntentService, CableStateKeeper, DeviceCatalog, PanelService
 from .devices import StatusLooks, TunnelService, WirelessService
+from .devices.remote_modems import RemoteModemService
 from .devices.wireless_terminals import (
     WIRELESS_DATA_KEY,
     WIRELESS_TITLE,
@@ -1192,6 +1194,7 @@ class ServerBootstrap(object):
             open_multiblock_container_ui=self._open_multiblock_container_ui,
             on_multiblock_container_changed=self._on_multiblock_container_changed,
             on_wireless_terminal_use=self._handle_wireless_terminal_use,
+            on_remote_modem_inspect=self._inspect_remote_modem,
             patterns=self.patterns,
             memory_slots=self.memory_slots,
             # 驱动器槽位的容器事件（2026-10-04）：玩家往驱动器里放/取介质物品时
@@ -1270,6 +1273,16 @@ class ServerBootstrap(object):
         )
         self.slot_displays.panels = self.panels.display_values
         self.cables.on_faces_changed = self._on_cable_faces_changed
+        self.remote_modems = RemoteModemService(
+            self.definitions,
+            self.registry,
+            self.topology,
+            self.multiblocks,
+            world=self.world,
+            persist_world=lambda: self._engine_bound or not isinstance(self.world, ToolDeltaWorldAdapter),
+        )
+        self.topology.add_remote_links(self.remote_modems)
+        self.topology.set_modem_provider(self.remote_modems)
         #: P2P 网络隧道（2026-11-13）：频率索引是拓扑的另一份远程连边，准入按它把关隧道后面的
         #: 设备；配置卡的两个动作登记进同一张意图分派表。无线连接工具同一张表。
         self.tunnels = TunnelService(
@@ -1280,6 +1293,7 @@ class ServerBootstrap(object):
             self.panels,
             items=self.item_exchange,
             multiblocks=self.multiblocks,
+            remote_modems=self.remote_modems,
         )
         self.tunnels.register(self.cable_intents)
         self.topology.add_remote_links(self.tunnels)
@@ -1613,6 +1627,7 @@ class ServerBootstrap(object):
             network_context_fn=self._multiblock_network_context
         )
         self._sync_multiblock_bridges()
+        self.remote_modems.sync_allocations(admission=self.admission)
         self._publish_multiblock_vfx()
         if self.multiblock_ui is not None:
             self.multiblock_ui.tick()
@@ -2611,6 +2626,34 @@ class ServerBootstrap(object):
         if ref is None or base_status is None or is_part_ref(ref):
             return base_status
         device_id = getattr(base_status, "device_id", None)
+        if device_id in REMOTE_MODEM_IDS:
+            from .network.controller import DeviceNetworkStatus
+
+            st = self.remote_modems.status_of(ref.node_key)
+            if st is None or not st.online:
+                detail = (
+                    st.reason_detail if st is not None and st.reason_detail
+                    else u"未绑定 4 级主骨干"
+                )
+                extra = [BlockReason(Reason.NO_BANDWIDTH_PATH, detail)]
+                return DeviceNetworkStatus(
+                    base_status.node_key,
+                    base_status.generation,
+                    base_status.device_id,
+                    False,
+                    "ok",
+                    None,
+                    base_status.run_state,
+                    False,
+                    False,
+                    base_status.bandwidth_domain_id,
+                    base_status.domain_ids,
+                    ui_applicable=base_status.ui_applicable,
+                    version=base_status.version,
+                    reasons=list(base_status.reasons) + extra,
+                    notes=base_status.notes,
+                )
+            return base_status
         if device_id not in ("endernet:multiblock_network_port", "endernet:baseband_coupling_port"):
             return base_status
         from .multiblock.detector import AreaStatus
@@ -4182,6 +4225,11 @@ class ServerBootstrap(object):
                 pass
         return returned
 
+    def _inspect_remote_modem(self, player_id, node_key):
+        text = self.remote_modems.inspect_text(node_key)
+        if text:
+            self._send_wireless_tip(player_id, text)
+
     def _send_wireless_tip(self, player_id, message):
         # type: (str, object) -> None
         if not player_id or not message:
@@ -4324,6 +4372,7 @@ class ServerBootstrap(object):
             # P2P 隧道的频率索引与无线连接器的方块实体重读也从同一批变化推导（2026-11-13）
             self.tunnels.observe(change)
             self.wireless.observe(change)
+            self.remote_modems.observe(change)
             # 在线 / 离线外观跟踪哪几格也从同一批变化推导
             self.status_looks.observe(change)
             self.network_viewer.observe(change)
@@ -4448,6 +4497,8 @@ class ServerBootstrap(object):
         别的设备没有（None）。"""
         if self.definitions.has_face_data(device_id):
             return self.cables.read_config(node_key, device_id)
+        if device_id in REMOTE_MODEM_IDS:
+            return self.remote_modems.read_config(node_key, device_id)
         return self.wireless.read_config(node_key, device_id)
 
     def _discover_panels(self, record):

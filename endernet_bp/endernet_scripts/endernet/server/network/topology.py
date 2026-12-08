@@ -58,6 +58,7 @@ from ...common.definitions import (
     CATEGORY_PROCESSOR,
     CATEGORY_PROCESSOR_CONNECTOR,
     CATEGORY_WIRELESS,
+    REMOTE_MODEM_IDS,
     TUNNEL_PART_ID,
     UNCONFIGURED,
 )
@@ -1242,6 +1243,8 @@ class TopologyService(object):
         self.step_budget = int(step_budget)
         #: 远程连边的提供者（`add_remote_links`）：P2P 隧道、无线连接器
         self._remote_providers = []
+        #: 远程信道接入器（终界光猫）动态线路根容量提供者（可选）
+        self._modem_provider = None
 
         #: 图版本。每次发布加一。
         self.version = 0
@@ -1324,6 +1327,11 @@ class TopologyService(object):
         """
         if provider not in self._remote_providers:
             self._remote_providers.append(provider)
+
+    def set_modem_provider(self, provider):
+        # type: (object) -> None
+        """登记远程信道接入器动态根容量提供者（`root_capacity_quarters(node_key) -> int`）。"""
+        self._modem_provider = provider
 
     def mark_all_dirty(self):
         # type: () -> int
@@ -1594,6 +1602,26 @@ class TopologyService(object):
                     )
                 )
 
+        # 远程信道接入器（32u/64u 光猫）：在已获准主骨干宏域频道池额度时，作为独立线路树根对外供道
+        if self._modem_provider is not None:
+            for key in sorted(info.keys(), key=_as_key):
+                _rec, definition = info[key]
+                if definition.id not in REMOTE_MODEM_IDS:
+                    continue
+                cap_q = int(self._modem_provider.root_capacity_quarters(key) or 0)
+                if cap_q <= 0:
+                    continue
+                roots.append(
+                    LineRoot(
+                        "modem:%d:%d,%d,%d" % (key.dimension, key.x, key.y, key.z),
+                        key,
+                        "up",
+                        key,
+                        definition.id,
+                        cap_q,
+                    )
+                )
+
         cursor.update(
             {
                 "phase": 2,
@@ -1632,9 +1660,14 @@ class TopologyService(object):
         if definition.category == CATEGORY_PROCESSOR:
             self._discover_processor_group(cursor, key, parent, root_id, depth)
             return
-        if definition.category in _CARRIER_CATEGORIES:
+        if definition.category in _CARRIER_CATEGORIES or definition.id in REMOTE_MODEM_IDS:
             kind = LineKind.CABLE
-            capacity = _capacity_of(definition)
+            if definition.id in REMOTE_MODEM_IDS and self._modem_provider is not None:
+                capacity = int(self._modem_provider.root_capacity_quarters(key) or 0)
+                if capacity <= 0:
+                    capacity = _capacity_of(definition)
+            else:
+                capacity = _capacity_of(definition)
             if capacity is UNCONFIGURED:
                 cap_rank = 0
             else:

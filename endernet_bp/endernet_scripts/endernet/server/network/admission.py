@@ -50,6 +50,7 @@ from ...common.definitions import (
     CATEGORY_CONTROLLER,
     CATEGORY_WIRELESS,
     PART_KIND_TUNNEL,
+    REMOTE_MODEM_IDS,
     TUNNEL_PART_ID,
     UNCONFIGURED,
 )
@@ -112,6 +113,8 @@ NON_CONSUMER_ROLES = {
 def role_of(definitions, device_id):
     # type: (object, str) -> str
     """判定的唯一入口。"""
+    if device_id in REMOTE_MODEM_IDS:
+        return BandwidthRole.CARRIER
     definition = definitions.get(device_id)
     role = NON_CONSUMER_ROLES.get(definition.category)
     if role is not None:
@@ -1488,6 +1491,14 @@ class AdmissionService(object):
         if root_id in self._jobs:
             return None
         return self._lines.get(root_id)
+
+    def root_used_quarters(self, root_id):
+        # type: (str) -> int
+        """查询某条线路根当前已分配的总占用（四分之一 u）；不存在或计算中返回 0。"""
+        state = self.line(root_id)
+        if state is None:
+            return 0
+        return int(state.used.get(root_id, 0) or 0)
 
     def lines(self):
         # type: () -> dict

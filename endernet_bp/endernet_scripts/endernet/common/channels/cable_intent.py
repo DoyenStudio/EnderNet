@@ -91,6 +91,7 @@ from ..definitions import (
     DEVICES,
     PART_HOLDERS,
     PARTS,
+    REMOTE_MODEM_IDS,
     TERMINAL_SCREENS,
     WIRELESS_CONNECTOR_ID,
     WIRELESS_LINK_TOOL_ID,
@@ -207,7 +208,7 @@ def action_for(item_id, sneaking, block=None):
     if item_id == CONFIG_CARD_ID:
         if sneaking:
             return ACTION_TUNNEL_INPUT
-        if block in FACED_BLOCK_IDS or block == BACKBONE_CORE_ID:
+        if block in FACED_BLOCK_IDS or block == BACKBONE_CORE_ID or block in REMOTE_MODEM_IDS:
             return ACTION_TUNNEL_OUTPUT
         return None
     if item_id == WIRELESS_LINK_TOOL_ID:

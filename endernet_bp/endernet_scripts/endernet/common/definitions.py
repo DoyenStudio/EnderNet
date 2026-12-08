@@ -1723,6 +1723,13 @@ PARTS = TERMINAL_PARTS + TUNNEL_PARTS
 
 MULTIBLOCK_NETWORK_PORT_ID = "endernet:multiblock_network_port"
 BASEBAND_COUPLING_PORT_ID = "endernet:baseband_coupling_port"
+REMOTE_CHANNEL_MODEM_ID = "endernet:remote_channel_modem"
+DENSE_CHANNEL_MODEM_ID = "endernet:dense_channel_modem"
+REMOTE_MODEM_MAX_U = {
+    REMOTE_CHANNEL_MODEM_ID: 32,
+    DENSE_CHANNEL_MODEM_ID: 64,
+}
+REMOTE_MODEM_IDS = frozenset(REMOTE_MODEM_MAX_U.keys())
 
 MULTIBLOCK_PORT_DEVICES = (
     DeviceDefinition(
@@ -1744,22 +1751,22 @@ MULTIBLOCK_PORT_DEVICES = (
         notes="终界骨干中枢专用：只接网络基带核心，成型为主骨干时作为 4 级主控参与拓扑与冲突校验。",
     ),
     DeviceDefinition(
-        "endernet:remote_channel_modem",
+        REMOTE_CHANNEL_MODEM_ID,
         "远程信道接入器",
         CATEGORY_MULTIBLOCK_PORT,
-        bandwidth=BandwidthSpec(0),
+        bandwidth=BandwidthSpec(0, capacity_quarters=128),
         energy=EnergySpec(Value(0)),
         min_controller_tier=4,
-        notes="标准终界光猫：连接光缆从骨干宏域频道池申领信道。",
+        notes="标准终界光猫：绑定 4 级主骨干后动态从宏域频道池申领最多 32u。",
     ),
     DeviceDefinition(
-        "endernet:dense_channel_modem",
+        DENSE_CHANNEL_MODEM_ID,
         "致密远程信道接入器",
         CATEGORY_MULTIBLOCK_PORT,
-        bandwidth=BandwidthSpec(0),
+        bandwidth=BandwidthSpec(0, capacity_quarters=256),
         energy=EnergySpec(Value(0)),
         min_controller_tier=4,
-        notes="致密终界光猫：连接致密光缆从骨干宏域频道池申领信道。",
+        notes="致密终界光猫：绑定 4 级主骨干后动态从宏域频道池申领最多 64u。",
     ),
 )
 
