@@ -129,6 +129,15 @@ MULTIBLOCK_CONTAINERS = {
 #: `netease:tier` 与 traits 需要较新的格式。
 FORMAT_VERSION = "1.21.70"
 
+#: 启用 `minecraft:geometry.culling_layer` + `block_culling` 规则的方块格式版本。
+#: 对齐同环境已验证的 SkyblueTech 大型反应池观察窗（`skybluetech_large_reaction_pool_window.json`）：
+#: 1.21.90 提供稳定的 `culling_layer` 支持，且无需升级 manifest 或实验开关。
+CULLING_BLOCK_FORMAT_VERSION = "1.21.90"
+CULLING_RULE_FORMAT_VERSION = "1.21.80"
+CULLING_GEO_FORMAT_VERSION = "1.12.0"
+CULLING_FACES = ("north", "south", "east", "west", "up", "down")
+CULLING_BONE_NAME = "cube"
+
 #: 创造栏分类，需与 endernet_bp/netease_tab/endernet_category_config.json 的 name 一致
 CREATIVE_CATEGORY = "endernet"
 
@@ -501,6 +510,83 @@ def build_ore_json(block_id):
     }}
 
 
+def multiblock_culling_geometry_id(spec):
+    return "geometry.endernet." + short_name(spec.id)
+
+
+def multiblock_culling_rule_id(spec):
+    return "endernet:culling." + short_name(spec.id)
+
+
+def multiblock_culling_layer_id(spec):
+    return "endernet:culling_layer." + short_name(spec.id)
+
+
+def multiblock_culling_geometry_file(spec):
+    return os.path.join(RP_ROOT, "models", "blocks", short_name(spec.id) + ".geo.json")
+
+
+def multiblock_culling_rule_file(spec):
+    return os.path.join(RP_ROOT, "block_culling", short_name(spec.id) + ".json")
+
+
+def build_multiblock_culling_geometry_json(spec):
+    """带同层面剔除的整方块多方块组件几何体（16×16×16 单位立方体，对齐 SkyblueTech 观察窗）。"""
+    uv = dict((face, {"uv": [0, 0], "uv_size": [16, 16]}) for face in CULLING_FACES)
+    return {
+        "format_version": CULLING_GEO_FORMAT_VERSION,
+        "minecraft:geometry": [
+            {
+                "description": {
+                    "identifier": multiblock_culling_geometry_id(spec),
+                    "texture_width": 16,
+                    "texture_height": 16,
+                    "visible_bounds_width": 2,
+                    "visible_bounds_height": 2,
+                    "visible_bounds_offset": [0, 0.5, 0],
+                },
+                "bones": [
+                    {
+                        "name": CULLING_BONE_NAME,
+                        "pivot": [0, 8, 0],
+                        "cubes": [
+                            {
+                                "origin": [-8, 0, -8],
+                                "size": [16, 16, 16],
+                                "uv": uv,
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def build_multiblock_culling_rules_json(spec):
+    """同层相邻面剔除规则（`same_culling_layer`，对齐 SkyblueTech `block_culling/large_reaction_pool_window.json`）。"""
+    return {
+        "format_version": CULLING_RULE_FORMAT_VERSION,
+        "minecraft:block_culling_rules": {
+            "description": {
+                "identifier": multiblock_culling_rule_id(spec),
+            },
+            "rules": [
+                {
+                    "direction": face,
+                    "condition": "same_culling_layer",
+                    "geometry_part": {
+                        "bone": CULLING_BONE_NAME,
+                        "cube": 0,
+                        "face": face,
+                    },
+                }
+                for face in CULLING_FACES
+            ],
+        },
+    }
+
+
 def build_multiblock_block_json(spec):
     """T4 多方块结构组件方块定义。
 
@@ -515,14 +601,29 @@ def build_multiblock_block_json(spec):
     }
     if spec.render_method == "blend":
         mat["ambient_occlusion"] = False
+    if spec.cull_same_layer:
+        geometry = {
+            "identifier": multiblock_culling_geometry_id(spec),
+            "culling": multiblock_culling_rule_id(spec),
+            "culling_layer": multiblock_culling_layer_id(spec),
+        }
+        block_format_version = CULLING_BLOCK_FORMAT_VERSION
+    else:
+        geometry = {"identifier": "minecraft:geometry.full_block"}
+        block_format_version = FORMAT_VERSION
     components = {
         "minecraft:destructible_by_mining": {"seconds_to_destroy": spec.destroy_seconds},
         "netease:tier": {"destroy_special": True, "digger": "pickaxe", "level": 2},
-        "minecraft:geometry": {"identifier": "minecraft:geometry.full_block"},
+        "minecraft:geometry": geometry,
         "minecraft:material_instances": {"*": mat},
         "netease:listen_block_remove": {"value": True},
         "netease:custom_tips": {"value": u"\n§7" + spec.tip},
     }
+    if spec.cull_same_layer:
+        components["minecraft:item_visual"] = {
+            "geometry": "minecraft:geometry.full_block",
+            "material_instances": {"*": dict(mat)},
+        }
     description = {"identifier": spec.id, "category": CREATIVE_CATEGORY}
     if spec.id in CORE_BLOCK_IDS:
         components["netease:block_entity"] = {"tick": False}
@@ -546,7 +647,7 @@ def build_multiblock_block_json(spec):
     if spec.light_dampening is not None:
         components["minecraft:light_dampening"] = spec.light_dampening
     return {
-        "format_version": FORMAT_VERSION,
+        "format_version": block_format_version,
         "minecraft:block": {
             "description": description,
             "components": components,
@@ -1325,6 +1426,13 @@ def main(argv=None):
         path = os.path.join(BP_BLOCKS, block_file_name(spec.id))
         if write_json(path, build_multiblock_block_json(spec), args.check):
             changed.append(os.path.relpath(path, REPO))
+        if spec.cull_same_layer:
+            geo_path = multiblock_culling_geometry_file(spec)
+            if write_json(geo_path, build_multiblock_culling_geometry_json(spec), args.check, dumps=compact_dumps):
+                changed.append(os.path.relpath(geo_path, REPO))
+            rule_path = multiblock_culling_rule_file(spec)
+            if write_json(rule_path, build_multiblock_culling_rules_json(spec), args.check):
+                changed.append(os.path.relpath(rule_path, REPO))
 
     if write_json(RP_BLOCKS, build_blocks_json(definitions), args.check):
         changed.append(os.path.relpath(RP_BLOCKS, REPO))

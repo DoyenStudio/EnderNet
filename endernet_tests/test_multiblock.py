@@ -175,6 +175,52 @@ class TestMultiblockAssetsAndWhitelist(unittest.TestCase):
                 trait = block["description"].get("traits", {}).get("minecraft:placement_direction", {})
                 self.assertEqual(trait.get("enabled_states"), ["minecraft:cardinal_direction"], spec.id)
 
+    def test_cull_same_layer_multiblock_blocks_have_matching_geometry_and_culling_rules(self):
+        bp_blocks = os.path.join(testsupport.REPO_ROOT, "endernet_bp", "blocks")
+        rp_root = os.path.join(testsupport.REPO_ROOT, "endernet_rp")
+        culling_specs = [spec for spec in MULTIBLOCK_BLOCKS if spec.cull_same_layer]
+        self.assertIn("endernet:quantum_glass", [spec.id for spec in culling_specs])
+        expected_faces = ("north", "south", "east", "west", "up", "down")
+        for spec in culling_specs:
+            short = spec.id.split(":", 1)[1]
+            with io.open(os.path.join(bp_blocks, spec.id.replace(":", "_") + ".json"), "r", encoding="utf-8") as h:
+                payload = json.load(h)
+            self.assertEqual(payload["format_version"], "1.21.90", spec.id)
+            comps = payload["minecraft:block"]["components"]
+            geom = comps["minecraft:geometry"]
+            self.assertEqual(geom["identifier"], "geometry.endernet." + short, spec.id)
+            self.assertEqual(geom["culling"], "endernet:culling." + short, spec.id)
+            self.assertEqual(geom["culling_layer"], "endernet:culling_layer." + short, spec.id)
+            item_visual = comps["minecraft:item_visual"]
+            self.assertEqual(item_visual["geometry"], "minecraft:geometry.full_block", spec.id)
+            self.assertEqual(item_visual["material_instances"], comps["minecraft:material_instances"], spec.id)
+
+            geo_path = os.path.join(rp_root, "models", "blocks", short + ".geo.json")
+            self.assertTrue(os.path.isfile(geo_path), geo_path)
+            with io.open(geo_path, "r", encoding="utf-8") as h:
+                geo_doc = json.load(h)
+            self.assertEqual(geo_doc["format_version"], "1.12.0", spec.id)
+            geo = geo_doc["minecraft:geometry"][0]
+            self.assertEqual(geo["description"]["identifier"], geom["identifier"], spec.id)
+            bones_by_name = dict((bone["name"], bone) for bone in geo["bones"])
+
+            culling_path = os.path.join(rp_root, "block_culling", short + ".json")
+            self.assertTrue(os.path.isfile(culling_path), culling_path)
+            with io.open(culling_path, "r", encoding="utf-8") as h:
+                culling_doc = json.load(h)
+            self.assertEqual(culling_doc["format_version"], "1.21.80", spec.id)
+            culling_rules = culling_doc["minecraft:block_culling_rules"]
+            self.assertEqual(culling_rules["description"]["identifier"], geom["culling"], spec.id)
+            rules = culling_rules["rules"]
+            self.assertEqual(tuple(r["direction"] for r in rules), expected_faces, spec.id)
+            for rule in rules:
+                self.assertEqual(rule["condition"], "same_culling_layer", spec.id)
+                part = rule["geometry_part"]
+                self.assertEqual(part["face"], rule["direction"], spec.id)
+                bone = bones_by_name[part["bone"]]
+                cube = bone["cubes"][part["cube"]]
+                self.assertIn(part["face"], cube["uv"], spec.id)
+
     def test_event_binder_remove_whitelist_includes_all_monitored_blocks(self):
         world = FakeWhitelistWorld()
         defs = DefinitionSet()

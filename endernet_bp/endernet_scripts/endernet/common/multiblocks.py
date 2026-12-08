@@ -16,6 +16,7 @@ class MultiblockBlockSpec(object):
         "sound",
         "destroy_seconds",
         "light_dampening",
+        "cull_same_layer",
     )
 
     def __init__(
@@ -28,6 +29,7 @@ class MultiblockBlockSpec(object):
         sound="stone",
         destroy_seconds=2.0,
         light_dampening=None,
+        cull_same_layer=False,
     ):
         self.id = "endernet:" + name
         self.label = label
@@ -37,6 +39,7 @@ class MultiblockBlockSpec(object):
         self.sound = sound
         self.destroy_seconds = destroy_seconds
         self.light_dampening = light_dampening
+        self.cull_same_layer = bool(cull_same_layer)
 
 
 #: 创造模式折叠分组定义：(分组键后缀, 中文分组名, 组图标短名)
@@ -70,6 +73,7 @@ MULTIBLOCK_BLOCKS = (
         sound="glass",
         destroy_seconds=1.2,
         light_dampening=0,
+        cull_same_layer=True,
     ),
     MultiblockBlockSpec(
         "multiblock_network_port",
