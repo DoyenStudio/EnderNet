@@ -93,6 +93,7 @@
             0.25
         ],
         "font_type": "default",
+        "font_scale_factor": 0.8,
         "localize": false,
         "shadow": false,
         "enable_profanity_filter": false,

@@ -8,7 +8,7 @@
     },
     "recipe@mei_recipe_common.recipe_panel": {
         "size": [
-            172,
+            188,
             64
         ],
         "controls": [
@@ -16,7 +16,7 @@
                 "wrapper": {
                     "type": "panel",
                     "size": [
-                        138,
+                        188,
                         44
                     ],
                     "layer": 1,
@@ -44,7 +44,7 @@
     "content_panel": {
         "type": "panel",
         "size": [
-            138,
+            188,
             44
         ],
         "layer": 1,

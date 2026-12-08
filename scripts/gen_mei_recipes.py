@@ -41,7 +41,6 @@ if SCRIPTS_ROOT not in sys.path:
     sys.path.insert(0, SCRIPTS_ROOT)
 
 from endernet.client.mei import (  # noqa: E402
-    BODY_X,
     GAP,
     PAD,
     ROW_LAYOUTS,
@@ -143,6 +142,7 @@ def common_document():
             "layer": 3,
             "color": [0.25, 0.25, 0.25],
             "font_type": "default",
+            "font_scale_factor": 0.8,
             "localize": False,
             "shadow": False,
             "enable_profanity_filter": False,

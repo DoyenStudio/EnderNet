@@ -78,7 +78,7 @@ class RowLayout(object):
         self.output = output
         self.stacked = stacked
         self.powered = powered
-        self.content_w = content_w if content_w is not None else (154 if stacked else 148)
+        self.content_w = content_w if content_w is not None else (154 if stacked else 188)
 
     @property
     def namespace(self):
@@ -108,7 +108,7 @@ class RowLayout(object):
         """整行：矮行按钮横排在内容下面（上留 2、按钮条 18），高行按钮竖排在右边（宽 +34、高 +4）。"""
         w, h = self.size
         if self.horizontal_buttons:
-            return (w + BUTTON_COL_WIDTH, 2 + h + 18)
+            return (w, 2 + h + 18)
         return (w + BUTTON_COL_WIDTH, h + 4)
 
     @property
@@ -124,17 +124,17 @@ class RowLayout(object):
 
 ROW_LAYOUTS = (
     RowLayout("endernet:ender_infuser", "ender_infuser_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=False, powered=False, content_w=126),
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=False, content_w=188),
     RowLayout("endernet:resonance_charger", "resonance_charger_recipes", 1,
-              "progress_icon_bolt", "fromTopToBottom", content_w=134),
+              "progress_icon_bolt", "fromTopToBottom", content_w=188),
     RowLayout("endernet:resonance_inscriber", "resonance_inscriber_recipes", 3,
               "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
     RowLayout("endernet:resonance_medium_fabricator", "resonance_medium_fabricator_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=False, powered=True, content_w=148),
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=True, content_w=188),
     RowLayout("endernet:resonance_hot_press", "resonance_hot_press_recipes", 3,
               "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
     RowLayout(GENERATOR, "resonance_generator_recipes", 1,
-              "burn_flame", "fromTopToBottom", output=False, content_w=138),
+              "burn_flame", "fromTopToBottom", output=False, content_w=188),
 )
 LAYOUT_OF = dict((layout.machine, layout) for layout in ROW_LAYOUTS)
 
@@ -448,11 +448,10 @@ def build_ui_script(ctx, layout):
             # 与机器界面同一套刻度：整格 3 像素
             shown = energy_display(level, 1.0, layout.energy_bar[3] - 2, generating)[0]
             if shown != self.energy_shown:
-                try:
-                    self.power_mask.SetFullSize("y", {"followType": "parent", "relativeValue": shown})
-                    self.energy_shown = shown
-                except Exception:
-                    pass
+                self.power_mask.SetFullSize(
+                    "y", {"followType": "parent", "relativeValue": shown, "absoluteValue": 0.0}
+                )
+                self.energy_shown = shown
 
         def OnDestroy(self):
             self.DestroyBindings()

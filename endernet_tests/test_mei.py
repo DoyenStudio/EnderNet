@@ -242,12 +242,20 @@ class MeiUiDependencyTests(unittest.TestCase):
         mask = bar['controls'][1]['mask']
         self.assertNotIn('tiled', mask)
         self.assertEqual(mask['size'], ['100%', '100%'])
+        font_scale = common['mode_label'].get('font_scale_factor', 1.0)
+        self.assertEqual(font_scale, 0.8)
         for layout in mei.ROW_LAYOUTS:
             with self.subTest(machine=layout.machine):
                 width, height = layout.size
                 x, y, w, h = layout.energy_bar
                 self.assertEqual((h - 2 - 1) % 3, 0, '刻度区按整格 3 像素')
                 self.assertEqual(height, 68 if layout.stacked else 44)
+                if layout.horizontal_buttons:
+                    self.assertEqual(layout.size, (188, 44))
+                    self.assertEqual(layout.panel_size, (188, 64))
+                else:
+                    self.assertEqual(layout.size, (154, 68))
+                    self.assertEqual(layout.panel_size, (188, 72))
                 page = documents[layout.namespace]
                 self.assertEqual(
                     page['PREVIEW@mei_recipe_common.preview']['$recipe_content_template'],
@@ -255,6 +263,7 @@ class MeiUiDependencyTests(unittest.TestCase):
                 )
                 panel = page['recipe@mei_recipe_common.recipe_panel']
                 self.assertEqual(panel['size'], list(layout.panel_size))
+                self.assertEqual(panel['size'][0], 188)
                 wrapper = panel['controls'][0]['wrapper']
                 self.assertEqual(wrapper['size'], [width, height])
                 buttons = [key for entry in wrapper['controls'] for key in entry if key.startswith('buttons@')]
@@ -270,6 +279,18 @@ class MeiUiDependencyTests(unittest.TestCase):
                     if isinstance(size, list) and all(isinstance(v, int) for v in size):
                         self.assertLessEqual(left + size[0], width - x, name)
                         self.assertLessEqual(top + size[1], height - y, name)
+                mode_ctrl = local_ui_path(documents, layout.namespace + '.content_panel', 'body/mode')
+                avail_text_w = width - mode_ctrl['offset'][0] - mei.PAD
+                texts = [mei.recipe_text({'mode': r.mode, 'ticks': r.duration_ticks, 'power': r.power_en})
+                         for r in MACHINE_RECIPES if r.machine == layout.machine]
+                if layout.machine == mei.GENERATOR:
+                    texts.append(mei.recipe_text(
+                        {'mode': 'generate', 'ticks': FUEL_TICKS, 'power': GENERATOR_RATE}))
+                for raw_text in texts:
+                    clean = re.sub(r'§[0-9a-fk-or]', '', raw_text)
+                    est_w = sum(10.0 if ord(ch) >= 0x4e00 else (3.0 if ch in ' .·' else 6.0)
+                                for ch in clean) * font_scale
+                    self.assertLessEqual(est_w, avail_text_w, (layout.machine, raw_text))
                 most = max([len(r.inputs) for r in MACHINE_RECIPES if r.machine == layout.machine] or [1])
                 self.assertEqual(layout.inputs, most)
                 self.assertIn(layout.machine, [machine.id for machine in MACHINE_BLOCKS])
@@ -469,18 +490,29 @@ class MeiRecipesTests(unittest.TestCase):
                 self.assertIn(('%d %s' % (recipe.Data['power'] * recipe.Data['ticks'], unit)).encode('utf-8'), power.HoverText)
                 self.assertIn(mei.MODE_LABELS[recipe.Data['mode']].encode('utf-8'), script.ProgressPanel(0).HoverText)
                 mask = controls['power/bar/mask']
-                initial = mask.SetFullSize.call_args.args[1]['relativeValue']
+                axis, pos_data = mask.SetFullSize.call_args.args
+                self.assertEqual(axis, 'y')
+                self.assertEqual(pos_data['followType'], 'parent')
+                self.assertEqual(pos_data['absoluteValue'], 0.0)
+                initial = pos_data['relativeValue']
                 # 满格是整格 × 3 像素：刻度区高 34 是 33 / 34，高 58 是 57 / 58
                 inner = layout.energy_bar[3] - 2
                 full = float(inner - 1) / inner
                 self.assertAlmostEqual(initial, 0 if generating else full)
                 script.OnAnimTick(script.period)
-                final = mask.SetFullSize.call_args.args[1]['relativeValue']
+                axis, pos_data = mask.SetFullSize.call_args.args
+                self.assertEqual(axis, 'y')
+                self.assertEqual(pos_data['followType'], 'parent')
+                self.assertEqual(pos_data['absoluteValue'], 0.0)
+                final = pos_data['relativeValue']
                 self.assertAlmostEqual(final, full if generating else 0)
                 progress = controls['body/progress/mask'].asImage()
                 progress.SetSpriteClipRatio.assert_called_with(1 if generating else 0)
                 script.OnAnimTick(script.period + 1)
-                self.assertEqual(mask.SetFullSize.call_args.args[1]['relativeValue'], initial)
+                self.assertEqual(
+                    mask.SetFullSize.call_args.args[1],
+                    {'followType': 'parent', 'relativeValue': initial, 'absoluteValue': 0.0},
+                )
                 power.Destroy()
 
 

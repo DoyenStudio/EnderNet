@@ -36,13 +36,6 @@
         "ui/endernet/production/ender_infuser.json",
         "ui/endernet/production/resonance_medium_fabricator.json",
         "ui/endernet/production/resonance_hot_press.json",
-        "ui/endernet/mei_recipes/ender_infuser_recipes.json",
-        "ui/endernet/mei_recipes/recipe_common.json",
-        "ui/endernet/mei_recipes/resonance_charger_recipes.json",
-        "ui/endernet/mei_recipes/resonance_generator_recipes.json",
-        "ui/endernet/mei_recipes/resonance_hot_press_recipes.json",
-        "ui/endernet/mei_recipes/resonance_inscriber_recipes.json",
-        "ui/endernet/mei_recipes/resonance_medium_fabricator_recipes.json",
         "ui/endernet/multiblock/common.json",
         "ui/endernet/multiblock/mass_intake_port.json",
         "ui/endernet/multiblock/multiblock_io_port.json",
@@ -52,6 +45,13 @@
         "ui/endernet/multiblock/chunk_anchor.json",
         "ui/endernet/multiblock/backbone.json",
         "ui/endernet/multiblock/quantum_cluster.json",
-        "ui/endernet/multiblock/industrial_matrix.json"
+        "ui/endernet/multiblock/industrial_matrix.json",
+        "ui/endernet/mei_recipes/ender_infuser_recipes.json",
+        "ui/endernet/mei_recipes/recipe_common.json",
+        "ui/endernet/mei_recipes/resonance_charger_recipes.json",
+        "ui/endernet/mei_recipes/resonance_generator_recipes.json",
+        "ui/endernet/mei_recipes/resonance_hot_press_recipes.json",
+        "ui/endernet/mei_recipes/resonance_inscriber_recipes.json",
+        "ui/endernet/mei_recipes/resonance_medium_fabricator_recipes.json"
     ]
 }
