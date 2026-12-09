@@ -104,25 +104,11 @@
                                                     }
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "slot_0@endernet_container_common.indexed_container_slot": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            50,
+                                                            46,
                                                             35
                                                         ],
                                                         "$container_slot_index": 0
@@ -133,7 +119,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            84,
+                                                            80,
                                                             38
                                                         ]
                                                     }
@@ -143,7 +129,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            84,
+                                                            80,
                                                             38
                                                         ],
                                                         "size": [
@@ -157,7 +143,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            108,
+                                                            104,
                                                             31
                                                         ],
                                                         "size": [

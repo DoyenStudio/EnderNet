@@ -1347,6 +1347,23 @@ class TestMultiblockGuiAndBridges(unittest.TestCase):
                     fname,
                 )
 
+    def test_only_entropy_reactor_multiblock_keeps_energy_bar(self):
+        """多方块中仅自带电容蓄电的终界熵能反应堆保留能量条，其余多方块移除能量条并同步调整布局。"""
+        import json
+
+        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        ui_dir = os.path.join(root_dir, "endernet_rp", "ui", "endernet", "multiblock")
+        for fname in sorted(os.listdir(ui_dir)):
+            if not fname.endswith(".json"):
+                continue
+            with open(os.path.join(ui_dir, fname), "r", encoding="utf-8") as fh:
+                text = fh.read()
+            json.loads(text)
+            if fname == "entropy_reactor.json":
+                self.assertIn("power_bar@endernet_production_common.energy_meter", text)
+            else:
+                self.assertNotIn("power_bar", text, fname)
+
 
 if __name__ == "__main__":
     unittest.main()

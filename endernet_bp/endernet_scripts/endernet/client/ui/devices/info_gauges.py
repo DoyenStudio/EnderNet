@@ -103,12 +103,24 @@ class DeviceInfoGauges(object):
 
     def update(self, message):
         # type: (object) -> bool
+        if (self.power is None and self.progress is None and self.summary is None
+                and not self.rows and self.detail is None):
+            return False
         energy = message.energy if message is not None else None
         rows = [tuple(row) for row in message.rows] if message is not None else []
         progress = message.progress if message is not None else None
         detail = getattr(message, "detail", "") or ""
         bar_height = int(round(self.bar.GetSize()[1])) if self.bar is not None else 0
-        signature = (repr(sorted(energy.items())) if energy else None, rows, progress, detail, bar_height)
+        energy_sig = repr(sorted(energy.items())) if (self.power is not None and energy) else None
+        if self.progress is not None or self.summary is not None:
+            rows_sig = rows
+        elif self.rows:
+            rows_sig = rows[:len(self.rows)]
+        else:
+            rows_sig = None
+        progress_sig = progress if self.progress is not None else None
+        detail_sig = detail if self.detail is not None else ""
+        signature = (energy_sig, rows_sig, progress_sig, detail_sig, bar_height)
         if signature == self.previous:
             return False
         self.previous = signature

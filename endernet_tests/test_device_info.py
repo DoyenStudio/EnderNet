@@ -224,6 +224,76 @@ class TestGauges(unittest.TestCase):
         self.assertIn("待定", info_gauges.energy_tip(dict(ENERGY, own=None)))
         self.assertEqual(info_gauges.energy_tip(None), "§7未入网")
 
+    def test_signature_ignores_disabled_widgets(self):
+        """未启用能量条时，仅 energy 变化的更新不应命中脏签名或重写控件。"""
+        class _FakeControl(object):
+            def __init__(self):
+                self._vars = {}
+                self.texts = []
+                self.clips = []
+                self.visibles = []
+                self.children = {}
+
+            def __getitem__(self, key):
+                return self.children.setdefault(key, _FakeControl())
+
+            def asImage(self):
+                return self
+
+            def asLabel(self):
+                return self
+
+            def SetText(self, text):
+                self.texts.append(text)
+
+            def SetSpriteClipRatio(self, direction, ratio):
+                self.clips.append((direction, ratio))
+
+            def SetPropertyBag(self, bag):
+                pass
+
+            def SetVisible(self, flag):
+                self.visibles.append(flag)
+
+        class _FakeScreen(object):
+            def __init__(self):
+                self.elements = {}
+
+            def GetElement(self, path):
+                return self.elements.setdefault(path, _FakeControl())
+
+        screen = _FakeScreen()
+        gauges = info_gauges.DeviceInfoGauges(
+            screen, "/bg", power=False, progress=True, summary=True, rows=0)
+        msg1 = protocol.DeviceInfoMessage(
+            "endernet:transcriber", 1,
+            energy=dict(ENERGY, stored=1000),
+            rows=[["状态", "空闲"]],
+            progress=0.0,
+        )
+        msg2 = protocol.DeviceInfoMessage(
+            "endernet:transcriber", 1,
+            energy=dict(ENERGY, stored=2000, demand=80, supplied=80),
+            rows=[["状态", "空闲"]],
+            progress=0.0,
+        )
+        msg3 = protocol.DeviceInfoMessage(
+            "endernet:transcriber", 1,
+            energy=dict(ENERGY, stored=3000),
+            rows=[["状态", "转写中"]],
+            progress=1.0,
+        )
+        self.assertTrue(gauges.update(msg1))
+        self.assertFalse(gauges.update(msg2), "power=False 时仅 energy 变动不应触发重绘")
+        self.assertEqual(len(gauges.summary.texts), 1)
+        self.assertTrue(gauges.update(msg3))
+        self.assertEqual(gauges.summary.texts, ["空闲", "转写中"])
+
+        # 全部仪表都禁用时，永远返回 False
+        empty = info_gauges.DeviceInfoGauges(screen, "/bg", power=False, progress=False, summary=False, rows=0)
+        self.assertFalse(empty.update(msg1))
+        self.assertFalse(empty.update(msg3))
+
 
 class TestInfoScreenOpener(unittest.TestCase, _FakeClockFixture):
     def setUp(self):

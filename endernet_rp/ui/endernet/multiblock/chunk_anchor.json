@@ -102,19 +102,11 @@
                                                     }
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [7, 18],
-                                                        "size": [12, 33]
-                                                    }
-                                                },
-                                                {
                                                     "rows@endernet_ui_common.device_info_rows": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [25, 19],
-                                                        "size": [144, 33]
+                                                        "offset": [7, 19],
+                                                        "size": [162, 33]
                                                     }
                                                 },
                                                 {

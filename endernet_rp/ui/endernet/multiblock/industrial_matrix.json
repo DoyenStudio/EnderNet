@@ -192,16 +192,8 @@
                                                     "pattern_preview_btn@endernet_ui_common.container_pattern_preview_button": {}
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [7, 18],
-                                                        "size": [12, 110]
-                                                    }
-                                                },
-                                                {
                                                     "tab_inscriber@endernet_mb_industrial_matrix.tab_button": {
-                                                        "offset": [25, 18],
+                                                        "offset": [7, 18],
                                                         "$tab_selected_binding": "#EnderNetMb.ind_tab_inscriber_selected",
                                                         "$pressed_button_name": "#EnderNetMb.ind_tab_inscriber",
                                                         "$image_texture": "textures/endernet/items/logic_circuit",
@@ -222,7 +214,7 @@
                                                 },
                                                 {
                                                     "tab_charger@endernet_mb_industrial_matrix.tab_button": {
-                                                        "offset": [43, 18],
+                                                        "offset": [25, 18],
                                                         "$tab_selected_binding": "#EnderNetMb.ind_tab_charger_selected",
                                                         "$pressed_button_name": "#EnderNetMb.ind_tab_charger",
                                                         "$image_texture": "textures/endernet/items/charged_resonance_crystal",
@@ -243,7 +235,7 @@
                                                 },
                                                 {
                                                     "tab_infuser@endernet_mb_industrial_matrix.tab_button": {
-                                                        "offset": [61, 18],
+                                                        "offset": [43, 18],
                                                         "$tab_selected_binding": "#EnderNetMb.ind_tab_infuser_selected",
                                                         "$pressed_button_name": "#EnderNetMb.ind_tab_infuser",
                                                         "$image_texture": "textures/endernet/items/ender_steel_ingot",
@@ -264,7 +256,7 @@
                                                 },
                                                 {
                                                     "tab_hot_press@endernet_mb_industrial_matrix.tab_button": {
-                                                        "offset": [79, 18],
+                                                        "offset": [61, 18],
                                                         "$tab_selected_binding": "#EnderNetMb.ind_tab_hot_press_selected",
                                                         "$pressed_button_name": "#EnderNetMb.ind_tab_hot_press",
                                                         "$image_texture": "textures/endernet/items/ender_alloy_ingot",
@@ -285,7 +277,7 @@
                                                 },
                                                 {
                                                     "tab_fabricator@endernet_mb_industrial_matrix.tab_button": {
-                                                        "offset": [97, 18],
+                                                        "offset": [79, 18],
                                                         "$tab_selected_binding": "#EnderNetMb.ind_tab_fabricator_selected",
                                                         "$pressed_button_name": "#EnderNetMb.ind_tab_fabricator",
                                                         "$image_texture": "textures/endernet/items/ssd_mk1",
@@ -309,8 +301,8 @@
                                                         "type": "label",
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [117, 22],
-                                                        "size": [52, 11],
+                                                        "offset": [101, 22],
+                                                        "size": [68, 11],
                                                         "clips_children": true,
                                                         "layer": 2,
                                                         "color": [0.24, 0.22, 0.30],
@@ -331,8 +323,8 @@
                                                     "rows@endernet_ui_common.device_info_rows": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [25, 38],
-                                                        "size": [144, 20]
+                                                        "offset": [7, 38],
+                                                        "size": [162, 20]
                                                     }
                                                 },
                                                 {
@@ -342,7 +334,7 @@
                                                         "$slot_hint_texture": "textures/endernet/ui/slot_hint_template",
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [25, 59],
+                                                        "offset": [16, 59],
                                                         "size": [144, 54],
                                                         "layer": 1,
                                                         "controls": [
@@ -375,7 +367,7 @@
                                                     "prev_btn@endernet_mb_common.action_button": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [55, 115],
+                                                        "offset": [46, 115],
                                                         "size": [22, 13],
                                                         "$label_text": "<",
                                                         "$pressed_button_name": "#EnderNetMb.ind_prev_page",
@@ -393,7 +385,7 @@
                                                         "type": "label",
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [79, 117],
+                                                        "offset": [70, 117],
                                                         "size": [36, 10],
                                                         "layer": 2,
                                                         "color": [0.24, 0.22, 0.30],
@@ -414,7 +406,7 @@
                                                     "next_btn@endernet_mb_common.action_button": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
-                                                        "offset": [117, 115],
+                                                        "offset": [108, 115],
                                                         "size": [22, 13],
                                                         "$label_text": ">",
                                                         "$pressed_button_name": "#EnderNetMb.ind_next_page",

@@ -206,8 +206,8 @@ COMPRESSOR_MODES = (
     ("sinter", "textures/endernet/items/ender_alloy_ingot"),
     ("compress", "textures/endernet/items/dense_mass_cube"),
 )
-#: 压印机原料格 → 坐标：主料（格 0）在中间、正对箭头，格 1、格 2 上、下
-STACKED_INPUTS = ((0, 50, 35), (1, 50, 17), (2, 50, 53))
+#: 压印机/烧结机原料格 → 坐标：主料（格 0）在中间、正对箭头，格 1、格 2 上、下
+STACKED_INPUTS = ((0, 59, 35), (1, 59, 17), (2, 59, 53))
 #: 槽位描边提示贴图
 ENDER_DUST_HINT = "textures/endernet/ui/slot_hint_ender_dust"
 
@@ -277,7 +277,7 @@ def mode_button(mode, icon, y):
         ]}}
 
     return {"mode_" + mode + "@endernet_ui_common.endernet_button": placed(
-        25, y, size=[18, 18], layer=5,
+        33, y, size=[18, 18], layer=5,
         controls=[
             state("default", "endernet_ui_common.button_default", "endernet_ui_common.button_pressed"),
             state("hover", "endernet_production_common.mode_face_hover",
@@ -300,7 +300,7 @@ def mode_button(mode, icon, y):
 def mode_highlight(mode, y):
     """选中的模式按钮外面套一圈高亮框（按钮外的独立图片，不挡点击）。"""
     return {"mode_%s_highlight" % mode: placed(
-        25, y, type="image", size=[18, 18], layer=7, keep_ratio=False, fill=True,
+        33, y, type="image", size=[18, 18], layer=7, keep_ratio=False, fill=True,
         texture="textures/endernet/ui/container_item_slot_frame_highlight",
         bindings=[binding("#EnderNetProduction.%s_selected" % mode, "#visible")])}
 
@@ -311,20 +311,19 @@ def slot_lock(index, x, y):
 
 
 def mode_name():
-    """箭头下的当前模式名，以箭头中线 x = 88 居中。"""
+    """箭头下的当前模式名，以箭头中线 x = 97 居中。"""
     return {"mode_name": placed(
-        66, 55, type="label", size=[44, 10], text="#text", color=TEXT_GREY, layer=3,
+        77, 55, type="label", size=[40, 10], text="#text", color=TEXT_GREY, layer=3,
         font_type="default", text_alignment="center",
         bindings=[binding("#EnderNetProduction.mode_name", "#text")])}
 
 
 def charger_controls():
     return [
-        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-        slot(0, 50, 35),
-        common_control("progress", "progress_icon_bolt", 84, 38),
-        common_control("progress_hover", "hover_area", 84, 38, [9, 14]),
-        output_slot(1, 108, 31),
+        slot(0, 46, 35),
+        common_control("progress", "progress_icon_bolt", 80, 38),
+        common_control("progress_hover", "hover_area", 80, 38, [9, 14]),
+        output_slot(1, 104, 31),
     ]
 
 
@@ -350,51 +349,46 @@ def infuser_controls():
 
 
 def inscriber_controls():
-    """谐振压印机：模式按钮竖排，原料三格竖排，箭头、模式名与成品格同充能器一条中轴。"""
-    controls = [
-        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-    ]
+    """谐振压印机：模式按钮竖排，原料三格竖排，无能量条，整组居中排布。"""
+    controls = []
     controls += [mode_button(mode, icon, 17 + 18 * index) for index, (mode, icon) in enumerate(INSCRIBER_MODES)]
     controls += [mode_highlight(mode, 17 + 18 * index) for index, (mode, _icon) in enumerate(INSCRIBER_MODES)]
     controls += [slot(index, x, y) for index, x, y in STACKED_INPUTS]
     # 格 0 每个模式都用，只有格 1、格 2 可能压暗
     controls += [slot_lock(index, x, y) for index, x, y in STACKED_INPUTS if index]
     controls += [
-        common_control("progress", "progress_arrow", 77, 37),
-        common_control("progress_hover", "hover_area", 77, 37, [22, 15]),
+        common_control("progress", "progress_arrow", 86, 37),
+        common_control("progress_hover", "hover_area", 86, 37, [22, 15]),
         mode_name(),
-        output_slot(3, 108, 31),
+        output_slot(3, 117, 31),
     ]
     return controls
 
 
 def disk_assembler_controls():
-    """硬盘装配机：左侧能量条 + 原料三格横排（外壳、核心、主控/催化）+ 进度箭头 + 成品盘格。"""
+    """硬盘装配机：原料三格横排（外壳、核心、主控/催化）+ 进度箭头 + 成品盘格，整组居中。"""
     return [
-        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-        slot(0, 27, 35),
-        slot(1, 45, 35),
-        slot(2, 63, 35),
-        common_control("progress", "progress_arrow", 87, 37),
-        common_control("progress_hover", "hover_area", 87, 37, [22, 15]),
-        output_slot(3, 117, 31),
+        slot(0, 29, 35),
+        slot(1, 47, 35),
+        slot(2, 65, 35),
+        common_control("progress", "progress_arrow", 91, 37),
+        common_control("progress_hover", "hover_area", 91, 37, [22, 15]),
+        output_slot(3, 121, 31),
     ]
 
 
 def compressor_controls():
-    """谐振压缩烧结机：双模式按钮竖排，原料三格竖排（压缩模式自动压暗第 3 格）。"""
-    controls = [
-        common_control("power_bar", "energy_meter", 7, 17, [12, 54]),
-    ]
+    """谐振压缩烧结机：双模式按钮竖排，原料三格竖排（压缩模式自动压暗第 3 格），无能量条，整组居中。"""
+    controls = []
     controls += [mode_button(mode, icon, 26 + 18 * index) for index, (mode, icon) in enumerate(COMPRESSOR_MODES)]
     controls += [mode_highlight(mode, 26 + 18 * index) for index, (mode, _icon) in enumerate(COMPRESSOR_MODES)]
     controls += [slot(index, x, y) for index, x, y in STACKED_INPUTS]
     controls += [slot_lock(index, x, y) for index, x, y in STACKED_INPUTS if index]
     controls += [
-        common_control("progress", "progress_arrow", 77, 37),
-        common_control("progress_hover", "hover_area", 77, 37, [22, 15]),
+        common_control("progress", "progress_arrow", 86, 37),
+        common_control("progress_hover", "hover_area", 86, 37, [22, 15]),
         mode_name(),
-        output_slot(3, 108, 31),
+        output_slot(3, 117, 31),
     ]
     return controls
 

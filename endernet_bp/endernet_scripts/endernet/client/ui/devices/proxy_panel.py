@@ -82,9 +82,9 @@ class ProxyPanelBase(NativeBackpackPatternPreviewMixin, DeviceStatusBindingsMixi
 
     #: 会话的视图种类。纯状态面板只要设备状态与配置；要选网络物品的子类改成物品视图。
     VIEW_KIND = VIEW_DEVICE
-    #: 界面上有哪些按 `device_info` 写的部件（2026-11-18，见 `info_gauges`）：能量条（接口类没有）、
+    #: 界面上有哪些按 `device_info` 写的部件（见 `info_gauges`）：能量条（仅本机存电的设备开启）、
     #: 进度箭头、常显的一行状态、信息屏的数据行数。
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_PROGRESS = False
     INFO_SUMMARY = False
     INFO_ROWS = 0
@@ -208,18 +208,20 @@ class ProxyPanelBase(NativeBackpackPatternPreviewMixin, DeviceStatusBindingsMixi
                 summary=self.INFO_SUMMARY, rows=self.INFO_ROWS)
         return self._gauges
 
-    def _flush_screen(self):
-        # type: () -> None
+    def _flush_screen(self, sync=True):
+        # type: (bool) -> None
         screen_node = getattr(self, "_screen_node", None)
         if screen_node is not None:
-            screen_node.UpdateScreen(True)
+            screen_node.UpdateScreen(bool(sync))
 
     def _render_info(self):
         # type: () -> None
         if self._info is None:
             return
+        if not (self.INFO_POWER or self.INFO_PROGRESS or self.INFO_SUMMARY or self.INFO_ROWS):
+            return
         if self._ensure_gauges().update(self._info):
-            self._flush_screen()
+            self._flush_screen(sync=False)
 
     def _render_offline_info(self, reasons):
         # type: (tuple) -> bool
@@ -229,7 +231,7 @@ class ProxyPanelBase(NativeBackpackPatternPreviewMixin, DeviceStatusBindingsMixi
         if not hasattr(self, "GetElement"):
             return False
         if self._ensure_gauges().update(None):
-            self._flush_screen()
+            self._flush_screen(sync=False)
             return True
         return False
 

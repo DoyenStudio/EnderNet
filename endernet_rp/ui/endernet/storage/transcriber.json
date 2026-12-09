@@ -104,20 +104,6 @@
                                                     }
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            72
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "medium_0@endernet_container_common.indexed_container_slot": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
@@ -287,11 +273,11 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            7,
                                                             70
                                                         ],
                                                         "size": [
-                                                            144,
+                                                            162,
                                                             12
                                                         ]
                                                     }

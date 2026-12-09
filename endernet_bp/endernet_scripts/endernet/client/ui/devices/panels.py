@@ -247,7 +247,7 @@ class StorageTransferPanel(ProxyPanelBase):
 
 @RegistToolDeltaScreen("endernet_storage_driver.main", is_proxy=True)
 class StorageDriverPanel(ProxyPanelBase):
-    """存储驱动器（`endernet:storage_driver`）：能量条与 10 个盘位。
+    """存储驱动器（`endernet:storage_driver`）：10 个盘位。
 
     盘位左右两列、每列从上往下 5 格，和方块正面的盘位一一对应（槽 0～4 左列，5～9
     右列，与 `server/devices/slot_display.py` 的锚点同序）。不接配置控件：介质装卸
@@ -317,7 +317,7 @@ class BusItemPanel(ItemPortPanelBase):
 
 @RegistToolDeltaScreen("endernet_memory_slot.main", is_proxy=True)
 class MemorySlotPanel(ProxyPanelBase):
-    """内存槽：能量条与 10 个槽位，排法同驱动器（左右两组，从上往下是方块上从前往后）。"""
+    """内存槽：10 个槽位，排法同驱动器（左右两组，从上往下是方块上从前往后）。"""
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_input.main", is_proxy=True)

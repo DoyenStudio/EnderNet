@@ -105,7 +105,9 @@ class CreativeEnergySourcePanel(InfoPanelBase):
 
 @RegistToolDeltaScreen("endernet_energy_input_interface.main")
 class EnergyInputInterfacePanel(InfoPanelBase):
-    """能源接入口。"""
+    """能源接入口（本机含 FE 缓存，保留能量条）。"""
+
+    INFO_POWER = True
 
 
 #: `(方块 id, 屏类)`，与 `INFO_SCREENS` 对账。

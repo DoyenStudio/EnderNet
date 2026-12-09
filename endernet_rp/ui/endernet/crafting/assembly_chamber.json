@@ -117,26 +117,12 @@
                                                     "pattern_preview_btn@endernet_ui_common.container_pattern_preview_button": {}
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "source_items_grid": {
                                                         "type": "grid",
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            27,
                                                             17
                                                         ],
                                                         "layer": 1,
@@ -155,7 +141,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            27,
                                                             17
                                                         ],
                                                         "size": [
@@ -171,7 +157,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            85,
+                                                            91,
                                                             37
                                                         ]
                                                     }
@@ -181,7 +167,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            85,
+                                                            91,
                                                             37
                                                         ],
                                                         "size": [
@@ -195,7 +181,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            112,
+                                                            123,
                                                             31
                                                         ],
                                                         "size": [

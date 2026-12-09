@@ -104,25 +104,11 @@
                                                     }
                                                 },
                                                 {
-                                                    "power_bar@endernet_production_common.energy_meter": {
-                                                        "anchor_from": "top_left",
-                                                        "anchor_to": "top_left",
-                                                        "offset": [
-                                                            7,
-                                                            17
-                                                        ],
-                                                        "size": [
-                                                            12,
-                                                            54
-                                                        ]
-                                                    }
-                                                },
-                                                {
                                                     "mode_sinter@endernet_ui_common.endernet_button": {
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            33,
                                                             26
                                                         ],
                                                         "size": [
@@ -236,7 +222,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            33,
                                                             44
                                                         ],
                                                         "size": [
@@ -350,7 +336,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            33,
                                                             26
                                                         ],
                                                         "type": "image",
@@ -377,7 +363,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            25,
+                                                            33,
                                                             44
                                                         ],
                                                         "type": "image",
@@ -404,7 +390,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            50,
+                                                            59,
                                                             35
                                                         ],
                                                         "$container_slot_index": 0
@@ -415,7 +401,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            50,
+                                                            59,
                                                             17
                                                         ],
                                                         "$container_slot_index": 1
@@ -426,7 +412,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            50,
+                                                            59,
                                                             53
                                                         ],
                                                         "$container_slot_index": 2
@@ -437,7 +423,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            51,
+                                                            60,
                                                             18
                                                         ],
                                                         "bindings": [
@@ -455,7 +441,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            51,
+                                                            60,
                                                             54
                                                         ],
                                                         "bindings": [
@@ -473,7 +459,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            77,
+                                                            86,
                                                             37
                                                         ]
                                                     }
@@ -483,7 +469,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            77,
+                                                            86,
                                                             37
                                                         ],
                                                         "size": [
@@ -497,12 +483,12 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            66,
+                                                            77,
                                                             55
                                                         ],
                                                         "type": "label",
                                                         "size": [
-                                                            44,
+                                                            40,
                                                             10
                                                         ],
                                                         "text": "#text",
@@ -529,7 +515,7 @@
                                                         "anchor_from": "top_left",
                                                         "anchor_to": "top_left",
                                                         "offset": [
-                                                            108,
+                                                            117,
                                                             31
                                                         ],
                                                         "size": [

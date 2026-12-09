@@ -98,8 +98,7 @@ def progress_text(data, generator):
 class ProductionGauges(object):
     """按机器快照写进度与发电机的缓存条。
 
-    充能器、压印机的能量条画的是网络供能（`client/ui/devices/info_gauges.py`），这里不碰；
-    状态说明写在进度的悬停里，网络在线 / 离线看标题后的状态栏。
+    不存电的加工机界面不再画能量条；状态说明写在进度的悬停里，网络在线 / 离线看标题后的状态栏。
     """
 
     def __init__(self, screen, path, generator=False, progress_direction="fromTopToBottom"):

@@ -87,27 +87,34 @@ class _InfoMessage(object):
 class _MultiblockGaugeScreenMixin(object):
     """推屏与原生容器代理屏共用的仪表/状态渲染逻辑。"""
 
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 5
 
     def _build_rows(self, snap):
         return [], ""
 
     def _apply_snapshot(self, payload):
+        prev_snap = getattr(self, "_snapshot", None) or {}
         self._snapshot = dict(payload)
         pos = payload.get("core_pos")
         if isinstance(pos, (list, tuple)) and len(pos) == 4:
             self._core_pos = [int(pos[0]), int(pos[1]), int(pos[2]), int(pos[3])]
+        status_changed = False
         if self.status is not None:
             dev_status = payload.get("device_status")
             if isinstance(dev_status, dict):
-                self.status.apply(_StatusAdapterMsg(dev_status))
-        self._render_gauges()
-        self._refresh_screen()
+                status_changed = bool(self.status.apply(_StatusAdapterMsg(dev_status)))
+        gauges_changed = bool(self._render_gauges())
+        ui_changed = (
+            prev_snap.get("data") != payload.get("data")
+            or prev_snap.get("notice") != payload.get("notice")
+        )
+        if status_changed or gauges_changed or ui_changed:
+            self._refresh_screen(sync=False)
 
     def _render_gauges(self):
         if not self.INFO_POWER and not self.INFO_ROWS:
-            return
+            return False
         if self._gauges is None:
             try:
                 self._gauges = DeviceInfoGauges(
@@ -120,19 +127,19 @@ class _MultiblockGaugeScreenMixin(object):
                 )
             except Exception:
                 self._gauges = None
-                return
+                return False
         rows, detail = self._build_rows(self._snapshot)
         energy = self._snapshot.get("energy")
         try:
-            self._gauges.update(_InfoMessage(energy, rows, detail))
+            return bool(self._gauges.update(_InfoMessage(energy, rows, detail)))
         except Exception:
-            pass
+            return False
 
-    def _refresh_screen(self):
+    def _refresh_screen(self, sync=False):
         node = getattr(self, "_screen_node", None)
         if node is not None:
             try:
-                node.UpdateScreen(True)
+                node.UpdateScreen(bool(sync))
             except Exception:
                 pass
 
@@ -296,7 +303,7 @@ class MultiblockContainerProxyBase(
 @RegistToolDeltaScreen(MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:nano_matrix_core"], is_proxy=True)
 class NanoMatrixPanel(NativePatternPreviewMixin, MultiblockContainerProxyBase):
     SCREEN_KEY = MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:nano_matrix_core"]
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 2
 
     def _pattern_preview_slots(self):
@@ -337,7 +344,7 @@ class NanoMatrixPanel(NativePatternPreviewMixin, MultiblockContainerProxyBase):
 @RegistToolDeltaScreen(MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:singularity_stabilizer_core"], is_proxy=True)
 class SingularityPanel(MultiblockContainerProxyBase):
     SCREEN_KEY = MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:singularity_stabilizer_core"]
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 5
 
     def _build_rows(self, snap):
@@ -409,7 +416,7 @@ class EntropyReactorPanel(MultiblockContainerProxyBase):
 @RegistToolDeltaScreen(MULTIBLOCK_UI_SCREENS["chunk_anchor"])
 class ChunkAnchorPanel(MultiblockPanelBase):
     BLUEPRINT_ID = "chunk_anchor"
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 3
 
     def _own_chunk(self):
@@ -483,7 +490,7 @@ class ChunkAnchorPanel(MultiblockPanelBase):
 @RegistToolDeltaScreen(MULTIBLOCK_UI_SCREENS["backbone"])
 class BackboneMatrixPanel(MultiblockPanelBase):
     BLUEPRINT_ID = "backbone"
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 5
 
     def _build_rows(self, snap):
@@ -507,7 +514,7 @@ class BackboneMatrixPanel(MultiblockPanelBase):
 @RegistToolDeltaScreen(MULTIBLOCK_UI_SCREENS["quantum_cluster"])
 class QuantumClusterPanel(MultiblockPanelBase):
     BLUEPRINT_ID = "quantum_cluster"
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 5
 
     def _build_rows(self, snap):
@@ -524,7 +531,7 @@ class QuantumClusterPanel(MultiblockPanelBase):
 @RegistToolDeltaScreen(MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:industrial_matrix_core"], is_proxy=True)
 class IndustrialMatrixPanel(NativePatternPreviewMixin, MultiblockContainerProxyBase):
     SCREEN_KEY = MULTIBLOCK_CONTAINER_CORE_SCREENS["endernet:industrial_matrix_core"]
-    INFO_POWER = True
+    INFO_POWER = False
     INFO_ROWS = 2
 
     def _pattern_preview_slots(self):

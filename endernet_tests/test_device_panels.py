@@ -1660,35 +1660,49 @@ def _main(document):
 
 
 class TestUnifiedDeviceLayout(unittest.TestCase):
-    """2026-11-18 统一稿：宽 176、能量条在 (7, 17)、接口类不画能量条、盘位竖排对应实际槽位。"""
+    """统一稿：宽 176、仅本机存电的机器保留能量条、非存电机器居中/展宽排布、盘位竖排对应实际槽位。"""
 
-    POWERED = {"storage_driver.json": 90, "memory_slot.json": 90, "transcriber.json": 72,
-               "storage_transfer.json": 72, "assembly_chamber.json": 54}
+    CONTAINER_DEVICES = ("storage_driver.json", "memory_slot.json", "transcriber.json",
+                         "storage_transfer.json", "assembly_chamber.json")
     BUS = ("bus_fluid_input.json", "bus_fluid_io.json", "bus_fluid_output.json",
            "bus_item_input.json", "bus_item_io.json", "bus_item_output.json", "bus_template_io.json")
 
     def test_every_device_screen_is_176_wide(self):
-        for name in tuple(self.POWERED) + self.BUS + tuple(
+        for name in self.CONTAINER_DEVICES + self.BUS + tuple(
                 screen.split(".")[0][len("endernet_"):] + ".json" for screen in INFO_SCREENS.values()):
             root, _ = _main(_load_ui(name))
             self.assertEqual(root["size"][0], 176, name)
 
-    def test_powered_devices_have_the_shared_energy_bar(self):
-        for name, height in self.POWERED.items():
-            _, main = _main(_load_ui(name))
-            template, bar = main["power_bar"]
-            self.assertEqual(template, "power_bar@endernet_production_common.energy_meter")
-            self.assertEqual((bar["offset"], bar["size"]), ([7, 17], [12, height]), name)
-
-    def test_interface_devices_have_no_energy_bar(self):
-        for name in self.BUS:
+    def test_only_energy_storing_devices_have_the_shared_energy_bar(self):
+        """只有本机存电的机器保留能量条：容器类普通设备与接口均不画能量条。"""
+        for name in self.CONTAINER_DEVICES + self.BUS:
             _, main = _main(_load_ui(name))
             self.assertNotIn("power_bar", main, name)
+        # 居中/展宽后的关键坐标抽检
+        _, transfer = _main(_load_ui("storage_transfer.json"))
+        self.assertEqual(transfer["media_frame"][1]["offset"], [70, 26])
+        self.assertEqual(transfer["summary"][1]["offset"], [88, 72])
+        self.assertEqual((transfer["summary_hover"][1]["offset"], transfer["summary_hover"][1]["size"]),
+                         ([7, 70], [162, 12]))
+        _, transcriber = _main(_load_ui("transcriber.json"))
+        self.assertEqual((transcriber["summary_hover"][1]["offset"], transcriber["summary_hover"][1]["size"]),
+                         ([7, 70], [162, 12]))
+        _, chamber = _main(_load_ui("assembly_chamber.json"))
+        self.assertEqual(chamber["source_items_grid"][1]["offset"], [27, 17])
+        self.assertEqual(chamber["progress"][1]["offset"], [91, 37])
+        self.assertEqual(chamber["output_slot"][1]["offset"], [123, 31])
+
+    def test_only_energy_storing_panels_enable_info_power(self):
+        """代理容器屏均不画网络能量条（发电机走 ProductionGauges）；信息屏仅能源接入口、多方块仅熵能反应堆启用 INFO_POWER。"""
+        import importlib
+        multiblock_panels = importlib.import_module(PREFIX + "endernet.client.ui.devices.multiblock_panels")
         for _, panel in device_panels.PROXY_PANELS:
-            # 发电机是电源，能量条画自己的缓存（机器快照），也不画网络供能；灌注器烧末影粉，没有能量条
-            expected = panel.__name__.startswith("Bus") or panel.__name__ in (
-                "ResonanceGeneratorPanel", "EnderInfuserPanel")
-            self.assertEqual(not panel.INFO_POWER, expected, panel.__name__)
+            self.assertFalse(panel.INFO_POWER, panel.__name__)
+        for device_id, panel in info_panels.INFO_PANELS:
+            self.assertEqual(panel.INFO_POWER, device_id == "endernet:energy_input_interface", panel.__name__)
+        for panel in multiblock_panels.MULTIBLOCK_PANELS:
+            if hasattr(panel, "INFO_POWER"):
+                self.assertEqual(panel.INFO_POWER, panel is multiblock_panels.EntropyReactorPanel, panel.__name__)
 
     def test_bays_are_two_columns_matching_the_block(self):
         """槽 0～4 是左列从上往下，5～9 是右列（与 `slot_display` 的锚点同序）。"""
@@ -1709,7 +1723,15 @@ class TestUnifiedDeviceLayout(unittest.TestCase):
             root, main = _main(document)
             self.assertEqual(root["size"], [176, 80])
             self.assertEqual(main["rows"][0], "rows@endernet_ui_common.device_info_rows")
-            self.assertIn("power_bar", main)
+            if device_id == "endernet:energy_input_interface":
+                template, bar = main["power_bar"]
+                self.assertEqual(template, "power_bar@endernet_production_common.energy_meter")
+                self.assertEqual((bar["offset"], bar["size"]), ([7, 17], [12, 54]))
+                self.assertEqual(main["rows"][1]["offset"], [25, 19])
+            else:
+                self.assertNotIn("power_bar", main, device_id)
+                self.assertEqual(main["rows"][1]["offset"], [7, 19], device_id)
+                self.assertEqual(main["rows"][1]["size"], [162, 55], device_id)
             popups = [name for name in _controls(document["content"]) if name == "device_status_popup"]
             self.assertEqual(bool(popups), "stat_bar" in main, device_id)
 
@@ -1729,9 +1751,11 @@ class TestUnifiedDeviceLayout(unittest.TestCase):
         rows = _load_ui("ui_common.json")["device_info_rows"]
         names = sorted(name for name in _controls(rows) if name.startswith("row_"))
         self.assertEqual(names, ["row_%d" % index for index in range(protocol.DEVICE_INFO_MAX_ROWS)])
+        for name in names:
+            self.assertEqual(_controls(rows)[name][1]["size"], ["100%", 10], name)
         detail = _controls(rows)["detail"][1]
-        self.assertEqual((detail["type"], detail["size"][0], detail["visible"]), ("label", 144, False),
-                         "长句子放行区下方按宽度换行，平时隐藏")
+        self.assertEqual((detail["type"], detail["size"][0], detail["visible"]), ("label", "100%", False),
+                         "长句子放行区下方按父面板宽度换行，平时隐藏")
         self.assertEqual(info_panels.InfoPanelBase.INFO_ROWS, protocol.DEVICE_INFO_MAX_ROWS)
 
 
@@ -1863,9 +1887,12 @@ class TestInfoPanels(unittest.TestCase):
         self.assertEqual(panel._gauges.updates, [message])
         self.assertEqual(panel._gauges.parts, {"power": True, "progress": False, "summary": False, "rows": 5})
 
-    def test_new_production_panels_flush_screen_on_info_update_and_clear_on_offline(self):
-        """硬盘装配机 / 压缩烧结机收到 device_info 改能量条高度时必须调 UpdateScreen(True)，离线时清空仪表。"""
-        for cls in (device_panels.ResonanceMediumFabricatorPanel, device_panels.ResonanceHotPressPanel):
+    def test_gauge_panels_flush_screen_on_info_update_and_clear_on_offline(self):
+        """带 device_info 仪表的容器屏收到 device_info 更新时异步刷新 UpdateScreen(False)，离线时清空仪表。"""
+        for cls, dev_id in (
+            (device_panels.TranscriberPanel, "endernet:transcriber"),
+            (device_panels.StorageTransferPanel, "endernet:storage_transfer"),
+        ):
             with self.subTest(panel=cls.__name__):
                 client_identity.latch().offer(
                     device_identity.identity_payload(cls._screen_key, self.ref, 0))
@@ -1877,18 +1904,149 @@ class TestInfoPanels(unittest.TestCase):
                 client = panel.client
                 client.establish()
                 message = protocol.DeviceInfoMessage(
+                    dev_id, self.ref.generation,
+                    rows=[["状态", "空闲"]],
+                )
+                client.deliver(client.session_id, message)
+                panel.OnTicking()
+                self.assertEqual(panel._gauges.updates, [message])
+                self.assertEqual(panel._gauges.parts["power"], False)
+                self.assertEqual(flushes, [False])
+                # 断网或会话丢失后，容器屏也要把仪表置空并刷新，不能残留旧状态
+                client.session_id = ""
+                panel.OnTicking()
+                self.assertEqual(panel._gauges.updates, [message, None])
+                self.assertEqual(flushes, [False, False])
+
+    def test_no_power_panels_ignore_energy_only_updates_without_calling_update_screen(self):
+        """INFO_POWER=False 的设备（转录器、存储转储器）连续收到仅 energy 变化的 device_info 时不得反复触发 UpdateScreen。"""
+        import importlib
+        real_gauges = importlib.import_module(PREFIX + "endernet.client.ui.devices.info_gauges").DeviceInfoGauges
+
+        class _FakeCtrl(object):
+            def __init__(self):
+                self._vars = {}
+                self.children = {}
+
+            def __getitem__(self, key):
+                return self.children.setdefault(key, _FakeCtrl())
+
+            def asImage(self):
+                return self
+
+            def asLabel(self):
+                return self
+
+            def SetText(self, text):
+                pass
+
+            def SetSpriteClipRatio(self, direction, ratio):
+                pass
+
+            def SetPropertyBag(self, bag):
+                pass
+
+            def SetVisible(self, flag):
+                pass
+
+        with mock.patch.object(proxy_panel, "DeviceInfoGauges", real_gauges):
+            for cls, dev_id in (
+                (device_panels.TranscriberPanel, "endernet:transcriber"),
+                (device_panels.StorageTransferPanel, "endernet:storage_transfer"),
+            ):
+                with self.subTest(panel=cls.__name__):
+                    client_identity.latch().offer(
+                        device_identity.identity_payload(cls._screen_key, self.ref, 0))
+                    panel = cls("probe.main", FakeScreen())
+                    elements = {}
+                    panel.GetElement = lambda path, _e=elements: _e.setdefault(path, _FakeCtrl())
+                    flushes = []
+                    panel._screen_node = type("Node", (), {"UpdateScreen": lambda _self, flag: flushes.append(flag)})()
+                    panel.OnCreate()
+                    client = panel.client
+                    client.establish()
+                    # 首条消息渲染一次并触发一次异步刷新
+                    client.deliver(client.session_id, protocol.DeviceInfoMessage(
+                        dev_id, self.ref.generation,
+                        energy={"demand": 20, "supplied": 20, "own": 4, "stored": 1000, "power_ok": True},
+                        rows=[["状态", "空闲"]],
+                        progress=0.0,
+                    ))
+                    panel.OnTicking()
+                    self.assertEqual(flushes, [False])
+                    # 随后同网络内储能/供需不断变化，但本机 rows/progress 不变：绝不再触发 UpdateScreen
+                    for stored in (1064, 1128, 1192):
+                        client.deliver(client.session_id, protocol.DeviceInfoMessage(
+                            dev_id, self.ref.generation,
+                            energy={"demand": 20, "supplied": 20, "own": 4, "stored": stored, "power_ok": True},
+                            rows=[["状态", "空闲"]],
+                            progress=0.0,
+                        ))
+                        panel.OnTicking()
+                    self.assertEqual(flushes, [False])
+
+    def test_non_storing_multiblock_panel_ignores_energy_only_snapshots(self):
+        """INFO_POWER=False 的多方块屏收到仅 energy 变化的快照时不触发 UpdateScreen。"""
+        import importlib
+        multiblock_panels = importlib.import_module(PREFIX + "endernet.client.ui.devices.multiblock_panels")
+
+        class _FakeCtrl(object):
+            def __init__(self):
+                self._vars = {}
+                self.children = {}
+
+            def __getitem__(self, key):
+                return self.children.setdefault(key, _FakeCtrl())
+
+            def asImage(self):
+                return self
+
+            def asLabel(self):
+                return self
+
+            def SetText(self, text):
+                pass
+
+            def SetVisible(self, flag):
+                pass
+
+        panel = multiblock_panels.NanoMatrixPanel("probe.main", FakeScreen())
+        elements = {}
+        panel.GetElement = lambda path: elements.setdefault(path, _FakeCtrl())
+        flushes = []
+        panel._screen_node = type("Node", (), {"UpdateScreen": lambda _self, flag: flushes.append(flag)})()
+        panel.status = device_status.DeviceStatusModel(None)
+        base_payload = {
+            "core_pos": [0, 1, 2, 3],
+            "device_status": {"online": True, "state_text": "在线", "master_ok": True, "bandwidth_ok": True, "power_ok": True, "reasons": []},
+            "energy": {"demand": 64, "supplied": 64, "own": 16, "stored": 1000, "power_ok": True},
+            "data": {"pattern_count": 2, "pattern_slots": 24, "concurrent_channels": 4, "overclock_count": 0},
+            "notice": "",
+        }
+        panel._apply_snapshot(base_payload)
+        self.assertEqual(flushes, [False])
+        # 仅 energy 变化：不得再触发 UpdateScreen
+        updated = dict(base_payload, energy={"demand": 64, "supplied": 64, "own": 16, "stored": 2000, "power_ok": True})
+        panel._apply_snapshot(updated)
+        self.assertEqual(flushes, [False])
+
+    def test_non_storing_production_panels_skip_device_info_gauges(self):
+        """不存电的加工机面板不画网络能量条，收到 device_info 不实例化 DeviceInfoGauges。"""
+        for cls in (device_panels.ResonanceMediumFabricatorPanel, device_panels.ResonanceHotPressPanel):
+            with self.subTest(panel=cls.__name__):
+                client_identity.latch().offer(
+                    device_identity.identity_payload(cls._screen_key, self.ref, 0))
+                panel = cls("probe.main", FakeScreen())
+                panel.OnCreate()
+                client = panel.client
+                client.establish()
+                message = protocol.DeviceInfoMessage(
                     cls.DEVICE_ID, self.ref.generation,
                     energy={"demand": 64, "supplied": 64, "own": 64, "stored": 32000, "power_ok": True},
                 )
                 client.deliver(client.session_id, message)
                 panel.OnTicking()
-                self.assertEqual(panel._gauges.updates, [message])
-                self.assertEqual(flushes, [True])
-                # 断网或会话丢失后，容器屏也要把能量条置空并刷新，不能残留旧能量条或空白悬停
-                client.session_id = ""
-                panel.OnTicking()
-                self.assertEqual(panel._gauges.updates, [message, None])
-                self.assertEqual(flushes, [True, True])
+                self.assertIsNone(panel._gauges)
 
 
 if __name__ == "__main__":

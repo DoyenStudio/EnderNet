@@ -113,12 +113,12 @@ class ProductionScreenTests(unittest.TestCase):
                   encoding="utf-8") as source:
             common = json.load(source)
         self.assertNotIn("status_ring", common)
-        for relative, powered, generator in (
+        for relative, has_energy_bar, generator in (
             ("ui/endernet/production/ender_infuser.json", False, False),
-            ("ui/endernet/production/resonance_charger.json", True, False),
-            ("ui/endernet/production/resonance_inscriber.json", True, False),
-            ("ui/endernet/production/resonance_medium_fabricator.json", True, False),
-            ("ui/endernet/production/resonance_hot_press.json", True, False),
+            ("ui/endernet/production/resonance_charger.json", False, False),
+            ("ui/endernet/production/resonance_inscriber.json", False, False),
+            ("ui/endernet/production/resonance_medium_fabricator.json", False, False),
+            ("ui/endernet/production/resonance_hot_press.json", False, False),
             ("ui/endernet/production/resonance_generator.json", True, True),
         ):
             with open(os.path.join(ROOT, "endernet_rp", relative), encoding="utf-8") as source:
@@ -127,28 +127,31 @@ class ProductionScreenTests(unittest.TestCase):
             names = set(main)
             expected = {"title", "stat_bar", "progress_hover",
                         "flame" if generator else "progress"}
-            if powered:
+            if has_energy_bar:
                 expected.add("power_bar")
+            else:
+                self.assertNotIn("power_bar", main, relative)
             self.assertTrue(expected <= names, (relative, sorted(expected - names)))
             self.assertEqual([n for n in names if n.startswith("ring_")], [], relative)
             self.assertEqual(root_size(data), [176, 166], relative)
 
     def test_inscriber_uses_icon_modes_and_a_stacked_input_column(self):
-        """三个 18 × 18 图标模式按钮竖排在 x = 25，悬停仅显示模式名（不含配方列表）；原料三格竖排在 x = 50。"""
+        """三个 18 × 18 图标模式按钮竖排在 x = 33，悬停仅显示模式名（不含配方列表）；原料三格竖排在 x = 59，整组居中无能量条。"""
         relative = "ui/endernet/production/resonance_inscriber.json"
         with open(os.path.join(ROOT, "endernet_rp", relative), encoding="utf-8") as source:
             main = main_controls(json.load(source))
+        self.assertNotIn("power_bar", main)
         for index, mode in enumerate(("grind", "press", "assemble")):
             button = main["mode_" + mode]
-            self.assertEqual((button["offset"], button["size"]), ([25, 17 + 18 * index], [18, 18]))
+            self.assertEqual((button["offset"], button["size"]), ([33, 17 + 18 * index], [18, 18]))
             self.assertTrue(button["$image_texture"].startswith("textures/endernet/items/"))
             self.assertEqual(button["$mode_tip"], MODE_LABELS[mode])
             self.assertNotIn("→", button["$mode_tip"])
-        self.assertEqual(main["slot_0"]["offset"], [50, 35])
-        self.assertEqual(main["slot_1"]["offset"], [50, 17])
-        self.assertEqual(main["slot_2"]["offset"], [50, 53])
-        self.assertEqual(main["progress"]["offset"], [77, 37])
-        self.assertEqual((main["slot_3"]["offset"], main["slot_3"]["size"]), ([108, 31], [26, 26]))
+        self.assertEqual(main["slot_0"]["offset"], [59, 35])
+        self.assertEqual(main["slot_1"]["offset"], [59, 17])
+        self.assertEqual(main["slot_2"]["offset"], [59, 53])
+        self.assertEqual(main["progress"]["offset"], [86, 37])
+        self.assertEqual((main["slot_3"]["offset"], main["slot_3"]["size"]), ([117, 31], [26, 26]))
         self.assertNotIn("lock_0", main, "主料格每个模式都用")
         for index in (1, 2):
             self.assertEqual(main["lock_%d" % index]["bindings"][0]["binding_name"],
