@@ -80,7 +80,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7粉碎、压印与封装（32 EN/t）"
+                "value": "\n§7接入终界网络取能，支持§f粉碎、压印、封装§7三种模式。\n§7用于加工各类§f芯片§7与§f存储组件§7。"
             }
         },
         "permutations": [

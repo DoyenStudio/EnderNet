@@ -26,7 +26,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7连接并行处理器（0u）"
+                "value": "\n§7连接§f并行处理器§7的专用桥接节点。\n§7并行处理器须§f经由它§7接入终界网络。"
             }
         },
         "description": {

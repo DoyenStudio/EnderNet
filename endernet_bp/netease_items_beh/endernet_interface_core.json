@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7物流接口元件"
+                "value": "\n§7物流传输的核心元件，用于制造各类§f总线接口§7。"
             }
         },
         "description": {

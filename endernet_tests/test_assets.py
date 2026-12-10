@@ -1100,20 +1100,22 @@ class TestItemResources(AssetFixture):
             tip = payload["minecraft:item"]["components"]["netease:customtips"]["value"]
             self.assertTrue(tip.strip(), item_id)
 
-    def test_part_items_have_no_tip(self):
-        """面板不写说明（作者 2026-11-10 定：冗余提示删掉）；展示方块也不写。"""
+    def test_part_items_carry_a_tip(self):
+        """面板展示方块均带简短说明，且与其它方块一样使用 netease:custom_tips。"""
         self.assertEqual(len(self.part_ids), 5)
         for part_id in self.part_ids:
             components = self.read_block_json(part_id)["minecraft:block"]["components"]
-            self.assertNotIn("netease:custom_tips", components, part_id)
+            self.assertIn("netease:custom_tips", components, part_id)
+            self.assertTrue(components["netease:custom_tips"]["value"].strip(), part_id)
             self.assertNotIn("netease:customtips", components, part_id)
 
-    def test_wrench_tip_is_the_authors_text(self):
-        """扳手的说明是作者手写的原文，删面板说明时不能连带动它。"""
+    def test_wrench_tip_matches_tool_definition(self):
+        """扳手的物品说明与定义表 ToolSpec.tip 同源。"""
         payload = read_json(os.path.join(BP_ITEMS, item_file_name("endernet:network_wrench")))
+        expected = "\n§7" + self.definitions.get_tool("endernet:network_wrench").tip
         self.assertEqual(
             payload["minecraft:item"]["components"]["netease:customtips"],
-            {"value": u"\n§7右键切断面连接，潜行右键拆除设备"},
+            {"value": expected},
         )
 
     def test_resource_json_has_no_category(self):

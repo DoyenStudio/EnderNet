@@ -1083,14 +1083,14 @@ PATTERN_TEMPLATES = (
         "endernet:blank_template",
         "空样板",
         PATTERN_MODE_FACTORY,
-        "在样板终端写入配方",
+        "未编码的空白样板，放入§f样板终端§7写入配方。\n§7编码后会转为§f工厂样板§7，用于自动合成。",
         max_stack_size=64,
     ),
     TemplateSpec(
         "endernet:encoded_template",
         "工厂样板",
         PATTERN_MODE_FACTORY,
-        "记录合成或工厂配方",
+        "已写入配方的§f自动化样板§7。",
         max_stack_size=64,
     ),
 )
@@ -1800,36 +1800,40 @@ WIRELESS_TERMINAL_IDS = frozenset(WIRELESS_TERMINAL_KINDS.keys())
 #: 工具物品规格。网络扳手：切断光缆的某一面、拆单块面板、潜行拆卸（13 §6）；配置卡与
 #: 无线连接工具见上。贴图为占位，作者后补。
 TOOLS = (
-    ToolSpec(WRENCH_ID, "网络扳手", "右键切断面连接，潜行右键拆除设备"),
+    ToolSpec(
+        WRENCH_ID,
+        "网络扳手",
+        "右键可§f切断光缆连接§7，或卸下单个§f终端面板§7。\n§7潜行右键可直接§f无损回收§7终界网络设备。",
+    ),
     ToolSpec(
         CONFIG_CARD_ID,
         "配置卡",
-        "潜行右键记录/解绑，右键绑定，潜行点空处清空",
+        "用于配对 §fP2P 隧道§7与§f骨干中继塔§7。\n§7潜行右键§f记录/解绑§7，右键§f绑定§7，潜行点空处§f清空§7。",
     ),
     ToolSpec(
         WIRELESS_LINK_TOOL_ID,
         "无线连接工具",
-        "右键两台连接器配对，潜行右键解绑/清空",
+        "依次右键两台§f无线连接器§7即可§f无线配对§7。\n§7潜行右键可§f解除配对§7，点空处可§f清空记录§7。",
     ),
     ToolSpec(
         NETWORK_VISUALIZER_ID,
         "网络可视化查看器",
-        "右键查看线路负载，切手关闭",
+        "右键可§f透视网络线路§7与带宽使用情况。\n§7切到其他物品即可关闭显示。",
     ),
     ToolSpec(
         WIRELESS_TERMINAL_ID,
         "便携无线终端",
-        "潜行右键4级主骨干绑定；范围内访问通用终端",
+        "潜行右键§f终界骨干中枢§7完成绑定。\n§7在信号范围内右键，可随时打开§f通用终端§7存取物品。",
     ),
     ToolSpec(
         WIRELESS_CRAFTING_TERMINAL_ID,
         "便携无线合成终端",
-        "潜行右键4级主骨干绑定；范围内访问合成终端",
+        "潜行右键§f终界骨干中枢§7完成绑定。\n§7在信号范围内右键，可随时打开§f合成终端§7合成物品。",
     ),
     ToolSpec(
         WIRELESS_TEMPLATE_TERMINAL_ID,
         "便携无线样板终端",
-        "潜行右键4级主骨干绑定；范围内访问样板终端",
+        "潜行右键§f终界骨干中枢§7完成绑定。\n§7在信号范围内右键，可随时打开§f样板终端§7编写样板。",
     ),
 )
 

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7量子盘空壳"
+                "value": "\n§7空置的§f量子盘§7外壳，在§f介质封装机§7中封装成型。"
             }
         },
         "description": {

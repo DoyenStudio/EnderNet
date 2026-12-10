@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7提供 4 MB 合成订单内存"
+                "value": "\n§7嵌入量子算力集群，每块提供 §f4 MB§7 合成缓存。\n§7可轻松承载大型复杂的§f自动合成订单§7。"
             }
         }
     }

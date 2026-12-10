@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7二次压缩高密质量核"
+                "value": "\n§7经二次坍缩的高密核心，用于制造§f量子盘§7与§f奇点组件§7。"
             }
         },
         "description": {

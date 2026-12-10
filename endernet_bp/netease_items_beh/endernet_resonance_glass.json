@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7谐振光学玻璃"
+                "value": "\n§7制造§f末影光缆§7、§f终端屏幕§7与§f高阶玻璃§7的材料。"
             }
         },
         "description": {

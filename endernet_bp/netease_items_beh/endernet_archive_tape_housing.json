@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7归档磁带空壳"
+                "value": "\n§7空置的§f归档磁带§7外壳，搭配§f归档核心§7合成归档磁带。"
             }
         },
         "description": {

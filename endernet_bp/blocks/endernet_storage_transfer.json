@@ -55,7 +55,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7将介质内物品转存至网络（1u）"
+                "value": "\n§7快速§f清空存储介质§7的接入设备。\n§7放入介质后，自动将其中的物品§f全部转存§7至终界网络。"
             }
         },
         "description": {

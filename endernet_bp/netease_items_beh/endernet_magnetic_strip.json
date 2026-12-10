@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7磁带存储带基"
+                "value": "\n§7装入外壳以制造§f磁带§7的基础磁性存储带基。"
             }
         },
         "description": {

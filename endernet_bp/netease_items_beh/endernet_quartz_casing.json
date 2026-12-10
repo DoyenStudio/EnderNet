@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7基础设备外壳"
+                "value": "\n§7终界网络§f基础设备§7的通用外壳。"
             }
         },
         "description": {

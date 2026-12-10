@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7高密压缩质量块，奇点与熵能燃料"
+                "value": "\n§7由大宗方块压缩而成，可供§f奇点稳定器§7或§f反应堆§7使用。"
             }
         },
         "description": {

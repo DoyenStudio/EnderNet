@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7基础网络核心元件"
+                "value": "\n§7终界网络的核心元件，用于制造§f控制器§7与§f存储驱动器§7。"
             }
         },
         "description": {

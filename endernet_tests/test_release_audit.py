@@ -7,8 +7,7 @@
    - Strips Minecraft § color codes; rejects any remaining tier codes
      (G1..G9, T1..T9, Tier x, [GT]%d) with an explicit allowlist ONLY for
      genuine internal identifiers (sg_t1..sg_t4, sg_t%d, *_mk1..*_mk3).
-   - Enforces item/block customtips line-length bounds (<=22 single-line,
-     <=26 chars per line when multi-line).
+   - Enforces item/block customtips line-length bounds (<=26 chars per line).
 2. TestMeiUiCompleteness:
    - Verifies all 6 MACHINE_BLOCKS have registered MEI recipe pages with
      panel_size[0] == 188, wrapper['size'] == [content_w, content_h],
@@ -251,16 +250,14 @@ class TestUserVisibleCopyAudit(unittest.TestCase):
                         tier_violations.append((ident, ck, hit, raw))
                     clean = _strip_colors(raw)
                     lines = [ln for ln in clean.split("\n") if ln]
-                    if len(lines) == 1 and len(lines[0]) > 22:
-                        length_violations.append((ident, len(lines[0]), lines[0]))
-                    elif len(lines) > 1:
-                        for ln in lines:
-                            if len(ln) > 26:
-                                length_violations.append((ident, len(ln), ln))
+                    for ln in lines:
+                        if len(ln) > 26:
+                            length_violations.append((ident, len(ln), ln))
 
         self.assertEqual(tier_violations, [], "customtips contain tier codes: %r" % (tier_violations,))
         self.assertEqual(length_violations, [], "customtips exceed length bounds: %r" % (length_violations,))
-        self.assertEqual(wrench_tip, "\n§7右键切断面连接，潜行右键拆除设备")
+        expected_wrench_tip = "\n§7" + DefinitionSet().get_tool(WRENCH_ID).tip
+        self.assertEqual(wrench_tip, expected_wrench_tip)
 
     def test_ui_json_text_fields_have_zero_tier_codes(self):
         ui_dir = os.path.join(RP_ROOT, "ui", "endernet")

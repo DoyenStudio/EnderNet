@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7强化设备外壳"
+                "value": "\n§7高强度设备外壳，用于制造§f进阶机器§7与§f总线接口§7。"
             }
         },
         "description": {

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7机械硬盘磁头"
+                "value": "\n§7高速读写碟片的精密磁头，用于制造§f机械硬盘§7。"
             }
         },
         "description": {

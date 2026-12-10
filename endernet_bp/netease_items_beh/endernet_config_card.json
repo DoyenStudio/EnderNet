@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7潜行右键记录/解绑，右键绑定，潜行点空处清空"
+                "value": "\n§7用于配对 §fP2P 隧道§7与§f骨干中继塔§7。\n§7潜行右键§f记录/解绑§7，右键§f绑定§7，潜行点空处§f清空§7。"
             }
         },
         "description": {

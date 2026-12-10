@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7记录合成或工厂配方\n§7用于装配仓、总线样板接口"
+                "value": "\n§7已写入配方的§f自动化样板§7。\n§7放入§f装配仓、总线样板接口§7即可自动执行。"
             }
         },
         "description": {

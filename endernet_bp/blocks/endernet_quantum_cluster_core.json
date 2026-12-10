@@ -35,7 +35,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§75×5×5 四塔算力集群主控"
+                "value": "\n§7§f量子算力集群§7的控制核心（5×5×5 大型结构）。\n§7为终界网络提供海量§f合成缓存§7与§f并行算力§7。"
             },
             "netease:block_entity": {
                 "tick": false

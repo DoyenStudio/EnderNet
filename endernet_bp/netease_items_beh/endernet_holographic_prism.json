@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7装配仓合成，全息盘与光学组件"
+                "value": "\n§7须在§f装配仓§7合成，用于制造§f全息盘§7与§f光学组件§7。"
             }
         },
         "description": {

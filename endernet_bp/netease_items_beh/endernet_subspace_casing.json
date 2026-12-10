@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7装配仓合成，高级设备外壳"
+                "value": "\n§7须在§f装配仓§7合成，用于制造§f高阶设备§7与§f多方块核心§7。"
             }
         },
         "description": {

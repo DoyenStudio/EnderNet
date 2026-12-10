@@ -10,6 +10,9 @@
                     "render_method": "alpha_test",
                     "texture": "endernet:ender_cable_panels"
                 }
+            },
+            "netease:custom_tips": {
+                "value": "\n§7附着于光缆的§f点对点信道§7，可远距传输 §f32u§7 带宽。\n§7用§f配置卡§7配对同频率的§f输入与输出§7即可连通。"
             }
         },
         "description": {

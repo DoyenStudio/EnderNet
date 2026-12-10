@@ -114,11 +114,16 @@ def item_icon_key(item_id):
 def medium_tip(spec):
     # type: (object) -> str
     """介质说明。数字全部来自定义表，不在这里另写一份。"""
-    return "\n§7容量：%d 类型 %d 单位物\n§7读 %d 单位物/s，写 %d 单位物/s" % (
-        spec.max_types,
-        spec.capacity_units,
-        spec.read_units_per_second,
-        spec.write_units_per_second,
+    return (
+        "\n§7装入§f存储驱动器§7，为终界网络提供存储空间。\n"
+        "§7容量：§f%d 种§7，§f%s 单位物§7\n"
+        "§7速度：读 §f%s/秒§7，写 §f%s/秒§7"
+        % (
+            spec.max_types,
+            "{:,}".format(spec.capacity_units),
+            "{:,}".format(spec.read_units_per_second),
+            "{:,}".format(spec.write_units_per_second),
+        )
     )
 
 
@@ -133,7 +138,7 @@ def template_tip(spec, definitions):
         if definitions.has(device_id)
     ]
     where = "、".join(names) if names else "（尚未指定设备）"
-    return "\n§7%s\n§7用于%s" % (spec.usage, where)
+    return "\n§7%s\n§7放入§f%s§7即可自动执行。" % (spec.usage, where)
 
 
 def memory_tip(spec):
@@ -143,7 +148,11 @@ def memory_tip(spec):
     提示里**不重复型号名**（物品名已经写着「16KB 集成式内存卡」），
     只给字节数——它是玩法数值，也是内存槽实际记账用的那个单位。
     """
-    return "\n§7内存容量 %d 字节" % (spec.capacity_bytes,)
+    return (
+        "\n§7装入§f内存槽§7，提供 §f%s 字节§7自动合成缓存。\n"
+        "§7容量越大，可承载的§f合成订单§7越庞大。"
+        % ("{:,}".format(spec.capacity_bytes),)
+    )
 
 
 def tool_tip(spec):

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7固态硬盘闪存阵"
+                "value": "\n§7高速闪存阵列，置入§f介质封装机§7制造§f固态硬盘§7。"
             }
         },
         "description": {

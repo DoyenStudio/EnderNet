@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7运算与存储芯片"
+                "value": "\n§7负责计算与存储，用于制造§f内存条、硬盘§7与§f合成设备§7。"
             }
         },
         "description": {

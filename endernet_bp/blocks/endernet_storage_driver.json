@@ -32,7 +32,7 @@
                 "container_size": 10
             },
             "netease:custom_tips": {
-                "value": "\n§7插入介质扩展网络容量（10槽）"
+                "value": "\n§7终界网络的§f存储驱动柜§7，可装配 §f10 张存储介质§7。\n§7装入磁带或硬盘后，即可扩展网络§f存储空间§7。"
             }
         },
         "description": {

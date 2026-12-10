@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7提供 32 MB 合成订单内存"
+                "value": "\n§7高阶量子缓存块，每块提供 §f32 MB§7 合成缓存。\n§7嵌入量子算力集群，支撑超大型§f自动合成§7。"
             }
         }
     }

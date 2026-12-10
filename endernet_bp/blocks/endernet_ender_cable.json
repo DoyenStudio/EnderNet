@@ -72,7 +72,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7带宽 16u，可挂面板\n§7网络扳手右键断连，潜行拆除"
+                "value": "\n§7连接终界网络，最大承载 §f16u§7 带宽，§f可挂面板§7。\n§7用§f网络扳手§7右键可切断连接，潜行右键拆除。"
             }
         },
         "description": {

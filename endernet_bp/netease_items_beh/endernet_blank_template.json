@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7在样板终端写入配方"
+                "value": "\n§7未编码的空白样板，放入§f样板终端§7写入配方。\n§7编码后会转为§f工厂样板§7，用于自动合成。"
             }
         },
         "description": {

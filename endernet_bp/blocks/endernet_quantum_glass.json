@@ -30,7 +30,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7大型多方块透明观察窗"
+                "value": "\n§7大型多方块结构的§f透明外壳§7，方便观察内部运行状态。"
             },
             "minecraft:item_visual": {
                 "geometry": "minecraft:geometry.full_block",

@@ -396,33 +396,128 @@ DEFAULT_TIER_LEVEL = 2
 
 #: 方块的简短说明，写进游戏内提示
 TIPS = {
-    "endernet:dos_network_controller": "基础控制器，支持仓储与终端（4 EN/t）",
-    "endernet:tiny_network_controller": "进阶控制器，支持总线与自动合成",
-    "endernet:ender_network_controller": "高级控制器，支持无线与P2P隧道",
-    "endernet:network_baseband_8": "网络基带，每面输出 8u 带宽",
-    "endernet:network_baseband_16": "网络基带，每面输出 16u 带宽",
-    "endernet:network_baseband_32": "网络基带，每面输出 32u 带宽",
-    "endernet:bus_item_io": "与外部物流交换物品（1u）",
-    "endernet:bus_fluid_io": "与外部物流交换流体（1u）",
-    "endernet:bus_item_output": "从网络输出物品到容器（1u）",
-    "endernet:bus_fluid_output": "从网络输出流体到容器（1u）",
-    "endernet:bus_item_input": "从容器吸入物品到网络（1u）",
-    "endernet:bus_fluid_input": "从容器吸入流体到网络（1u）",
-    "endernet:bus_template_io": "按样板向相邻容器发料（1u）",
-    "endernet:storage_driver": "插入介质扩展网络容量（10槽）",
-    "endernet:transcriber": "将左侧介质数据转写至右侧（0u）",
-    "endernet:storage_transfer": "将介质内物品转存至网络（1u）",
-    "endernet:common_terminal": "存取网络内的物品（1u）",
-    "endernet:crafting_terminal": "带合成台的网络终端（1u）",
-    "endernet:template_terminal": "用于编写工厂样板（1u）",
-    "endernet:factory_terminal": "查看与管理合成订单（1u）",
-    "endernet:parallel_processor_connector": "连接并行处理器（0u）",
-    "endernet:parallel_processor": "提供 1 个并行槽位（4u）",
-    "endernet:memory_slot": "插内存条扩展合成内存（2u）",
-    "endernet:assembly_chamber": "执行网络自动合成（1u）",
-    "endernet:energy_input_interface": "将外部 FE 转为网络 EN（0u）",
-    "endernet:creative_energy_source": "提供无限网络能源（0u）",
-    "endernet:wireless_connector": "无线连网，同维 256 格（32u）",
+    "endernet:dos_network_controller": (
+        "终界网络的§f基础中枢§7，须紧贴§f网络基带§7放置。\n"
+        "§7支持基础§f物品存储§7与§f终端存取§7。"
+    ),
+    "endernet:tiny_network_controller": (
+        "终界网络的§f进阶中枢§7，须紧贴§f网络基带§7放置。\n"
+        "§7解锁§f总线物流§7与§f自动合成§7能力。"
+    ),
+    "endernet:ender_network_controller": (
+        "终界网络的§f高阶中枢§7，须紧贴§f网络基带§7放置。\n"
+        "§7解锁§f无线连网§7与 §fP2P 隧道§7能力。"
+    ),
+    "endernet:network_baseband_8": (
+        "连接控制器与光缆的§f网络枢纽§7。\n"
+        "§7每个外露面最多可承载 §f8u§7 带宽。"
+    ),
+    "endernet:network_baseband_16": (
+        "连接控制器与光缆的§f网络枢纽§7。\n"
+        "§7每个外露面最多可承载 §f16u§7 带宽。"
+    ),
+    "endernet:network_baseband_32": (
+        "连接控制器与光缆的§f网络枢纽§7。\n"
+        "§7每个外露面最多可承载 §f32u§7 带宽。"
+    ),
+    "endernet:bus_item_io": "可从终界网络中§f存/取物品§7。",
+    "endernet:bus_fluid_io": "可从终界网络中§f存/取流体§7。",
+    "endernet:bus_item_output": (
+        "自动从终界网络中§f取出物品§7\n"
+        "§7并§f自动存入§7面朝的容器中。"
+    ),
+    "endernet:bus_fluid_output": (
+        "自动从终界网络中§f取出流体§7\n"
+        "§7并§f自动存入§7面朝的流体容器中。"
+    ),
+    "endernet:bus_item_input": "自动从面朝的容器中§f抽取物品§7并存入终界网络。",
+    "endernet:bus_fluid_input": "自动从面朝的流体容器中§f抽取流体§7并存入终界网络。",
+    "endernet:bus_template_io": (
+        "终界网络§f订单自动化§7的核心设备；\n"
+        "§7按给定的§f工厂样板§7向紧邻的机器§f投料§7和回收产物；\n"
+        "§7同时支持投放§f物品和流体§7。"
+    ),
+    "endernet:storage_driver": (
+        "终界网络的§f存储驱动柜§7，可装配 §f10 张存储介质§7。\n"
+        "§7装入磁带或硬盘后，即可扩展网络§f存储空间§7。"
+    ),
+    "endernet:transcriber": (
+        "用于§f迁移存储介质数据§7的设备，不占网络带宽。\n"
+        "§7自动将§f左侧§7介质内容转写至§f右侧§7介质。"
+    ),
+    "endernet:storage_transfer": (
+        "快速§f清空存储介质§7的接入设备。\n"
+        "§7放入介质后，自动将其中的物品§f全部转存§7至终界网络。"
+    ),
+    "endernet:common_terminal": (
+        "与终界网络进行§f交互§7的终端设备\n"
+        "§7最基本的操作终端， 可以通过它在终界网络§f存取物品§7。"
+    ),
+    "endernet:crafting_terminal": (
+        "与终界网络进行§f交互§7的终端设备\n"
+        "§7可以通过此终端§f便捷合成物品§7。\n"
+        "§7合成原料不足时， 自动从终界网络中提取可用物品§f补齐§7。"
+    ),
+    "endernet:template_terminal": (
+        "与终界网络进行§f交互§7的终端设备\n"
+        "§7可将§f合成或加工配方§7编码至§f空样板§7，制成§f工厂样板§7。"
+    ),
+    "endernet:factory_terminal": (
+        "与终界网络进行§f交互§7的终端设备\n"
+        "§7可以实时查看所有§f自动合成订单§7的进度，或随时§f取消订单§7。"
+    ),
+    "endernet:parallel_processor_connector": (
+        "连接§f并行处理器§7的专用桥接节点。\n"
+        "§7并行处理器须§f经由它§7接入终界网络。"
+    ),
+    "endernet:parallel_processor": (
+        "为终界网络增加 §f1 路并行合成算力§7。\n"
+        "§7须经由§f并行处理器连接器§7接入网络。"
+    ),
+    "endernet:memory_slot": (
+        "装配§f内存条§7后，为网络提供§f自动合成缓存§7。\n"
+        "§7容量越大，可承载的§f合成订单§7越庞大。"
+    ),
+    "endernet:assembly_chamber": (
+        "为终界网络提供§f自动合成§7能力。\n"
+        "§7插入§f合成样板§7指定可自动合成的配方。"
+    ),
+    "endernet:energy_input_interface": (
+        "将外部 §fFE 电力§7转为终界网络所需的 §fEN 能量§7。\n"
+        "§7每 2 FE 可转换 1 EN，不占网络带宽。"
+    ),
+    "endernet:creative_energy_source": (
+        "创造模式物品， 为终界网络提供§c无§6限§e的§a能§3源§b供§9给§7。"
+    ),
+    "endernet:wireless_connector": (
+        "以§f无线连接工具§7配对两台，即可§f无线互联§7。\n"
+        "§7限同维度，最远支持 §f256 格§7，带宽 §f32u§7。"
+    ),
+}
+
+#: 面板物品的简短说明，写进展示方块的游戏内提示
+PART_TIPS = {
+    "endernet:common_terminal_panel": (
+        "与终界网络进行§f交互§7的终端面板\n"
+        "§7最基本的操作终端， 可以通过它在终界网络§f存取物品§7。"
+    ),
+    "endernet:crafting_terminal_panel": (
+        "与终界网络进行§f交互§7的终端面板\n"
+        "§7可以通过此终端§f便捷合成物品§7。\n"
+        "§7合成原料不足时， 自动从终界网络中提取可用物品§f补齐§7。"
+    ),
+    "endernet:template_terminal_panel": (
+        "与终界网络进行§f交互§7的终端面板\n"
+        "§7可将§f合成或加工配方§7编码至§f空样板§7，制成§f工厂样板§7。"
+    ),
+    "endernet:factory_terminal_panel": (
+        "与终界网络进行§f交互§7的终端面板\n"
+        "§7可以实时查看所有§f自动合成订单§7的进度，或随时§f取消订单§7。"
+    ),
+    "endernet:p2p_network_tunnel": (
+        "附着于光缆的§f点对点信道§7，可远距传输 §f32u§7 带宽。\n"
+        "§7用§f配置卡§7配对同频率的§f输入与输出§7即可连通。"
+    ),
 }
 
 
@@ -1043,9 +1138,9 @@ def cable_tip(definition, definitions):
     # type: (object, object) -> str
     """光缆的方块说明。带宽、能否挂面板与扳手的名字都取自定义表，不在这里另写一份。"""
     units = int(definition.bandwidth.capacity_quarters / QUARTERS_PER_UNIT)
-    parts = "可挂面板" if definition.accepts_parts else "不可挂面板"
+    parts = "§f可挂面板§7" if definition.accepts_parts else "§f不可挂面板§7"
     wrench = definitions.get_tool(WRENCH_ID).label
-    return "带宽 %du，%s\n§7%s右键断连，潜行拆除" % (
+    return "连接终界网络，最大承载 §f%du§7 带宽，%s。\n§7用§f%s§7右键可切断连接，潜行右键拆除。" % (
         units, parts, wrench)
 
 
@@ -1229,21 +1324,24 @@ def build_part_item_json(part_id):
     - 几何 `geometry.endernet.<面板短名>`（`gen_cable_models.build_panel_item`：居中、屏幕朝南）。
       没有方块状态、没有排列，不写 `item_visual`；
     - 材质：面板图集，`alpha_test`（对应方块实体外观的 `entity_alphatest`）；
-    - 进 `endernet` 创造栏；不写说明（作者 2026-11-10 删掉了面板的冗余提示）；
+    - 进 `endernet` 创造栏；说明取 `PART_TIPS`；
     - 放置由服务端 `ServerEntityTryPlaceBlockEvent` 拦掉（`server/adapters/events.py`），挂面板走
       客户端接管的意图；万一被放下也不掉东西（`EMPTY_LOOT_TABLE`），不挡光。
     """
+    components = {
+        "minecraft:geometry": geometry_id(short_name(part_id)),
+        "minecraft:light_dampening": 0,
+        "minecraft:loot": EMPTY_LOOT_TABLE,
+        "minecraft:material_instances": {
+            "*": {"render_method": "alpha_test", "texture": PANEL_ITEM_TEXTURE_KEY},
+        },
+    }
+    if part_id in PART_TIPS:
+        components["netease:custom_tips"] = {"value": "\n§7" + PART_TIPS[part_id]}
     return {
         "format_version": FORMAT_VERSION,
         "minecraft:block": {
-            "components": {
-                "minecraft:geometry": geometry_id(short_name(part_id)),
-                "minecraft:light_dampening": 0,
-                "minecraft:loot": EMPTY_LOOT_TABLE,
-                "minecraft:material_instances": {
-                    "*": {"render_method": "alpha_test", "texture": PANEL_ITEM_TEXTURE_KEY},
-                },
-            },
+            "components": components,
             "description": {"category": CREATIVE_CATEGORY, "identifier": part_id},
         },
     }

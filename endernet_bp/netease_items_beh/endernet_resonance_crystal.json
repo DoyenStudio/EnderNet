@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7末地谐振矿石产出，或由紫水晶灌注"
+                "value": "\n§7开采§f末地谐振矿石§7获得，或用§f末影灌注器§7灌注紫水晶。"
             }
         },
         "description": {

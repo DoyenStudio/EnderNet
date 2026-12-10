@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7可压印为硅板"
+                "value": "\n§7置入§f谐振压印机§7可压制为§f硅板§7，用于封装芯片。"
             }
         },
         "description": {

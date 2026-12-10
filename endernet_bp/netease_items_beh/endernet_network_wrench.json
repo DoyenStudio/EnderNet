@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7右键切断面连接，潜行右键拆除设备"
+                "value": "\n§7右键可§f切断光缆连接§7，或卸下单个§f终端面板§7。\n§7潜行右键可直接§f无损回收§7终界网络设备。"
             }
         },
         "description": {

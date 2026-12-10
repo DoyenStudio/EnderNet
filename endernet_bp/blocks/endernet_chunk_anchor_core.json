@@ -35,7 +35,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7区块锚定塔主控：常驻加载区块"
+                "value": "\n§7§f亚空间区块锚定塔§7的控制核心。\n§7即使身处远方，基地内的网络与机器仍可§f持续运转§7。"
             },
             "netease:block_entity": {
                 "tick": false

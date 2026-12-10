@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7末影灌注钢锭"
+                "value": "\n§7经§f末影灌注器§7淬炼的金属，用于制造§f进阶设备§7。"
             }
         },
         "description": {

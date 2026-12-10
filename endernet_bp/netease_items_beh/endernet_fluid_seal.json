@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7流体接口密封件"
+                "value": "\n§7高密流体密封件，用于制造各类§f总线流体接口§7。"
             }
         },
         "description": {

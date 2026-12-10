@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7解锁同配方 64× 单 tick 批处理"
+                "value": "\n§7嵌入纳米装配矩阵，解锁§f超频批量合成§7。\n§7同一配方单次最多瞬时合成 §f64 份§7。"
             }
         }
     }

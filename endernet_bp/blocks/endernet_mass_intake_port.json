@@ -28,7 +28,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7投喂方块、流体与质量块"
+                "value": "\n§7嵌入奇点稳定器，用于向奇点§f注入物质§7。\n§7投入方块、流体或§f质量块§7即可扩张存储上限。"
             },
             "netease:block_entity": {
                 "tick": false

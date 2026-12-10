@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7装配仓合成，无线与高级设备组件"
+                "value": "\n§7须在§f装配仓§7合成，用于制造§f高阶无线设备§7与§f全息盘§7。"
             }
         },
         "description": {

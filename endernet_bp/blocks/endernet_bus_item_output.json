@@ -55,7 +55,7 @@
                 "container_size": 5
             },
             "netease:custom_tips": {
-                "value": "\n§7从网络输出物品到容器（1u）"
+                "value": "\n§7自动从终界网络中§f取出物品§7\n§7并§f自动存入§7面朝的容器中。"
             }
         },
         "description": {

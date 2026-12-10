@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7潜行右键4级主骨干绑定；范围内访问合成终端"
+                "value": "\n§7潜行右键§f终界骨干中枢§7完成绑定。\n§7在信号范围内右键，可随时打开§f合成终端§7合成物品。"
             }
         },
         "description": {

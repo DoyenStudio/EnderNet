@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 1,
             "netease:customtips": {
-                "value": "\n§7右键查看线路负载，切手关闭"
+                "value": "\n§7右键可§f透视网络线路§7与带宽使用情况。\n§7切到其他物品即可关闭显示。"
             }
         },
         "description": {

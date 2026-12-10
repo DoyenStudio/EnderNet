@@ -80,7 +80,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7消耗末影粉灌注材料，0 EN/t"
+                "value": "\n§7消耗§f末影粉§7将基础材料灌注为§f终界材料§7。\n§7无需接入电网，放下即可独立运行。"
             }
         },
         "permutations": [

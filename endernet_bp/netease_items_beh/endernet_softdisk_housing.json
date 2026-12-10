@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7软盘空壳"
+                "value": "\n§7空置的§f软盘§7外壳，搭配§f软磁圆片§7可合成软盘。"
             }
         },
         "description": {

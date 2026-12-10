@@ -36,7 +36,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§75×5×5 十字加工矩阵主控"
+                "value": "\n§7§f谐振工业加工矩阵§7的控制核心（5×5×5 大型结构）。\n§7集多种加工工艺于一体，§f高速批量制造§7材料。"
             },
             "netease:block_entity": {
                 "tick": false

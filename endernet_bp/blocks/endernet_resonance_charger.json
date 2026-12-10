@@ -80,7 +80,7 @@
                 "container_size": 2
             },
             "netease:custom_tips": {
-                "value": "\n§7耗能为材料充能（32 EN/t）"
+                "value": "\n§7接入终界网络取能，为§f谐振水晶§7等材料§f注入能量§7。"
             }
         },
         "permutations": [

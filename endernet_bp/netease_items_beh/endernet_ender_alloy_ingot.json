@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7热压机烧结，高级结构合金"
+                "value": "\n§7由§f谐振热压机§7烧结而成，用于构筑§f大型多方块结构§7。"
             }
         },
         "description": {

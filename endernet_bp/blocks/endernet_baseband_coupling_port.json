@@ -27,7 +27,7 @@
                 "value": true
             },
             "netease:custom_tips": {
-                "value": "\n§7贴靠基带，汇入宏域频道池"
+                "value": "\n§7嵌入终界骨干中枢，须§f紧贴网络基带§7放置。\n§7将基带带宽汇入骨干，供§f远程接入器§7调用。"
             },
             "netease:block_entity": {
                 "tick": false

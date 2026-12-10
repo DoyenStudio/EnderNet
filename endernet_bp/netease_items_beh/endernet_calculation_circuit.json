@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7未封装的运算电路"
+                "value": "\n§7半成品电路，置入§f谐振压印机§7封装为§f运算芯片§7。"
             }
         },
         "description": {

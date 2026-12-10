@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7充能后的谐振水晶"
+                "value": "\n§7蕴含高能的谐振水晶，用于制造§f光缆§7与§f网络设备§7。"
             }
         },
         "description": {

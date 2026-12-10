@@ -55,7 +55,7 @@
                 "container_size": 8
             },
             "netease:custom_tips": {
-                "value": "\n§7将左侧介质数据转写至右侧（0u）"
+                "value": "\n§7用于§f迁移存储介质数据§7的设备，不占网络带宽。\n§7自动将§f左侧§7介质内容转写至§f右侧§7介质。"
             }
         },
         "description": {

@@ -80,7 +80,7 @@
                 "container_size": 4
             },
             "netease:custom_tips": {
-                "value": "\n§7烧结终界合金与质量块（64 EN/t）"
+                "value": "\n§7接入终界网络取能，支持§f烧结§7与§f压缩§7两种模式。\n§7可烧结§f终界合金§7，或将大宗方块压制成§f质量块§7。"
             }
         },
         "permutations": [

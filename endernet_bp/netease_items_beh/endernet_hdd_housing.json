@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7机械硬盘空壳"
+                "value": "\n§7空置的§f机械硬盘§7外壳，搭配§f碟片与磁头§7合成硬盘。"
             }
         },
         "description": {

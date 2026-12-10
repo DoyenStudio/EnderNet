@@ -31,7 +31,7 @@
                 "container_size": 1
             },
             "netease:custom_tips": {
-                "value": "\n§7从容器吸入流体到网络（1u）"
+                "value": "\n§7自动从面朝的流体容器中§f抽取流体§7并存入终界网络。"
             }
         },
         "description": {

@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7谐振矩阵核心元件"
+                "value": "\n§7精密能量组件，用于制造§f进阶中枢§7、§f高密硬盘§7等。"
             }
         },
         "description": {

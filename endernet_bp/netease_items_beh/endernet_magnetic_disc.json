@@ -4,7 +4,7 @@
         "components": {
             "minecraft:max_stack_size": 64,
             "netease:customtips": {
-                "value": "\n§7软盘磁性圆片"
+                "value": "\n§7经§f谐振压印机§7压制成型，用于制造§f软盘§7。"
             }
         },
         "description": {

@@ -55,7 +55,7 @@
                 "container_size": 19
             },
             "netease:custom_tips": {
-                "value": "\n§7执行网络自动合成（1u）"
+                "value": "\n§7为终界网络提供§f自动合成§7能力。\n§7插入§f合成样板§7指定可自动合成的配方。"
             }
         },
         "description": {
