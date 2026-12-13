@@ -239,9 +239,14 @@ class TestRules(unittest.TestCase):
             self.assertEqual(slot_count(kind), gen_blocks.container_size_of(device_id), device_id)
 
     def test_entity_yaw_matches_the_block_rotation(self):
-        """实体与方块要转到同一个方向：两张表必须同值（正负号见 FACING_YAW 的注释）。"""
+        """2026-12-13 真机实测确认：实体骨骼 Y 轴旋转正负号与方块 `minecraft:transformation`
+        相反，故 `east`/`west` 须取 `FACING_ROTATIONS` 的相反数，`north`/`south` 同值。"""
         gen_blocks = _scripts_module("gen_blocks")
-        self.assertEqual(FACING_YAW, dict(gen_blocks.FACING_ROTATIONS))
+        expected = dict(
+            (facing, -angle if facing in ("east", "west") else angle)
+            for facing, angle in gen_blocks.FACING_ROTATIONS
+        )
+        self.assertEqual(FACING_YAW, expected)
 
     def test_variable_names_fit_the_engine_limit(self):
         """`SetBlockEntityMolangValue`：以 `variable.` 开头，且不超过两个点。"""

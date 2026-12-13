@@ -105,15 +105,16 @@ DISK_STATE_STRIDE = 64
 #: 朝向角变量。实体整体按它绕 Y 轴转（动画 `animation.endernet.slot_modules.facing`）。
 FACING_VARIABLE = "variable.facing_yaw"
 
-#: 朝向 -> 角度。**与 `scripts/gen_blocks.py` 的 `FACING_ROTATIONS` 同值**
-#: （方块用 `minecraft:transformation` 转，实体用骨骼转，两者要转到同一个方向）。
-#: 未验证：骨骼旋转与方块旋转的正负号是否一致。真机上若东西两向装反，
-#: 只改这里的 east / west 两项即可（`test_slot_display` 只钉住它与方块表的关系）。
+#: 朝向 -> 角度。方块用 `minecraft:transformation` 绕 Y 轴旋转，实体用动画骨骼
+#: `rotation: [0, variable.facing_yaw, 0]` 旋转；2026-12-13 真机实测确认两者的
+#: Y 轴正负号相反（`west` 方块为 +90° 而实体骨骼须为 -90°，否则盘片会被转到背面
+#: 机身内被背板挡住），因此 `east` / `west` 与 `scripts/gen_blocks.py` 的
+#: `FACING_ROTATIONS` 互为相反数，`north` / `south` 保持同值。
 FACING_YAW = {
     "north": 0,
     "south": 180,
-    "east": -90,
-    "west": 90,
+    "east": 90,
+    "west": -90,
 }
 
 SLOT_DISPLAY_REQUEST = "endernet:slot_display_request"
