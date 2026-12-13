@@ -9,6 +9,19 @@
                     "volume": 1
                 }
             ]
+        },
+        "endernet.singularity.hum": {
+            "category": "block",
+            "min_distance": 3.0,
+            "max_distance": 18.0,
+            "sounds": [
+                {
+                    "name": "sounds/endernet/sfx/singularity_hum",
+                    "volume": 0.85,
+                    "pitch": 1.0,
+                    "load_on_low_memory": true
+                }
+            ]
         }
     }
 }

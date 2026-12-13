@@ -22,10 +22,21 @@ void main() {
         return;
     }
 
-    vec3 bhWorld = EXTRA_VECTOR1.xyz;
     float bhRadius = max(EXTRA_VECTOR1.w, 0.6);
     float strength = clamp(EXTRA_VECTOR2.x, 0.0, 1.5);
     float aspect = max(EXTRA_VECTOR2.z, 0.5);
+
+    // 210 秒无缝循环时间基频（所有频率均取整数倍，确保 TIME 在 210->0 回绕时零跳变）
+    float tBase = TIME * (6.2831853 / 210.0);
+    float activity = mix(0.68, 1.18, clamp(strength, 0.0, 1.2));
+
+    // 中心引力约束场微幅悬浮脉动，避免黑洞视觉上完全钉死在静止坐标
+    vec3 bhSway = vec3(
+        sin(tBase * 23.0 + 0.6) * 0.018 + sin(tBase * 59.0) * 0.008,
+        sin(tBase * 31.0) * 0.032 + sin(tBase * 73.0 + 1.4) * 0.012,
+        cos(tBase * 27.0 + 2.1) * 0.018 + cos(tBase * 67.0) * 0.008
+    ) * bhRadius * rawBlend * activity;
+    vec3 bhWorld = EXTRA_VECTOR1.xyz + bhSway;
 
     vec3 bhRel = bhWorld - CAMERA_POSITION;
     vec4 bhClip = PROJ * WORLDVIEW * vec4(bhRel, 1.0);
@@ -62,6 +73,17 @@ void main() {
     // 归一化黑洞局部坐标（|p| = 1.0 对应黑洞特征半径 screenR）
     vec2 p = deltaAspect / max(screenR, 0.0004);
     float r = length(p);
+    float theta = atan(p.y, p.x + 0.00001);
+
+    // 奇点多谐波呼吸 + 准正规模（QNM）角向表面波：让事件视界与光子环呈现液态时空脉动
+    float breathe = (0.028 * sin(tBase * 22.0)
+                   + 0.018 * sin(tBase * 49.0 + 1.1)
+                   + 0.011 * sin(tBase * 97.0 + 2.3)) * activity;
+    float ehAngular = (0.020 * sin(theta * 2.0 - tBase * 54.0)
+                     + 0.014 * sin(theta * 3.0 + tBase * 86.0 + 0.7)
+                     + 0.009 * sin(theta * 5.0 - tBase * 134.0 + 1.9)) * activity;
+    float ehWave = breathe + ehAngular;
+    float rWave = max(0.0, r - ehWave);
 
     // 距离自适应深度遮挡判定：近距与 80~128 格远距均保持前景戴森球柱体准确遮挡黑洞
     float sceneDepth = texture2D(TEXTURE_2, uv).r;
@@ -69,24 +91,27 @@ void main() {
     float frontOcc = smoothstep(bhDepthNdc - depthSpan, bhDepthNdc - depthSpan * 0.18, sceneDepth);
     float warpDepthAllow = mix(0.22, 1.0, frontOcc);
 
-    // 1. 周围方块引力透镜扭曲（随 vis 柔顺淡入淡出）
+    // 1. 周围方块引力透镜扭曲（叠加向外传播的多谐波时空涟漪）
     vec3 outRgb = baseColor.rgb;
     float normD = d / influenceR;
     float edgeFade = 1.0 - normD;
     edgeFade = edgeFade * edgeFade * (3.0 - 2.0 * edgeFade);
-    float outsideEH = smoothstep(0.46, 0.88, r);
+    float outsideEH = smoothstep(0.46, 0.88, rWave);
     float effStrength = strength * vis;
 
     if (d > 0.0004 && outsideEH > 0.005) {
         float einstein = (screenR * screenR) / max(d * d + screenR * screenR * 0.42, 0.0005);
-        float ripple = 1.0 + 0.05 * sin(r * 3.8 - TIME * (6.2831853 / 210.0) * 32.0);
-        float warpMag = min(einstein * edgeFade * outsideEH * effStrength * warpDepthAllow * 0.13 * ripple, screenR * 0.55);
+        float gravWave1 = sin(r * 4.6 - tBase * 94.0 + 0.45 * sin(theta * 2.0 + tBase * 36.0));
+        float gravWave2 = sin(r * 8.2 - tBase * 158.0 - theta * 3.0);
+        float ripple = 1.0 + (0.24 * gravWave1 + 0.11 * gravWave2 + 0.08 * sin(tBase * 49.0)) * activity;
+        float warpMag = min(einstein * edgeFade * outsideEH * effStrength * warpDepthAllow * 0.145 * ripple, screenR * 0.58);
         vec2 dirA = deltaAspect / d;
         vec2 tangA = vec2(-dirA.y, dirA.x);
-        vec2 shiftA = (-dirA * warpMag) + (tangA * warpMag * 0.16 * edgeFade);
+        float swirlFactor = 0.17 + 0.06 * sin(r * 3.5 - tBase * 78.0 + theta * 2.0);
+        vec2 shiftA = (-dirA * warpMag) + (tangA * warpMag * swirlFactor * edgeFade);
         vec2 shiftUv = vec2(shiftA.x / aspect, shiftA.y);
         vec2 wUv = clamp(uv + shiftUv, vec2(0.002), vec2(0.998));
-        vec2 cOff = shiftUv * 0.035;
+        vec2 cOff = shiftUv * (0.036 + 0.018 * (0.5 + 0.5 * gravWave1));
         outRgb = vec3(
             texture2D(TEXTURE_0, clamp(wUv + cOff, vec2(0.002), vec2(0.998))).r,
             texture2D(TEXTURE_0, wUv).g,
@@ -94,59 +119,84 @@ void main() {
         );
     }
 
-    // 2. 纯 #version 100 兼容 3D 黑洞本体 + 光子球爱因斯坦亮环 + 旋转倾斜双拱吸积盘
-    // 旋转 16° 倾角
-    float ca = 0.9613;
-    float sa = 0.2756;
+    // 2. 纯 #version 100 兼容 3D 黑洞本体 + 光子球爱因斯坦亮环 + 旋转进动倾斜双拱吸积盘
+    // 围绕 16° 倾角轻柔章动进动
+    float tiltAngle = 0.279 + (0.058 * sin(tBase * 24.0) + 0.026 * sin(tBase * 53.0 + 1.4)) * activity;
+    float ca = cos(tiltAngle);
+    float sa = sin(tiltAngle);
     vec2 rp = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
-    float spin = TIME * (6.2831853 / 210.0) * 36.0;
+    float spinFast = tBase * 92.0;
 
-    // 2a. 倾斜赤道吸积盘（正面掠过黑洞赤道的高亮等离子流）
-    vec2 diskCoord = vec2(rp.x, rp.y * 4.2);
+    // 2a. 倾斜赤道吸积盘（正面掠过黑洞赤道的高亮波动等离子流）
+    float diskWaveY = (0.032 * sin(rp.x * 3.8 - tBase * 98.0)
+                     + 0.016 * sin(rp.x * 7.2 + tBase * 146.0 + 1.2)) * smoothstep(0.32, 1.35, r) * activity;
+    float diskPy = rp.y + diskWaveY;
+    vec2 diskCoord = vec2(rp.x, diskPy * 4.2);
     float rDisk = length(diskCoord);
-    float diskAngle = atan(diskCoord.y, diskCoord.x);
-    float diskSwirl = 0.68 + 0.22 * sin(diskAngle * 3.0 - rDisk * 4.5 + spin)
-                    + 0.10 * sin(diskAngle * 6.0 - rDisk * 8.0 + spin * 1.6);
-    float diskBand = smoothstep(0.42, 0.68, rDisk) * (1.0 - smoothstep(1.15, 2.35, rDisk));
-    float diskThin = exp(-pow(rp.y / (0.14 + 0.05 * rDisk), 2.0));
-    float frontMask = smoothstep(-0.18, 0.12, -rp.y) * 0.55 + 0.45;
+    float diskAngle = atan(diskCoord.y, diskCoord.x + 0.00001);
+    float diskSwirl = 0.56
+                    + 0.26 * sin(diskAngle * 3.0 - rDisk * 5.2 + spinFast)
+                    + 0.16 * sin(diskAngle * 5.0 - rDisk * 8.6 + tBase * 90.0 + 0.8)
+                    + 0.10 * sin(diskAngle * 7.0 + rDisk * 3.8 - tBase * 120.0);
+    float diskPulse = 1.0 + (0.14 * sin(tBase * 41.0 - rDisk * 2.6) + 0.08 * sin(tBase * 89.0)) * activity;
+    float rDiskBreath = rDisk - breathe * 0.85;
+    float diskBand = smoothstep(0.42, 0.68, rDiskBreath) * (1.0 - smoothstep(1.15, 2.38, rDiskBreath));
+    float thinDenom = 0.135 + 0.05 * rDisk + 0.018 * sin(rp.x * 2.8 - tBase * 74.0);
+    float thinRatio = diskPy / max(thinDenom, 0.05);
+    float diskThin = exp(-(thinRatio * thinRatio));
+    float frontMask = smoothstep(-0.18, 0.12, -diskPy) * 0.55 + 0.45;
     float doppler = clamp(1.0 - 0.36 * (rp.x / max(rDisk, 0.4)), 0.62, 1.48);
 
-    // 2b. 引力透镜翻折形成的上下双拱吸积盘（黑洞背面吸积盘被强引力弯折到上下方）
-    float archRadial = exp(-pow((r - 0.70) / 0.24, 2.0));
+    // 2b. 引力透镜翻折形成的上下双拱吸积盘（随视界呼吸与等离子波浪起伏）
+    float archCenter = 0.70 + ehWave * 1.05;
+    float archDelta = (r - archCenter) / 0.24;
+    float archRadial = exp(-(archDelta * archDelta));
     float archPolar = smoothstep(0.10, 0.68, abs(rp.y) / max(r, 0.01));
-    float archSwirl = 0.72 + 0.28 * sin(atan(rp.y, rp.x) * 4.0 + spin * 0.85 - r * 5.0);
-    float archIntensity = archRadial * archPolar * archSwirl * 0.88;
+    float archAngle = atan(rp.y, rp.x + 0.00001);
+    float archSwirl = 0.62
+                    + 0.28 * sin(archAngle * 4.0 + tBase * 70.0 - r * 5.4)
+                    + 0.14 * sin(archAngle * 7.0 - tBase * 83.0 + r * 3.2);
+    float archIntensity = archRadial * archPolar * archSwirl * diskPulse * 0.90;
 
-    // 2c. 锐利光子球亮环（紧贴事件视界外缘的白紫高能环）
-    float photonRing = exp(-pow((r - 0.54) / 0.068, 2.0)) * 1.45;
-    float outerAura = exp(-pow((r - 0.72) / 0.55, 2.0)) * 0.35 * edgeFade;
+    // 2c. 锐利光子球亮环（紧贴波动事件视界外缘的白紫高能环 + 相对论耀斑闪动）
+    float ringShimmer = 0.82
+                      + 0.20 * sin(theta * 2.0 - tBase * 96.0)
+                      + 0.14 * sin(theta * 4.0 + tBase * 148.0 + 1.3)
+                      + 0.09 * sin(tBase * 64.0);
+    float ringWidth = 0.064 + 0.013 * sin(theta * 3.0 - tBase * 72.0);
+    float ringDelta = (rWave - 0.545) / max(ringWidth, 0.03);
+    float photonRing = exp(-(ringDelta * ringDelta)) * 1.48 * ringShimmer;
+    float auraWidth = 0.55 + 0.06 * sin(tBase * 38.0);
+    float auraDelta = (rWave - 0.72) / auraWidth;
+    float outerAura = exp(-(auraDelta * auraDelta)) * (0.34 + 0.08 * sin(tBase * 47.0 + theta * 2.0)) * edgeFade;
 
     // 等离子配色：内缘炽白金 -> 中层量子品红紫 -> 外缘终界电光青
     vec3 cHot = vec3(1.00, 0.95, 0.92);
     vec3 cViolet = vec3(0.76, 0.24, 1.00);
     vec3 cCyan = vec3(0.14, 0.84, 1.00);
 
-    float rn = clamp((rDisk - 0.50) / 1.75, 0.0, 1.0);
+    float rn = clamp((rDiskBreath - 0.50) / 1.75, 0.0, 1.0);
     vec3 diskCol = mix(cHot, cViolet, smoothstep(0.0, 0.38, rn));
     diskCol = mix(diskCol, cCyan, smoothstep(0.42, 0.95, rn));
 
     vec3 archCol = mix(cViolet, cHot, smoothstep(0.4, 1.0, archRadial)) * 0.85 + cCyan * 0.18;
-    vec3 ringCol = mix(cViolet, cHot, clamp(photonRing * 0.8, 0.0, 1.0));
+    vec3 ringCol = mix(cViolet, cHot, clamp(photonRing * 0.75, 0.0, 1.0));
+    ringCol = mix(ringCol, cCyan, 0.12 * (0.5 + 0.5 * sin(theta * 3.0 - tBase * 84.0)));
 
-    // 2d. 纯黑事件视界阴影（随 vis 柔顺显现，且受前景戴森球深度遮挡）
-    float ehMask = (1.0 - smoothstep(0.43, 0.51, r)) * frontOcc * vis;
+    // 2d. 纯黑事件视界阴影（随波动边界与 vis 柔顺显现，且受前景戴森球深度遮挡）
+    float ehMask = (1.0 - smoothstep(0.43, 0.51, rWave)) * frontOcc * vis;
     vec3 voidBlack = vec3(0.010, 0.004, 0.022);
     outRgb = mix(outRgb, voidBlack, ehMask);
 
     // 叠加正面吸积盘（掠过视界前方）+ 上下引力双拱 + 光子环
-    float eqEnergy = diskBand * diskThin * diskSwirl * doppler * frontMask * 1.45;
+    float eqEnergy = diskBand * diskThin * diskSwirl * diskPulse * doppler * frontMask * 1.48;
     vec3 emissive = (diskCol * eqEnergy + archCol * archIntensity + ringCol * photonRing + cViolet * outerAura)
                   * effStrength * frontOcc;
 
-    // 正面赤道盘压过黑洞中部，呈现标志性跨视界光带
-    float crossBand = diskBand * diskThin * smoothstep(-0.08, 0.10, -rp.y) * frontOcc;
-    outRgb = mix(outRgb, diskCol * 1.15, clamp(crossBand * 0.65 * effStrength, 0.0, 0.85));
+    // 正面赤道盘压过黑洞中部，呈现标志性跨视界波动光带
+    float crossFlow = clamp(0.65 + 0.45 * diskSwirl, 0.42, 1.28);
+    float crossBand = diskBand * diskThin * smoothstep(-0.08, 0.10, -diskPy) * frontOcc * crossFlow;
+    outRgb = mix(outRgb, diskCol * (1.08 + 0.16 * diskSwirl), clamp(crossBand * 0.65 * effStrength, 0.0, 0.85));
     outRgb += emissive * 0.82;
 
     gl_FragColor = vec4(outRgb, 1.0);

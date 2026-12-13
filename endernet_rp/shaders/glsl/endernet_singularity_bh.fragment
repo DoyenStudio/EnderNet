@@ -20,12 +20,14 @@ vec2 intersectSphere(vec3 ro, vec3 rd, float r) {
     return vec2(-b - h, -b + h);
 }
 
-vec3 tiltDisk(vec3 p) {
-    // 倾斜 18° 呈现星际穿越式双拱吸积盘
-    float ca = 0.9511;
-    float sa = 0.3090;
-    float cb = 0.9781;
-    float sb = 0.2079;
+vec3 tiltDisk(vec3 p, float tBase) {
+    // 围绕 18° 轻柔章动进动，呈现有生命力的双拱吸积盘
+    float angA = 0.314 + 0.055 * sin(tBase * 24.0) + 0.022 * sin(tBase * 53.0 + 1.4);
+    float angB = 0.209 + 0.045 * cos(tBase * 19.0 + 0.8);
+    float ca = cos(angA);
+    float sa = sin(angA);
+    float cb = cos(angB);
+    float sb = sin(angB);
     vec3 q = vec3(p.x, p.y * ca - p.z * sa, p.y * sa + p.z * ca);
     return vec3(q.x * cb + q.z * sb, q.y, -q.x * sb + q.z * cb);
 }
@@ -33,6 +35,8 @@ vec3 tiltDisk(vec3 p) {
 void main() {
     float bhRadius = max(EXTRA_VECTOR1.x, 0.6);
     float strength = clamp(EXTRA_VECTOR1.y, 0.1, 1.5);
+    float tBase = TIME * (6.2831853 / 210.0);
+    float breathe = 0.032 * sin(tBase * 22.0) + 0.018 * sin(tBase * 49.0 + 1.1) + 0.010 * sin(tBase * 97.0 + 2.3);
     vec3 ro = EXTRA_VECTOR2.xyz;
     vec3 rd = normalize(vLocalPos - ro);
 
@@ -44,10 +48,10 @@ void main() {
 
     float tStart = max(0.0, hit.x);
     float tEnd = hit.y;
-    float ehR = bhRadius * 0.45;
-    float diskIn = bhRadius * 0.66;
+    float ehR = bhRadius * (0.45 + breathe);
+    float diskIn = bhRadius * (0.66 + breathe * 0.7);
     float diskOut = bhRadius * 1.98;
-    float gravK = bhRadius * bhRadius * 0.28 * strength;
+    float gravK = bhRadius * bhRadius * 0.28 * strength * (1.0 + 0.12 * sin(tBase * 49.0));
 
     const int STEPS = 48;
     float dt = (tEnd - tStart) / float(STEPS);
@@ -59,30 +63,33 @@ void main() {
     bool captured = false;
     float minR = 100.0;
 
-    float spinTime = TIME * (6.2831853 / 210.0) * 28.0;
+    float spinTime = tBase * 78.0;
 
     for (int i = 0; i < STEPS; i++) {
         float r2 = dot(p, p);
         float r = sqrt(max(r2, 0.0001));
         minR = min(minR, r);
 
-        if (r < ehR) {
+        float ehLocal = ehR * (1.0 + 0.035 * sin(atan(p.z, p.x + 0.00001) * 3.0 - tBase * 72.0));
+        if (r < ehLocal) {
             captured = true;
             break;
         }
 
-        // 平滑连续吸积盘采样
-        vec3 dp = tiltDisk(p);
+        // 平滑连续吸积盘采样（叠加波浪起伏与多谐波等离子丝带）
+        vec3 dp = tiltDisk(p, tBase);
         float rho = length(dp.xz);
         float diskH = 0.065 * bhRadius + 0.045 * max(0.0, rho - diskIn);
-        if (rho > diskIn && rho < diskOut && abs(dp.y) < diskH * 3.0) {
-            float yFall = exp(-(dp.y * dp.y) / (diskH * diskH));
+        float dpY = dp.y + 0.04 * bhRadius * sin(rho * 3.2 - tBase * 92.0);
+        if (rho > diskIn && rho < diskOut && abs(dpY) < diskH * 3.0) {
+            float yFall = exp(-(dpY * dpY) / (diskH * diskH));
             float radialNorm = clamp((rho - diskIn) / (diskOut - diskIn), 0.0, 1.0);
             float innerEdge = smoothstep(0.0, 0.12, radialNorm);
-            float outerEdge = pow(1.0 - radialNorm, 1.8);
-            float ang = atan(dp.z, dp.x);
+            float outerEdge = pow(max(1.0 - radialNorm, 0.0001), 1.8);
+            float ang = atan(dp.z, dp.x + 0.00001);
             float swirl = ang + spinTime / max(0.55, radialNorm + 0.45) - radialNorm * 5.2;
-            float filaments = 0.68 + 0.22 * sin(swirl * 2.0) + 0.10 * sin(swirl * 5.0 - spinTime * 1.5);
+            float filaments = 0.56 + 0.26 * sin(swirl * 2.0) + 0.14 * sin(swirl * 5.0 - spinTime * 1.4)
+                            + 0.09 * sin(radialNorm * 10.0 - tBase * 112.0);
 
             // 相对论多普勒增亮
             vec3 tangent = normalize(vec3(-dp.z, 0.0, dp.x));
@@ -105,9 +112,10 @@ void main() {
         p += dir * dt;
     }
 
-    // 锐利干净的光子球白紫亮环（仅紧贴视界边缘）
+    // 锐利光子球白紫亮环（随视界呼吸与闪动）
+    float ringShimmer = 0.84 + 0.18 * sin(tBase * 68.0) + 0.12 * sin(tBase * 124.0 + 1.1);
     float photonDist = (minR - ehR * 1.08) / (bhRadius * 0.095);
-    float photonRing = exp(-photonDist * photonDist * 2.8) * strength;
+    float photonRing = exp(-photonDist * photonDist * 2.8) * strength * ringShimmer;
     vec3 ringCol = mix(vec3(0.76, 0.42, 1.00), vec3(1.00, 0.97, 1.00), clamp(photonRing, 0.0, 1.0));
     accumColor += ringCol * photonRing * 1.35 * (1.0 - accumAlpha * 0.6);
 

@@ -21,6 +21,41 @@ LENS_FADE_IN_RATE = 3.2
 LENS_FADE_OUT_RATE = 4.2
 LENS_ACTIVE_EPSILON = 0.004
 
+#: 奇点稳定器循环环境音效（单声道 3D 定位谐波黑洞噪声）
+SINGULARITY_SOUND_NAME = "endernet.singularity.hum"
+#: 网易 ModSDK PlayCustomMusic 非绑定实体音效超过 16 格返回 -6 跳过播放；
+#: 15.2 格触发配合 sound_definitions.json 的 max_distance=18.0 可自然淡入
+AUDIO_START_DISTANCE = 15.2
+#: 滞回停止距离，避免玩家在 15~19 格临界区徘徊时反复启停
+AUDIO_STOP_DISTANCE = 19.0
+#: 网易 ModSDK 备注：PlayCustomMusic 后 7 帧内 StopCustomMusicById 可能失效，延迟 >= 18 tick 再停
+AUDIO_MIN_STOP_TICKS = 18
+AUDIO_FADE_OUT_SEC = 0.8
+AUDIO_RETRY_COOLDOWN = 1.0
+_AUDIO_ERROR_IDS = ("-1", "-2", "-3", "-4", "-5", "-6")
+
+
+def _is_valid_music_id(music_id):
+    if music_id is None or isinstance(music_id, bool):
+        return False
+    if isinstance(music_id, (int, float)):
+        return music_id > 0
+    text = str(music_id).strip()
+    if not text or text in _AUDIO_ERROR_IDS or text.startswith("-"):
+        return False
+    return True
+
+
+def _singularity_audio_profile(strength, tier):
+    """按奇点强弱与规模档位返回 (profile_key, volume, pitch)。"""
+    large = int(tier) >= 3
+    base_pitch = 0.90 if large else 1.06
+    if strength >= 0.8:
+        return ("online", 3 if large else 1), 0.88, base_pitch
+    if strength >= 0.35:
+        return ("buffering", 3 if large else 1), 0.56, round(base_pitch * 1.07, 3)
+    return ("low", 3 if large else 1), 0.30, round(base_pitch * 0.86, 3)
+
 
 def _smoothstep(edge0, edge1, x):
     if edge1 <= edge0:
@@ -63,6 +98,7 @@ class MultiblockVfxClient(object):
         self._post_enabled = False
         self._model_comp = None
         self._post_comp = None
+        self._audio_comp = None
         self._started = False
         self._tick_count = 0
         # 奇点黑洞平滑缓冲状态：避免距离临界、加载或状态变化时突然跳变
@@ -73,6 +109,13 @@ class MultiblockVfxClient(object):
         self._lens_strength = 0.0
         self._lens_blend = 0.0
         self._lens_dist = MAX_LENS_DISTANCE
+        # 奇点循环环境音效状态（含延迟停止队列以规避 7 帧内 StopCustomMusicById 失效问题）
+        self._audio_music_id = None
+        self._audio_target_id = None
+        self._audio_profile = None
+        self._audio_started_tick = -AUDIO_MIN_STOP_TICKS
+        self._audio_retry_after = 0.0
+        self._audio_pending_stops = []
 
     def _get_model_comp(self):
         if self._model_comp is None:
@@ -85,6 +128,102 @@ class MultiblockVfxClient(object):
             from mod.client.extraClientApi import GetEngineCompFactory, GetLevelId
             self._post_comp = GetEngineCompFactory().CreatePostProcess(GetLevelId())
         return self._post_comp
+
+    def _get_audio_comp(self):
+        if self._audio_comp is None:
+            from mod.client.extraClientApi import GetEngineCompFactory, GetLevelId
+            self._audio_comp = GetEngineCompFactory().CreateCustomAudio(GetLevelId())
+        return self._audio_comp
+
+    def _player_pos_or(self, fallback_pos):
+        try:
+            from mod.client.extraClientApi import GetEngineCompFactory, GetLocalPlayerId
+            pos = GetEngineCompFactory().CreatePos(GetLocalPlayerId()).GetPos()
+            if pos and len(pos) >= 3:
+                return (float(pos[0]), float(pos[1]), float(pos[2]))
+        except Exception:
+            pass
+        return fallback_pos
+
+    def _flush_pending_audio_stops(self, force=False):
+        if not self._audio_pending_stops:
+            return
+        remaining = []
+        comp = None
+        for mid, started_tick in self._audio_pending_stops:
+            if force or (self._tick_count - started_tick) >= AUDIO_MIN_STOP_TICKS:
+                try:
+                    if comp is None:
+                        comp = self._get_audio_comp()
+                    comp.StopCustomMusicById(mid, 0.0 if force else AUDIO_FADE_OUT_SEC)
+                except Exception:
+                    pass
+            else:
+                remaining.append((mid, started_tick))
+        self._audio_pending_stops = remaining
+
+    def _request_stop_active_audio(self, force=False):
+        mid = self._audio_music_id
+        if not mid:
+            return
+        started_tick = self._audio_started_tick
+        self._audio_music_id = None
+        self._audio_target_id = None
+        self._audio_profile = None
+        if force or (self._tick_count - started_tick) >= AUDIO_MIN_STOP_TICKS:
+            try:
+                self._get_audio_comp().StopCustomMusicById(
+                    mid, 0.0 if force else AUDIO_FADE_OUT_SEC
+                )
+            except Exception:
+                pass
+        else:
+            self._audio_pending_stops.append((mid, started_tick))
+
+    def _update_singularity_audio(self, nearest_audio, now):
+        self._flush_pending_audio_stops(force=False)
+        if nearest_audio is None:
+            self._request_stop_active_audio(force=False)
+            return
+
+        eid, px, py, pz, raw_strength, tier, player_dist = nearest_audio
+        profile_key, volume, pitch = _singularity_audio_profile(raw_strength, tier)
+
+        if self._audio_music_id is not None:
+            should_stop = False
+            if self._audio_target_id != eid:
+                # 切到更近的另一座奇点，或原奇点已失效/超出距离
+                should_stop = True
+            elif player_dist >= AUDIO_STOP_DISTANCE:
+                should_stop = True
+            elif (
+                self._audio_profile != profile_key
+                and (self._tick_count - self._audio_started_tick) >= AUDIO_MIN_STOP_TICKS
+            ):
+                should_stop = True
+            if should_stop:
+                self._request_stop_active_audio(force=False)
+
+        if self._audio_music_id is None and player_dist <= AUDIO_START_DISTANCE and now >= self._audio_retry_after:
+            try:
+                mid = self._get_audio_comp().PlayCustomMusic(
+                    SINGULARITY_SOUND_NAME,
+                    (px, py, pz),
+                    volume,
+                    pitch,
+                    True,
+                    None,
+                )
+            except Exception:
+                mid = None
+            if _is_valid_music_id(mid):
+                self._audio_music_id = str(mid)
+                self._audio_target_id = eid
+                self._audio_profile = profile_key
+                self._audio_started_tick = self._tick_count
+                self._audio_retry_after = 0.0
+            else:
+                self._audio_retry_after = now + AUDIO_RETRY_COOLDOWN
 
     def _ensure_post_process(self):
         if self._post_added:
@@ -227,13 +366,17 @@ class MultiblockVfxClient(object):
             self._lens_blend = 0.0
             self._lens_target_id = None
             self._set_post_enabled(False)
+            self._update_singularity_audio(None, now)
             return
         cam_pos, dim, aspect = self._camera_pos_dim_aspect()
         cx, cy, cz = cam_pos
+        plx, ply, plz = self._player_pos_or(cam_pos)
         comp = self._get_model_comp()
 
         nearest = None
         nearest_d2 = MAX_LENS_DISTANCE * MAX_LENS_DISTANCE
+        nearest_audio = None
+        nearest_audio_d2 = (AUDIO_STOP_DISTANCE + 4.0) * (AUDIO_STOP_DISTANCE + 4.0)
         anim_t = float(now % 3600.0)
         for eid, rec in self._models.items():
             entry = rec["entry"]
@@ -263,6 +406,24 @@ class MultiblockVfxClient(object):
             if d2 < nearest_d2 and raw_strength > 0.05:
                 nearest_d2 = d2
                 nearest = (eid, px, py, pz, float(entry.get("radius", 1.65)), raw_strength, math.sqrt(d2))
+            if raw_strength > 0.05:
+                pdx = plx - px
+                pdy = ply - py
+                pdz = plz - pz
+                pd2 = pdx * pdx + pdy * pdy + pdz * pdz
+                if pd2 < nearest_audio_d2:
+                    nearest_audio_d2 = pd2
+                    nearest_audio = (
+                        eid,
+                        px,
+                        py,
+                        pz,
+                        raw_strength,
+                        int(entry.get("tier", 1)),
+                        math.sqrt(pd2),
+                    )
+
+        self._update_singularity_audio(nearest_audio, now)
 
         # 缓冲动画：距离渐隐 + 时间指数平滑（展开/坍缩/切换目标均无硬跳变）
         if nearest is not None:
@@ -326,6 +487,13 @@ class MultiblockVfxClient(object):
         self.bus.RemoveEventListener(self.upd_cls, self.receive, 0)
         self.bus.RemoveEventListener(self.tick_event, self.tick, 0)
         self._set_post_enabled(False)
+        self._request_stop_active_audio(force=True)
+        self._flush_pending_audio_stops(force=True)
+        if self._audio_comp is not None:
+            try:
+                self._audio_comp.StopCustomMusic(SINGULARITY_SOUND_NAME, 0.0)
+            except Exception:
+                pass
         if self._models and self._model_comp is not None:
             for rec in self._models.values():
                 if rec.get("model"):
@@ -339,6 +507,7 @@ class MultiblockVfxClient(object):
         self._lens_target_id = None
         self._lens_blend = 0.0
         self._lens_strength = 0.0
+        self._audio_retry_after = 0.0
         self._started = False
 
     def diagnostics(self):
@@ -347,6 +516,9 @@ class MultiblockVfxClient(object):
             "models": len(self._models),
             "post_added": self._post_added,
             "post_enabled": self._post_enabled,
+            "audio_active": bool(self._audio_music_id),
+            "audio_target": self._audio_target_id,
+            "audio_pending_stops": len(self._audio_pending_stops),
             "ticks": self._tick_count,
         }
 
