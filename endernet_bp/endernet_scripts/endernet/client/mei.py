@@ -31,7 +31,8 @@ GENERATOR = "endernet:resonance_generator"
 # 格子悬停。两种版式：
 #
 # 横排矮行（灌注器、充能器、介质封装机、发电机）：内容高 44，不足 56 放不下 4 个竖排按钮，
-# 照 SkyBlueTech MetalHammer / MEI 切石机页把按钮横排在内容下方（上留 2、按钮条 18，总高 64）：
+# 照 SkyBlueTech MetalHammer / MEI 切石机页把按钮横排在内容下方（上留 2、按钮条 18，总高 64，
+# 内容宽 164 居中在 188 宽行内，左右各留 12，干净落在 MEI 对话框 [6, 182] 内框里）：
 #
 #     ┌────────────────────────────────────┐
 #     │█  充能 · 4 秒 · 32 EN/t            │   文字行：模式、耗时、功率
@@ -40,7 +41,8 @@ GENERATOR = "endernet:resonance_generator"
 #                               [按钮][按钮]…
 #
 # 竖排高行（压印机、热压机，原料三格竖排、主料在中间正对箭头）：内容高 68，足够放下 4 个竖排按钮，
-# 照 SkyBlueTech Compressor 把按钮竖排在右边（右留 34、上下共留 4，整行 188 × 72）：
+# 照 SkyBlueTech Compressor 把按钮竖排在右边（内容宽 148 + 右侧 3 像素间隔 + 13 像素按钮 = 164，
+# wrapper 左移 8 像素使整组水平居中在 188 宽行内，左右同样各留 12，上下共留 4，整行 188 × 72）：
 #
 #     ┌────────────────────────────────────┐ [树]
 #     │█ [副料1]  封装 · 4 秒 · 32 EN/t    │ [顶]
@@ -55,8 +57,16 @@ PAD = 4
 ENERGY_WIDTH = 12
 #: 耗电机器：文字行与格子从能量条右边隔 6 起排，进度部件与两边格子各隔 6
 BODY_X = PAD + ENERGY_WIDTH + 6
-#: 竖排按钮条占位宽（照 SkyBlueTech BTN_COL = 34）
-BUTTON_COL_WIDTH = 34
+#: MEI 配方详情窗标准宽 188；`dialog_background_opaque` 左右边框各占 4、顶栏 `top` 各留 6，内框范围 [6, 182]
+PANEL_WIDTH = 188
+DIALOG_MARGIN = 6
+#: 竖排按钮条相对 wrapper 右侧的占位宽（`mei_recipe_common.buttons_panel_vertical`：隔 3 + 按钮宽 13 = 16）
+BUTTON_COL_GAP = 3
+BUTTON_COL_SIZE = 13
+BUTTON_COL_WIDTH = BUTTON_COL_GAP + BUTTON_COL_SIZE
+#: 内容区默认宽：横排 164、竖排 148（竖排加右侧 16 像素按钮栏同为 164，左右均距行边 12）
+CONTENT_W_HORIZONTAL = 164
+CONTENT_W_STACKED = 148
 TEXT_Y = 5
 SLOT_SIZE = 20
 GAP = 6
@@ -81,7 +91,9 @@ class RowLayout(object):
         self.output = output
         self.stacked = stacked
         self.powered = powered
-        self.content_w = content_w if content_w is not None else (154 if stacked else 188)
+        self.content_w = content_w if content_w is not None else (
+            CONTENT_W_STACKED if stacked else CONTENT_W_HORIZONTAL
+        )
 
     @property
     def namespace(self):
@@ -108,11 +120,18 @@ class RowLayout(object):
 
     @property
     def panel_size(self):
-        """整行：矮行按钮横排在内容下面（上留 2、按钮条 18），高行按钮竖排在右边（宽 +34、高 +4）。"""
-        w, h = self.size
+        """整行：宽统一为 MEI 配方页标准宽 188；矮行按钮横排在下方（上留 2、按钮条 18），高行上下各留 2。"""
+        _w, h = self.size
         if self.horizontal_buttons:
-            return (w, 2 + h + 18)
-        return (w + BUTTON_COL_WIDTH, h + 4)
+            return (PANEL_WIDTH, 2 + h + 18)
+        return (PANEL_WIDTH, h + 4)
+
+    @property
+    def wrapper_offset(self):
+        """wrapper 在 recipe_panel 内的偏移：矮行贴顶留 2 居中；高行左移半个按钮栏（-8），使内容与按钮整体居中。"""
+        if self.horizontal_buttons:
+            return (0, 2)
+        return (-(BUTTON_COL_WIDTH // 2), 0)
 
     @property
     def energy_bar(self):
@@ -127,17 +146,17 @@ class RowLayout(object):
 
 ROW_LAYOUTS = (
     RowLayout("endernet:ender_infuser", "ender_infuser_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=False, powered=False, content_w=188),
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=False, content_w=CONTENT_W_HORIZONTAL),
     RowLayout("endernet:resonance_charger", "resonance_charger_recipes", 1,
-              "progress_icon_bolt", "fromTopToBottom", content_w=188),
+              "progress_icon_bolt", "fromTopToBottom", content_w=CONTENT_W_HORIZONTAL),
     RowLayout("endernet:resonance_inscriber", "resonance_inscriber_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
+              "progress_arrow", "fromRightToLeft", stacked=True, content_w=CONTENT_W_STACKED),
     RowLayout("endernet:resonance_medium_fabricator", "resonance_medium_fabricator_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=False, powered=True, content_w=188),
+              "progress_arrow", "fromRightToLeft", stacked=False, powered=True, content_w=CONTENT_W_HORIZONTAL),
     RowLayout("endernet:resonance_hot_press", "resonance_hot_press_recipes", 3,
-              "progress_arrow", "fromRightToLeft", stacked=True, content_w=154),
+              "progress_arrow", "fromRightToLeft", stacked=True, content_w=CONTENT_W_STACKED),
     RowLayout(GENERATOR, "resonance_generator_recipes", 1,
-              "burn_flame", "fromTopToBottom", output=False, content_w=188),
+              "burn_flame", "fromTopToBottom", output=False, content_w=CONTENT_W_HORIZONTAL),
 )
 LAYOUT_OF = dict((layout.machine, layout) for layout in ROW_LAYOUTS)
 

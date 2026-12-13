@@ -16,7 +16,7 @@
                 "wrapper": {
                     "type": "panel",
                     "size": [
-                        188,
+                        164,
                         44
                     ],
                     "layer": 1,
@@ -44,7 +44,7 @@
     "content_panel": {
         "type": "panel",
         "size": [
-            188,
+            164,
             44
         ],
         "layer": 1,

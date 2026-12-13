@@ -41,6 +41,8 @@ if SCRIPTS_ROOT not in sys.path:
     sys.path.insert(0, SCRIPTS_ROOT)
 
 from endernet.client.mei import (  # noqa: E402
+    BUTTON_COL_WIDTH,
+    DIALOG_MARGIN,
     GAP,
     PAD,
     ROW_LAYOUTS,
@@ -213,6 +215,26 @@ def page_document(layout, sizes):
         "layer": 1,
         "controls": controls,
     }
+    panel_w, panel_h = layout.panel_size
+    offset_x, offset_y = layout.wrapper_offset
+    visual_left = (panel_w - content_w) / 2.0 + offset_x
+    visual_right = visual_left + content_w + (0 if layout.horizontal_buttons else BUTTON_COL_WIDTH)
+    if visual_left < DIALOG_MARGIN or visual_right > panel_w - DIALOG_MARGIN:
+        raise GenError(
+            "%s: 配方行水平范围 [%g, %g] 超出 MEI 对话框内框 [%d, %d]"
+            % (layout.machine, visual_left, visual_right, DIALOG_MARGIN, panel_w - DIALOG_MARGIN)
+        )
+    if layout.horizontal_buttons:
+        visual_top = offset_y
+        visual_bottom = offset_y + content_h + 3 + 13
+    else:
+        visual_top = (panel_h - content_h) / 2.0 + offset_y
+        visual_bottom = max(visual_top + content_h, visual_top + 56)
+    if visual_top < 0 or visual_bottom > panel_h:
+        raise GenError(
+            "%s: 配方行竖直范围 [%g, %g] 超出整行高 %d"
+            % (layout.machine, visual_top, visual_bottom, panel_h)
+        )
     # 发电没有产物：MEI 的「导入样板」与「配方树」按钮都不给
     buttons = {
         "$plus_button_ignored": layout.generating,
@@ -226,9 +248,14 @@ def page_document(layout, sizes):
     }
     if layout.horizontal_buttons:
         # 矮行按钮条横排在内容下面（照 SkyBlueTech MetalHammer / MEI 切石机页：内容贴顶留 2，按钮条挂在右下角下方）
-        wrapper.update({"anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 2]})
+        wrapper.update({
+            "anchor_from": "top_middle",
+            "anchor_to": "top_middle",
+            "offset": list(layout.wrapper_offset),
+        })
         wrapper["controls"].append({"buttons@mei_recipe_common.buttons_panel_horizontal": buttons})
     else:
+        wrapper["offset"] = list(layout.wrapper_offset)
         wrapper["controls"].append({"buttons@mei_recipe_common.buttons_panel_vertical": buttons})
     return {
         "namespace": namespace,

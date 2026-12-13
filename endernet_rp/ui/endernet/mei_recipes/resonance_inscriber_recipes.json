@@ -16,7 +16,7 @@
                 "wrapper": {
                     "type": "panel",
                     "size": [
-                        154,
+                        148,
                         68
                     ],
                     "layer": 1,
@@ -30,6 +30,10 @@
                                 "$tree_button_ignored": false
                             }
                         }
+                    ],
+                    "offset": [
+                        -8,
+                        0
                     ]
                 }
             }
@@ -38,7 +42,7 @@
     "content_panel": {
         "type": "panel",
         "size": [
-            154,
+            148,
             68
         ],
         "layer": 1,

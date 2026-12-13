@@ -251,10 +251,10 @@ class MeiUiDependencyTests(unittest.TestCase):
                 self.assertEqual((h - 2 - 1) % 3, 0, '刻度区按整格 3 像素')
                 self.assertEqual(height, 68 if layout.stacked else 44)
                 if layout.horizontal_buttons:
-                    self.assertEqual(layout.size, (188, 44))
+                    self.assertEqual(layout.size, (164, 44))
                     self.assertEqual(layout.panel_size, (188, 64))
                 else:
-                    self.assertEqual(layout.size, (154, 68))
+                    self.assertEqual(layout.size, (148, 68))
                     self.assertEqual(layout.panel_size, (188, 72))
                 page = documents[layout.namespace]
                 self.assertEqual(
@@ -263,9 +263,26 @@ class MeiUiDependencyTests(unittest.TestCase):
                 )
                 panel = page['recipe@mei_recipe_common.recipe_panel']
                 self.assertEqual(panel['size'], list(layout.panel_size))
-                self.assertEqual(panel['size'][0], 188)
+                self.assertEqual(panel['size'][0], mei.PANEL_WIDTH)
                 wrapper = panel['controls'][0]['wrapper']
                 self.assertEqual(wrapper['size'], [width, height])
+                self.assertEqual(wrapper.get('offset', [0, 0]), list(layout.wrapper_offset))
+                # 验证 wrapper 与动作按钮都在 MEI 对话框内框 [DIALOG_MARGIN, panel_w - DIALOG_MARGIN] 里不超界
+                panel_w, panel_h = panel['size']
+                ox, oy = wrapper.get('offset', [0, 0])
+                wrapper_left = (panel_w - width) / 2.0 + ox
+                wrapper_right = wrapper_left + width
+                visual_right = wrapper_right + (0 if layout.horizontal_buttons else mei.BUTTON_COL_WIDTH)
+                self.assertGreaterEqual(wrapper_left, mei.DIALOG_MARGIN)
+                self.assertLessEqual(visual_right, panel_w - mei.DIALOG_MARGIN)
+                self.assertEqual(wrapper_left, panel_w - visual_right, '内容区与按钮栏整体应水平居中')
+                if layout.horizontal_buttons:
+                    self.assertGreaterEqual(oy, 0)
+                    self.assertLessEqual(oy + height + 3 + 13, panel_h)
+                else:
+                    wrapper_top = (panel_h - height) / 2.0 + oy
+                    self.assertGreaterEqual(wrapper_top, 0)
+                    self.assertLessEqual(max(wrapper_top + height, wrapper_top + 56), panel_h)
                 buttons = [key for entry in wrapper['controls'] for key in entry if key.startswith('buttons@')]
                 self.assertEqual(buttons, ['buttons@mei_recipe_common.buttons_panel_'
                                            + ('horizontal' if layout.horizontal_buttons else 'vertical')])

@@ -382,6 +382,19 @@ class TestMeiUiCompleteness(unittest.TestCase):
 
                 wrapper = panel["controls"][0]["wrapper"]
                 self.assertEqual(wrapper["size"], [content_w, content_h])
+                panel_w, panel_h = panel["size"]
+                wox, woy = wrapper.get("offset", [0, 0])
+                w_left = (panel_w - content_w) / 2.0 + wox
+                w_right = w_left + content_w + (0 if layout.horizontal_buttons else mei.BUTTON_COL_WIDTH)
+                self.assertGreaterEqual(w_left, mei.DIALOG_MARGIN, (machine.id, w_left))
+                self.assertLessEqual(w_right, panel_w - mei.DIALOG_MARGIN, (machine.id, w_right))
+                if layout.horizontal_buttons:
+                    self.assertGreaterEqual(woy, 0, machine.id)
+                    self.assertLessEqual(woy + content_h + 16, panel_h, machine.id)
+                else:
+                    w_top = (panel_h - content_h) / 2.0 + woy
+                    self.assertGreaterEqual(w_top, 0, machine.id)
+                    self.assertLessEqual(max(w_top + content_h, w_top + 56), panel_h, machine.id)
 
                 content_ref = layout.namespace + ".content_panel"
                 content_ctrl = documents[layout.namespace]["content_panel"]
