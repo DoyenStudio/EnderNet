@@ -35,17 +35,43 @@
 
 from ...common.channels import (
     DISK,
+    DISK_STATE_FULL,
+    DISK_STATE_NORMAL,
+    DISK_STATE_WARN,
     EMPTY,
     MEMORY,
-    UNKNOWN,
+    disk_slot_value,
     model_items,
     model_value,
     slot_count,
     update_payload,
 )
+from ..storage import MediumIndicator
 
 #: 面板读数「这一格没挂任何面板」的判据
 _NO_PANEL = EMPTY
+
+#: 介质领域异常状态 -> 驱动器槽位指示灯状态码。
+_DISK_INDICATOR_STATES = {
+    MediumIndicator.NORMAL: DISK_STATE_NORMAL,
+    MediumIndicator.WARN: DISK_STATE_WARN,
+    MediumIndicator.FULL: DISK_STATE_FULL,
+}
+
+
+def _disk_state_of(medium):
+    # type: (object) -> int
+    """计算驱动器单槽盘片的指示灯状态码（正常天蓝 / 将满黄 / 已满红）。
+
+    载体记录缺失（`medium is None`）按不可写入的异常盘处理（红灯）；
+    缺少 `indicator_state()` 的轻量离线测试替身默认按正常处理。
+    """
+    if medium is None:
+        return DISK_STATE_FULL
+    indicator = getattr(medium, "indicator_state", None)
+    if not callable(indicator):
+        return DISK_STATE_NORMAL
+    return _DISK_INDICATOR_STATES.get(indicator(), DISK_STATE_NORMAL)
 
 
 class SlotDisplayTracker(object):
@@ -100,10 +126,13 @@ class SlotDisplayTracker(object):
                 if not 0 <= assignment.slot < len(values):
                     continue
                 medium = self.drivers.medium(assignment.medium_id)
-                # 载体记录缺失的孤儿介质：盘确实插着，只是认不出型号。
+                # 载体记录缺失的孤儿介质：盘确实插着，但认不出型号且不可写（默认模型 + 红灯）。
                 model_id = getattr(medium, "model_id", None) if medium is not None else None
-                values[assignment.slot] = (
-                    model_value(items, model_id) if model_id else UNKNOWN
+                values[assignment.slot] = disk_slot_value(
+                    items,
+                    model_id,
+                    _disk_state_of(medium),
+                    allow_unknown=True,
                 )
         else:
             for slot, entry in state.entries.items():
@@ -139,6 +168,7 @@ class SlotDisplayTracker(object):
             entry = {
                 "generation": state.ref.generation,
                 "revision": None,
+                "medium_seq": None,
                 "slots": self._empty(kind),
                 "facing": None,
             }
@@ -235,9 +265,20 @@ class SlotDisplayTracker(object):
     def _advance_one(self, kind, state):
         # type: (str, object) -> bool
         entry = self._entry_for(kind, state)
-        if entry["revision"] == state.revision:
-            return False
-        entry["revision"] = state.revision
+        if kind == DISK:
+            store_seq = getattr(self.drivers, "medium_change_seq", None)
+            if (
+                store_seq is not None
+                and entry["revision"] == state.revision
+                and entry["medium_seq"] == store_seq
+            ):
+                return False
+            entry["revision"] = state.revision
+            entry["medium_seq"] = store_seq
+        else:
+            if entry["revision"] == state.revision:
+                return False
+            entry["revision"] = state.revision
         slots = self.slots_of(kind, state)
         if slots == entry["slots"]:
             return False

@@ -87,6 +87,21 @@ FIRST_MODEL = 2
 #: OFFLINE_OFFSET` 是第 i 种的离线屏幕。比任何在线取值都大，种类再多也不重叠。
 OFFLINE_OFFSET = 16
 
+#: 驱动器盘片指示灯异常状态（参考 AE2 CellState）：
+#: 0 正常（天蓝）、1 将满（黄：种类上限已满或不足 1 单位物）、2 已满（红：容量耗尽或不可交易）。
+DISK_STATE_NORMAL = 0
+DISK_STATE_WARN = 1
+DISK_STATE_FULL = 2
+DISK_STATES = (DISK_STATE_NORMAL, DISK_STATE_WARN, DISK_STATE_FULL)
+DISK_STATE_SUFFIXES = {
+    DISK_STATE_NORMAL: "",
+    DISK_STATE_WARN: "_warn",
+    DISK_STATE_FULL: "_full",
+}
+#: 每个盘片状态占用的 Molang 取值区间宽度。
+#: 必须满足 `FIRST_MODEL + len(item_mediums) <= DISK_STATE_STRIDE`（当前 2 + 17 = 19 <= 64）。
+DISK_STATE_STRIDE = 64
+
 #: 朝向角变量。实体整体按它绕 Y 轴转（动画 `animation.endernet.slot_modules.facing`）。
 FACING_VARIABLE = "variable.facing_yaw"
 
@@ -166,6 +181,36 @@ def model_value(items, item_id):
     if item_id in items:
         return FIRST_MODEL + items.index(item_id)
     return UNKNOWN
+
+
+def disk_slot_value(items, item_id, state=DISK_STATE_NORMAL, allow_unknown=False):
+    # type: (tuple, str, int, bool) -> int
+    """把盘片型号与指示灯异常状态编进单个槽位变量值。
+
+    `item_id` 为空且 `allow_unknown` 为假时返回 `EMPTY`（空槽）；
+    `allow_unknown` 为真且 `item_id` 为空时按 `UNKNOWN` 处理（载体记录缺失的孤儿盘）。
+    `state == DISK_STATE_NORMAL` 时返回值与 `model_value` 完全一致。
+    """
+    if state not in DISK_STATE_SUFFIXES:
+        raise ValueError("未知盘片状态: %r" % (state,))
+    if not item_id:
+        if not allow_unknown:
+            return EMPTY
+        base = UNKNOWN
+    else:
+        base = model_value(items, item_id)
+    return base + state * DISK_STATE_STRIDE
+
+
+def decode_disk_slot_value(value):
+    # type: (int) -> tuple
+    """解码驱动器槽位取值 -> `(基础型号值, 盘片状态码)`。空槽返回 `(EMPTY, DISK_STATE_NORMAL)`。"""
+    value = int(value)
+    if value <= EMPTY:
+        return EMPTY, DISK_STATE_NORMAL
+    state = value // DISK_STATE_STRIDE
+    base = value % DISK_STATE_STRIDE
+    return base, state
 
 
 def facing_yaw(facing):

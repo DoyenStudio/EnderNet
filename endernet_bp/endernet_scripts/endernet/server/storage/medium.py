@@ -69,6 +69,20 @@ class TransferBudget(object):
         return "TransferBudget(tick=%d, op=%s)" % (self.now_tick, self.op_id or "-")
 
 
+class MediumIndicator(object):
+    """介质异常指示灯状态（参考 AE2 `CellState`）。
+
+    - `NORMAL`：正常（天蓝），可交易、未达类型上限且能容纳至少 1 单位物。
+    - `WARN`：将满（黄），种类已达上限但仍有容量余量（对应 AE2 `TYPES_FULL`），
+      或因流体零头仅剩不足 1 单位物（物品已无法写入，但仍有零星流体空间）。
+    - `FULL`：已满（红），容量彻底耗尽（对应 AE2 `FULL`）或介质不可交易。
+    """
+
+    NORMAL = "normal"
+    WARN = "warn"
+    FULL = "full"
+
+
 class MediumRecovery(object):
     """介质记录的恢复状态。
 
@@ -573,6 +587,28 @@ class Medium(object):
         展示格式由 R07 与 12-02 定。
         """
         return self.remaining_capacity_micro() // MICRO_UNITS_PER_UNIT
+
+    def indicator_state(self):
+        # type: () -> str
+        """计算介质的异常指示灯状态（参考 AE2 `BasicCellInventory.getStatus()`）。
+
+        **纯函数**，不改库存与额度。判定顺序固定为：
+        1. 不可交易（未恢复 / 损坏 / 失去归属）→ `FULL`（红）；
+        2. 剩余容量耗尽（`capacity_micro() <= 0` 或 `free_micro() <= 0`）→ `FULL`（红）；
+        3. 种类上限已满（`max_types() > 0` 且 `remaining_types() <= 0`）→ `WARN`（黄，对应 AE2 `TYPES_FULL`）；
+        4. 剩余容量不足 1 单位物（`free_micro() < MICRO_UNITS_PER_UNIT`，物品已存不进但仍有零星流体空间）→ `WARN`（黄）；
+        5. 其余 → `NORMAL`（天蓝）。
+        """
+        if not self.is_tradeable():
+            return MediumIndicator.FULL
+        free = self.free_micro()
+        if self.capacity_micro() <= 0 or free <= 0:
+            return MediumIndicator.FULL
+        if self.max_types() > 0 and self.remaining_types() <= 0:
+            return MediumIndicator.WARN
+        if free < MICRO_UNITS_PER_UNIT:
+            return MediumIndicator.WARN
+        return MediumIndicator.NORMAL
 
     def capacity_lines(self):
         # type: () -> tuple

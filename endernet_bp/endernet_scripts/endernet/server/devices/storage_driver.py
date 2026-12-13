@@ -837,6 +837,8 @@ class MediumBayStore(object):
         self._states = {}
         self._mediums = {}
         self._virtual_mediums = {}
+        #: 介质内容或注册变更序号：供槽位模块显示在空闲帧 O(1) 短路。
+        self.medium_change_seq = 0
         self._id_counter = 0
         self._orphans = []
         #: 还没写进存档的**介质 ID**。**谁改内容谁标脏**，不由扫描兜底——
@@ -1116,6 +1118,7 @@ class MediumBayStore(object):
             medium_id, model_id, self.definitions, self.medium_policy, now_tick=tick
         )
         self._mediums[medium_id] = medium
+        self.medium_change_seq += 1
         self.stats["mediums_created"] += 1
         # 新盘是**唯一**在这里发号的地方（12-02：只在首次挂载/进网时分配）。
         # 立刻标脏，否则「造出来还没装就被存档」会漏掉它。
@@ -1131,6 +1134,7 @@ class MediumBayStore(object):
         if medium.medium_id in self._mediums:
             raise ValueError("介质 %s 已被接管，不能重复接管" % (medium.medium_id,))
         self._mediums[medium.medium_id] = medium
+        self.medium_change_seq += 1
         self.stats["mediums_adopted"] += 1
         return medium
 
@@ -1780,6 +1784,7 @@ class MediumBayStore(object):
         """
         if medium_id in self._mediums and medium_id not in self._frozen_mediums:
             self._dirty_mediums.add(medium_id)
+            self.medium_change_seq += 1
 
     def note_transfer_changed(self, source_id, target_id):
         """关联介质必须在同一保存批次中暂存，预算不能拆开。"""

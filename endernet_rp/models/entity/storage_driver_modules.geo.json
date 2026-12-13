@@ -5,7 +5,7 @@
             "description": {
                 "identifier": "geometry.endernet.storage_driver.modules",
                 "texture_width": 16,
-                "texture_height": 32,
+                "texture_height": 64,
                 "visible_bounds_width": 3,
                 "visible_bounds_height": 2.5,
                 "visible_bounds_offset": [
@@ -110,6 +110,178 @@
                     ]
                 },
                 {
+                    "name": "s0_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        13,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                13,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s0_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        13,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                13,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "s1_default",
                     "parent": "root",
                     "pivot": [
@@ -185,6 +357,178 @@
                                     "uv": [
                                         6,
                                         8
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s1_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        10,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                10,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s1_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        10,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                10,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
                                     ],
                                     "uv_size": [
                                         6,
@@ -282,6 +626,178 @@
                     ]
                 },
                 {
+                    "name": "s2_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        7,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                7,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s2_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        7,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                7,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "s3_default",
                     "parent": "root",
                     "pivot": [
@@ -357,6 +873,178 @@
                                     "uv": [
                                         6,
                                         8
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s3_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        4,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                4,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s3_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        4,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                4,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
                                     ],
                                     "uv_size": [
                                         6,
@@ -454,6 +1142,178 @@
                     ]
                 },
                 {
+                    "name": "s4_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        1,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                1,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s4_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -12,
+                        1,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -15,
+                                1,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "s5_default",
                     "parent": "root",
                     "pivot": [
@@ -529,6 +1389,178 @@
                                     "uv": [
                                         6,
                                         8
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s5_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        13,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                13,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s5_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        13,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                13,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
                                     ],
                                     "uv_size": [
                                         6,
@@ -626,6 +1658,178 @@
                     ]
                 },
                 {
+                    "name": "s6_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        10,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                10,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s6_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        10,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                10,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "s7_default",
                     "parent": "root",
                     "pivot": [
@@ -701,6 +1905,178 @@
                                     "uv": [
                                         6,
                                         8
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s7_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        7,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                7,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s7_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        7,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                7,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
                                     ],
                                     "uv_size": [
                                         6,
@@ -798,6 +2174,178 @@
                     ]
                 },
                 {
+                    "name": "s8_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        4,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                4,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s8_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        4,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                4,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "s9_default",
                     "parent": "root",
                     "pivot": [
@@ -873,6 +2421,178 @@
                                     "uv": [
                                         6,
                                         8
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s9_default_warn",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        1,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                1,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        22
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        24
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "s9_default_full",
+                    "parent": "root",
+                    "pivot": [
+                        -4,
+                        1,
+                        4
+                    ],
+                    "cubes": [
+                        {
+                            "origin": [
+                                -7,
+                                1,
+                                1
+                            ],
+                            "size": [
+                                6,
+                                2,
+                                6
+                            ],
+                            "inflate": -0.05,
+                            "uv": {
+                                "down": {
+                                    "uv": [
+                                        12,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "east": {
+                                    "uv": [
+                                        0,
+                                        40
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "north": {
+                                    "uv": [
+                                        0,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "south": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        6,
+                                        2
+                                    ]
+                                },
+                                "up": {
+                                    "uv": [
+                                        6,
+                                        38
+                                    ],
+                                    "uv_size": [
+                                        -6,
+                                        -6
+                                    ]
+                                },
+                                "west": {
+                                    "uv": [
+                                        6,
+                                        40
                                     ],
                                     "uv_size": [
                                         6,

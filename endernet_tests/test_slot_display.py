@@ -18,6 +18,12 @@ from endernet.common.definitions import DefinitionSet
 from endernet.common.identity import NodeKey
 from endernet.common.channels.slot_display import (
     DISK,
+    DISK_STATES,
+    DISK_STATE_FULL,
+    DISK_STATE_NORMAL,
+    DISK_STATE_STRIDE,
+    DISK_STATE_SUFFIXES,
+    DISK_STATE_WARN,
     DISPLAY_DEVICES,
     EMPTY,
     FACING_VARIABLE,
@@ -29,6 +35,8 @@ from endernet.common.channels.slot_display import (
     batch_request_payload,
     batch_update_payload,
     build_event_classes,
+    decode_disk_slot_value,
+    disk_slot_value,
     model_items,
     model_value,
     parse_request,
@@ -144,8 +152,12 @@ class Assignment(object):
 
 
 class Medium(object):
-    def __init__(self, model_id):
+    def __init__(self, model_id, indicator=None):
         self.model_id = model_id
+        self._indicator = indicator
+
+    def indicator_state(self):
+        return self._indicator if self._indicator is not None else "normal"
 
 
 class FakeState(object):
@@ -203,6 +215,19 @@ class TestRules(unittest.TestCase):
         self.assertEqual(model_value(items, "minecraft:dirt"), UNKNOWN)
         for index, item_id in enumerate(items):
             self.assertEqual(model_value(items, item_id), FIRST_MODEL + index)
+
+    def test_disk_slot_value_encodes_and_decodes_states(self):
+        disks = model_items(self.definitions, DISK)
+        self.assertLessEqual(FIRST_MODEL + len(disks), DISK_STATE_STRIDE)
+        self.assertEqual(disk_slot_value(disks, None, DISK_STATE_WARN), EMPTY)
+        self.assertEqual(
+            disk_slot_value(disks, None, DISK_STATE_FULL, allow_unknown=True),
+            UNKNOWN + DISK_STATE_FULL * DISK_STATE_STRIDE,
+        )
+        for state in DISK_STATES:
+            val = disk_slot_value(disks, disks[2], state)
+            self.assertEqual(decode_disk_slot_value(val), (FIRST_MODEL + 2, state))
+        self.assertEqual(decode_disk_slot_value(EMPTY), (EMPTY, DISK_STATE_NORMAL))
 
     def test_item_tables_are_the_definition_tables(self):
         self.assertEqual(model_items(self.definitions, DISK), tuple(self.definitions.item_mediums))
@@ -340,9 +365,50 @@ class TestTracker(TrackerFixture):
         self.tracker.advance()
         slots = self.sent[-1]["slots"]
         self.assertEqual(slots[2], FIRST_MODEL + 1)
-        # 载体记录缺失：插着，但认不出型号 -> 默认模块
-        self.assertEqual(slots[9], UNKNOWN)
+        # 载体记录缺失：插着，但认不出型号且不可写 -> 默认模块 + 红灯异常
+        self.assertEqual(
+            slots[9],
+            disk_slot_value(self.disks, None, DISK_STATE_FULL, allow_unknown=True),
+        )
         self.assertEqual(slots.count(EMPTY), 8)
+
+    def test_driver_publishes_when_disk_indicator_changes_without_unplugging(self):
+        """硬盘插在槽里不动、仅因存取导致正常 -> 将满(黄) -> 已满(红) -> 正常时应实时广播。"""
+        node_key = NodeKey(0, 4, 64, 0)
+        state = self.drivers.add(FakeState(node_key))
+        medium = Medium(self.disks[0], indicator="normal")
+        self.drivers.mediums = {"m1": medium}
+        self.drivers.medium_change_seq = 0
+        state.assignments = [Assignment(0, "m1")]
+        state.revision = 1
+
+        self.assertEqual(self.tracker.advance(), 1)
+        self.assertEqual(self.sent[-1]["slots"][0], disk_slot_value(self.disks, self.disks[0], DISK_STATE_NORMAL))
+
+        # 发生存取但状态仍是正常：重算后值不变，不应发冗余包
+        self.drivers.medium_change_seq += 1
+        self.assertEqual(self.tracker.advance(), 0)
+
+        # 变为将满（黄灯）
+        medium._indicator = "warn"
+        self.drivers.medium_change_seq += 1
+        self.assertEqual(self.tracker.advance(), 1)
+        self.assertEqual(self.sent[-1]["slots"][0], disk_slot_value(self.disks, self.disks[0], DISK_STATE_WARN))
+
+        # 空闲帧短路，不重复发送
+        self.assertEqual(self.tracker.advance(), 0)
+
+        # 变为已满（红灯）
+        medium._indicator = "full"
+        self.drivers.medium_change_seq += 1
+        self.assertEqual(self.tracker.advance(), 1)
+        self.assertEqual(self.sent[-1]["slots"][0], disk_slot_value(self.disks, self.disks[0], DISK_STATE_FULL))
+
+        # 取出后恢复正常（天蓝灯）
+        medium._indicator = "normal"
+        self.drivers.medium_change_seq += 1
+        self.assertEqual(self.tracker.advance(), 1)
+        self.assertEqual(self.sent[-1]["slots"][0], disk_slot_value(self.disks, self.disks[0], DISK_STATE_NORMAL))
 
     def test_answer_does_not_swallow_the_broadcast(self):
         """单点回答**不记成已发**：否则别的已加载玩家会错过这次变化。"""
@@ -463,6 +529,59 @@ class TestBootstrapWiring(unittest.TestCase):
         finally:
             server.stop()
         self.assertEqual(sent, [])
+
+
+    def test_bootstrap_wiring_broadcasts_disk_led_changes_on_transfer(self):
+        """端到端接线：驱动器插盘后经 StorageDriverProvider 写入达到种类满 / 容量满时自动广播黄 / 红灯。"""
+        from endernet.common.resources.key import ResourceKey
+        from endernet.server.bootstrap import ServerBootstrap
+        from endernet.server.runtime.events import NormalizedEvent
+        from endernet.server.storage.medium import MediumPolicy, TransferBudget
+        from test_bootstrap import FakeWorld
+
+        sent = []
+        containers = testsupport.FakeSlotContainerProvider()
+        server = ServerBootstrap(
+            world=FakeWorld(),
+            container_provider=containers,
+            on_slot_display=sent.append,
+            medium_policy=MediumPolicy(frames_per_second=1, bucket_seconds=10 ** 6),
+        )
+        server.start(bind_engine=False)
+        try:
+            nk = NodeKey(0, 2, 64, 0)
+            server.push(NormalizedEvent.place(nk, DRIVER))
+            server.tick()
+            record = server.registry.get(nk)
+            state = server.drivers.get_by_ref(record.ref)
+            tape_id = "endernet:singleside_tape"
+            medium, _, _ = server.drivers.create_medium(tape_id)
+            ok, _, _ = server.drivers.place_medium(state, 1, medium.medium_id)
+            self.assertTrue(ok)
+            server.tick()
+            disks = model_items(server.definitions, DISK)
+            self.assertEqual(sent[-1]["slots"][1], disk_slot_value(disks, tape_id, DISK_STATE_NORMAL))
+
+            provider = state.provider
+            budget = TransferBudget(now_tick=10 ** 7)
+            for idx in range(12):
+                receipt = provider.write(medium.medium_id, ResourceKey.item("minecraft:t_%d" % idx), 1, budget)
+                self.assertEqual(receipt.moved, 1)
+            server.tick()
+            self.assertEqual(sent[-1]["slots"][1], disk_slot_value(disks, tape_id, DISK_STATE_WARN))
+
+            rem = medium.remaining_capacity_units()
+            receipt = provider.write(medium.medium_id, ResourceKey.item("minecraft:t_11"), rem, budget)
+            self.assertEqual(receipt.moved, rem)
+            server.tick()
+            self.assertEqual(sent[-1]["slots"][1], disk_slot_value(disks, tape_id, DISK_STATE_FULL))
+
+            receipt = provider.read(medium.medium_id, ResourceKey.item("minecraft:t_11"), rem + 1, budget)
+            self.assertEqual(receipt.moved, rem + 1)
+            server.tick()
+            self.assertEqual(sent[-1]["slots"][1], disk_slot_value(disks, tape_id, DISK_STATE_NORMAL))
+        finally:
+            server.stop()
 
 
 # -- 客户端 ----------------------------------------------------------------
@@ -755,6 +874,7 @@ def molang_true(expression, variables):
     """只认生成器写出的那几种形状：`variable.sN OP K` 用 ` && ` 连起来。"""
     ops = {
         ">=": lambda a, b: a >= b,
+        "<": lambda a, b: a < b,
         "==": lambda a, b: a == b,
         "!=": lambda a, b: a != b,
     }
@@ -814,7 +934,7 @@ class TestSlotModelAssets(unittest.TestCase):
 
     def test_each_slot_shows_exactly_the_right_module(self):
         """把每种取值代进渲染控制器：空槽一根都不显示，其余恰好一根，
-        有专属模型的型号显示专属骨骼，其余显示默认模块。"""
+        有专属模型的型号显示专属骨骼，其余显示默认模块；驱动器同时校验正常/黄/红三种状态。"""
         for device_id, (kind, _entity) in DISPLAY_DEVICES.items():
             items = model_items(self.definitions, kind)
             geometry = read_json(self.gen.geometry_file(device_id))["minecraft:geometry"][0]
@@ -824,22 +944,57 @@ class TestSlotModelAssets(unittest.TestCase):
                 rules.update(entry)
             self.assertTrue(set(rules) <= bones, device_id)
             names = set(bone.split("_", 1)[1] for bone in rules)
+            states = DISK_STATES if kind == DISK else (DISK_STATE_NORMAL,)
             for slot in range(slot_count(kind)):
-                for value in range(len(items) + FIRST_MODEL):
-                    variables = {slot_variable(slot): float(value)}
-                    shown = [
-                        bone for bone, expression in rules.items()
-                        if bone.startswith("s%d_" % slot) and molang_true(expression, variables)
-                    ]
-                    if value == EMPTY:
-                        self.assertEqual(shown, [], (device_id, slot))
-                        continue
-                    if value >= FIRST_MODEL:
-                        name = items[value - FIRST_MODEL].split(":", 1)[1]
-                        expected = name if name in names else "default"
-                    else:
-                        expected = "default"
-                    self.assertEqual(shown, ["s%d_%s" % (slot, expected)], (device_id, slot, value))
+                # 空槽
+                shown_empty = [
+                    bone for bone, expression in rules.items()
+                    if bone.startswith("s%d_" % slot)
+                    and molang_true(expression, {slot_variable(slot): float(EMPTY)})
+                ]
+                self.assertEqual(shown_empty, [], (device_id, slot))
+                for state in states:
+                    offset = state * DISK_STATE_STRIDE
+                    suffix = DISK_STATE_SUFFIXES[state]
+                    for base in range(UNKNOWN, len(items) + FIRST_MODEL):
+                        value = base + offset
+                        variables = {slot_variable(slot): float(value)}
+                        shown = [
+                            bone for bone, expression in rules.items()
+                            if bone.startswith("s%d_" % slot) and molang_true(expression, variables)
+                        ]
+                        if base >= FIRST_MODEL:
+                            name = items[base - FIRST_MODEL].split(":", 1)[1]
+                            candidate = name + suffix
+                            expected = candidate if candidate in names else ("default" + suffix)
+                        else:
+                            expected = "default" + suffix
+                        self.assertEqual(
+                            shown,
+                            ["s%d_%s" % (slot, expected)],
+                            (device_id, slot, state, value),
+                        )
+
+    def test_disk_atlas_recolors_led_pixels_only(self):
+        """图集里硬盘的 _warn / _full 切片只替换天蓝指示灯像素，外壳与金色触点保持不变。"""
+        png_mod = _scripts_module("_png")
+        atlas = png_mod.read_png(self.gen.atlas_file())
+        src = png_mod.read_png(os.path.join(self.gen.SOURCE_TEX_DIR, DISK, "default.png"))
+        h = len(src)
+        w = len(src[0])
+        led_coords = set([(1, 0), (4, 6), (4, 7)])
+        for state, expected_bright, expected_dark in (
+            (DISK_STATE_WARN, (255, 210, 63, 255), (143, 103, 20, 255)),
+            (DISK_STATE_FULL, (255, 77, 77, 255), (140, 27, 27, 255)),
+        ):
+            y0 = state * h
+            self.assertEqual(atlas[y0 + 0][1], expected_bright)
+            self.assertEqual(atlas[y0 + 6][4], expected_bright)
+            self.assertEqual(atlas[y0 + 7][4], expected_dark)
+            for y in range(h):
+                for x in range(w):
+                    if (x, y) not in led_coords:
+                        self.assertEqual(atlas[y0 + y][x], src[y][x], (state, x, y))
 
     def test_modules_sit_inside_the_block(self):
         """方块实体模型的原点在方块**角点**：这一格在文件坐标里是 x -16..0、z 0..16
@@ -928,7 +1083,11 @@ class TestSpecificModules(unittest.TestCase):
         modules = self.gen.load_modules(self.definitions)
         self.assertEqual([m.name for m in modules[MEMORY]], ["default", self.name])
         atlas = self.gen.build_atlas(modules)
-        self.assertEqual(len(atlas), sum(m.height for m in modules[DISK] + modules[MEMORY]))
+        expected_height = (
+            sum(m.height * len(DISK_STATES) for m in modules[DISK])
+            + sum(m.height for m in modules[MEMORY])
+        )
+        self.assertEqual(len(atlas), expected_height)
         rules = {}
         for entry in self.gen.build_controllers(self.definitions, modules)[
                 "render_controllers"][self.gen.controller_id(MEMORY_SLOT)]["part_visibility"]:
@@ -946,6 +1105,47 @@ class TestSpecificModules(unittest.TestCase):
         default_uv = bones["s2_default"]["cubes"][0]["uv"]["north"]["uv"]
         special_uv = bones["s2_" + self.name]["cubes"][0]["uv"]["north"]["uv"]
         self.assertEqual(special_uv[1] - default_uv[1], offset - modules[MEMORY][0].v_offset)
+
+    def test_specific_disk_module_generates_all_three_led_states(self):
+        import shutil
+
+        disk_item = model_items(self.definitions, DISK)[3]
+        disk_name = disk_item.split(":", 1)[1]
+        shutil.copy(
+            os.path.join(self.gen.SOURCE_GEO_DIR, DISK, "default.geo.json"),
+            os.path.join(self.gen.SOURCE_GEO_DIR, DISK, disk_name + ".geo.json"),
+        )
+        shutil.copy(
+            os.path.join(self.gen.SOURCE_TEX_DIR, DISK, "default.png"),
+            os.path.join(self.gen.SOURCE_TEX_DIR, DISK, disk_name + ".png"),
+        )
+        modules = self.gen.load_modules(self.definitions)
+        self.assertEqual([m.name for m in modules[DISK]], ["default", disk_name])
+        atlas = self.gen.build_atlas(modules)
+        rules = {}
+        for entry in self.gen.build_controllers(self.definitions, modules)[
+                "render_controllers"][self.gen.controller_id(DRIVER)]["part_visibility"]:
+            rules.update(entry)
+        for state in DISK_STATES:
+            suffix = DISK_STATE_SUFFIXES[state]
+            val_specific = disk_slot_value(model_items(self.definitions, DISK), disk_item, state)
+            val_other = disk_slot_value(
+                model_items(self.definitions, DISK), model_items(self.definitions, DISK)[0], state
+            )
+            shown_specific = [
+                bone for bone, expr in rules.items()
+                if bone.startswith("s0_") and molang_true(expr, {"variable.s0": float(val_specific)})
+            ]
+            shown_other = [
+                bone for bone, expr in rules.items()
+                if bone.startswith("s0_") and molang_true(expr, {"variable.s0": float(val_other)})
+            ]
+            self.assertEqual(shown_specific, ["s0_" + disk_name + suffix], state)
+            self.assertEqual(shown_other, ["s0_default" + suffix], state)
+        geometry = self.gen.build_geometry(DRIVER, DISK, modules, (len(atlas[0]), len(atlas)))
+        bones = dict((b["name"], b) for b in geometry["minecraft:geometry"][0]["bones"])
+        for suffix in ("", "_warn", "_full"):
+            self.assertIn("s0_" + disk_name + suffix, bones)
 
     def test_misnamed_or_oversized_sources_are_rejected(self):
         bad = os.path.join(self.gen.SOURCE_GEO_DIR, MEMORY, "memory_9999.geo.json")

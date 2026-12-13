@@ -56,6 +56,12 @@ from _png import png_bytes, read_png  # noqa: E402
 from endernet.common.definitions import DefinitionSet  # noqa: E402
 from endernet.common.channels.slot_display import (  # noqa: E402
     DISK,
+    DISK_STATES,
+    DISK_STATE_FULL,
+    DISK_STATE_NORMAL,
+    DISK_STATE_STRIDE,
+    DISK_STATE_SUFFIXES,
+    DISK_STATE_WARN,
     DISPLAY_DEVICES,
     FACING_VARIABLE,
     FIRST_MODEL,
@@ -170,16 +176,79 @@ def num(value):
 # -- 读模块源 --------------------------------------------------------------
 
 
+#: 盘片指示灯异常换色表：精确映射 `disk/default.png` 里的天蓝亮/暗两色，
+#: 保持原有明暗对比度；其余高饱和青蓝像素按主色同比例缩放（不碰灰阶机壳与金色触点）。
+DISK_LED_EXACT_MAP = {
+    DISK_STATE_WARN: {
+        (127, 233, 255): (255, 210, 63),   # #7fe9ff -> #ffd23f（亮黄）
+        (29, 90, 114): (143, 103, 20),     # #1d5a72 -> #8f6714（暗黄阴影）
+    },
+    DISK_STATE_FULL: {
+        (127, 233, 255): (255, 77, 77),    # #7fe9ff -> #ff4d4d（亮红）
+        (29, 90, 114): (140, 27, 27),      # #1d5a72 -> #8c1b1b（暗红阴影）
+    },
+}
+DISK_LED_BASE_RGB = {
+    DISK_STATE_WARN: (255, 210, 63),
+    DISK_STATE_FULL: (255, 77, 77),
+}
+
+
+def states_of(kind):
+    """这一种类在图集与骨骼里展开哪些状态。"""
+    return DISK_STATES if kind == DISK else (DISK_STATE_NORMAL,)
+
+
+def recolor_disk_led(pixels, state, label):
+    """把盘片源贴图中的天蓝色指示灯像素替换为目标异常色，返回新像素表。"""
+    if state == DISK_STATE_NORMAL:
+        return [list(row) for row in pixels]
+    exact = DISK_LED_EXACT_MAP[state]
+    base_r, base_g, base_b = DISK_LED_BASE_RGB[state]
+    replaced = 0
+    out = []
+    for row in pixels:
+        new_row = []
+        for r, g, b, a in row:
+            if a > 0 and (r, g, b) in exact:
+                nr, ng, nb = exact[(r, g, b)]
+                new_row.append((nr, ng, nb, a))
+                replaced += 1
+            elif a > 0 and b > r + 40 and g > r + 20:
+                scale = max(r, g, b) / 255.0
+                new_row.append((
+                    min(255, int(round(base_r * scale))),
+                    min(255, int(round(base_g * scale))),
+                    min(255, int(round(base_b * scale))),
+                    a,
+                ))
+                replaced += 1
+            else:
+                new_row.append((r, g, b, a))
+        out.append(new_row)
+    if replaced == 0:
+        raise SlotModelError(
+            "模块 %s 未找到可换色的天蓝指示灯像素（状态 %s）"
+            % (label, DISK_STATE_SUFFIXES[state])
+        )
+    return out
+
+
 class Module(object):
-    def __init__(self, kind, name, cubes, pixels, width, height):
+    def __init__(self, kind, name, cubes, pixels, width, height, state_pixels=None):
         self.kind = kind
         self.name = name
         self.cubes = cubes
         self.pixels = pixels
         self.width = width
         self.height = height
+        #: `state -> 像素表`（硬盘有正常/黄/红三份，内存条只有正常一份）
+        self.state_pixels = (
+            dict(state_pixels) if state_pixels is not None else {DISK_STATE_NORMAL: pixels}
+        )
         #: 在图集里的纵向偏移，`build_atlas` 填
         self.v_offset = 0
+        self.state_v_offsets = {}
 
 
 def read_json(path):
@@ -222,7 +291,25 @@ def load_module(kind, name):
             cubes.append(cube)
     if not cubes:
         raise SlotModelError("模块 %s 没有任何方块" % label)
-    return Module(kind, name, cubes, pixels, width, height)
+    state_pixels = {DISK_STATE_NORMAL: pixels}
+    if kind == DISK:
+        for state in DISK_STATES:
+            if state == DISK_STATE_NORMAL:
+                continue
+            override_path = os.path.join(
+                SOURCE_TEX_DIR, kind, name + DISK_STATE_SUFFIXES[state] + ".png"
+            )
+            if os.path.isfile(override_path):
+                override = read_png(override_path)
+                if (len(override[0]), len(override)) != (width, height):
+                    raise SlotModelError(
+                        "模块 %s 的覆盖贴图 %s 尺寸 %dx%d 与源贴图 %dx%d 不一致"
+                        % (label, rel(override_path), len(override[0]), len(override), width, height)
+                    )
+                state_pixels[state] = override
+            else:
+                state_pixels[state] = recolor_disk_led(pixels, state, label)
+    return Module(kind, name, cubes, pixels, width, height, state_pixels=state_pixels)
 
 
 def module_names(kind, items):
@@ -259,14 +346,17 @@ def load_modules(definitions):
 
 
 def build_atlas(modules):
-    """全部模块贴图从上到下拼成一张。返回像素表，并填好每个模块的 `v_offset`。"""
+    """全部模块贴图从上到下拼成一张。返回像素表，并填好每个模块各状态的 `v_offset`。"""
     ordered = modules[DISK] + modules[MEMORY]
     width = max(module.width for module in ordered)
     rows = []
     for module in ordered:
-        module.v_offset = len(rows)
-        for row in module.pixels:
-            rows.append(list(row) + [(0, 0, 0, 0)] * (width - len(row)))
+        module.state_v_offsets = {}
+        for state in states_of(module.kind):
+            module.state_v_offsets[state] = len(rows)
+            for row in module.state_pixels[state]:
+                rows.append(list(row) + [(0, 0, 0, 0)] * (width - len(row)))
+        module.v_offset = module.state_v_offsets[DISK_STATE_NORMAL]
     return rows
 
 
@@ -306,8 +396,8 @@ def placed_cube(cube, anchor, v_offset):
     return out
 
 
-def bone_name(slot, module_name):
-    return "s%d_%s" % (slot, module_name)
+def bone_name(slot, module_name, state=DISK_STATE_NORMAL):
+    return "s%d_%s%s" % (slot, module_name, DISK_STATE_SUFFIXES[state])
 
 
 def build_geometry(device_id, kind, modules, atlas_size):
@@ -317,15 +407,18 @@ def build_geometry(device_id, kind, modules, atlas_size):
             "%s 有 %d 个锚点，但定义表说它有 %d 个槽" % (device_id, len(anchors), slot_count(kind))
         )
     bones = [{"name": "root", "pivot": list(ROOT_PIVOT)}]
+    states = states_of(kind)
     for slot, block_anchor in enumerate(anchors):
         anchor = entity_anchor(block_anchor)
         for module in modules[kind]:
-            bones.append({
-                "name": bone_name(slot, module.name),
-                "parent": "root",
-                "pivot": [num(value) for value in anchor],
-                "cubes": [placed_cube(cube, anchor, module.v_offset) for cube in module.cubes],
-            })
+            for state in states:
+                v_offset = module.state_v_offsets[state]
+                bones.append({
+                    "name": bone_name(slot, module.name, state),
+                    "parent": "root",
+                    "pivot": [num(value) for value in anchor],
+                    "cubes": [placed_cube(cube, anchor, v_offset) for cube in module.cubes],
+                })
     return {
         "format_version": "1.12.0",
         "minecraft:geometry": [{
@@ -348,12 +441,36 @@ def build_geometry(device_id, kind, modules, atlas_size):
 
 def visibility_rules(kind, modules, items):
     """`[(骨骼名, molang)]`：每槽恰好一根骨骼可见（或都不可见 = 空槽）。"""
+    if kind == DISK and FIRST_MODEL + len(items) > DISK_STATE_STRIDE:
+        raise SlotModelError(
+            "硬盘型号数（%d）超过状态区间宽度 DISK_STATE_STRIDE=%d"
+            % (len(items), DISK_STATE_STRIDE)
+        )
     specific = [
         (module.name, FIRST_MODEL + [short_name(i) for i in items].index(module.name))
         for module in modules[kind]
         if module.name != DEFAULT
     ]
     rules = []
+    if kind == DISK:
+        for slot in range(slot_count(kind)):
+            variable = slot_variable(slot)
+            for state in DISK_STATES:
+                offset = state * DISK_STATE_STRIDE
+                upper = offset + DISK_STATE_STRIDE
+                default = [
+                    "%s >= %d" % (variable, UNKNOWN + offset),
+                    "%s < %d" % (variable, upper),
+                ] + [
+                    "%s != %d" % (variable, value + offset) for _name, value in specific
+                ]
+                rules.append((bone_name(slot, DEFAULT, state), " && ".join(default)))
+                for name, value in specific:
+                    rules.append((
+                        bone_name(slot, name, state),
+                        "%s == %d" % (variable, value + offset),
+                    ))
+        return rules
     for slot in range(slot_count(kind)):
         variable = slot_variable(slot)
         default = ["%s >= %d" % (variable, UNKNOWN)] + [

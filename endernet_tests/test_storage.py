@@ -59,6 +59,7 @@ from endernet.server.storage.medium import (
     DIRECTION_READ,
     DIRECTION_WRITE,
     Medium,
+    MediumIndicator,
     MediumPolicy,
     MediumRecovery,
     TransferBudget,
@@ -2004,6 +2005,77 @@ class TestBootstrapPersistence(unittest.TestCase):
         revived_record = revived.registry.get(key(3))
         revived_state = revived.drivers.get_by_ref(revived_record.ref)
         self.assertEqual(revived_state.slot_of(medium.medium_id), 2)
+
+
+class TestMediumIndicatorState(unittest.TestCase):
+    """介质指示灯异常判定（参考 AE2 CellState）。"""
+
+    def setUp(self):
+        self.definitions = DefinitionSet()
+        self.policy = ample_policy()
+
+    def _put(self, medium, resource_key, count):
+        plan = medium.plan(resource_key, count, DIRECTION_WRITE, FAR_TICK)
+        self.assertTrue(plan.ok, plan)
+        self.assertEqual(medium.commit(plan, FAR_TICK), count)
+
+    def _take(self, medium, resource_key, count):
+        plan = medium.plan(resource_key, count, DIRECTION_READ, FAR_TICK)
+        self.assertTrue(plan.ok, plan)
+        self.assertEqual(medium.commit(plan, FAR_TICK), count)
+
+    def test_types_full_warns_and_capacity_full_turns_red_and_recovers(self):
+        # 小型单面磁带：12 种类，1728 单位物
+        medium = Medium.create("m_ind", TAPE, self.definitions, self.policy)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.NORMAL)
+
+        # 存入 11 种物品（未满种类上限）-> 仍正常
+        for idx in range(11):
+            self._put(medium, ResourceKey.item("minecraft:item_%d" % idx), 1)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.NORMAL)
+
+        # 存入第 12 种物品（种类已满、仍有容量）-> 黄灯（AE2 TYPES_FULL）
+        last_key = ResourceKey.item("minecraft:item_11")
+        self._put(medium, last_key, 1)
+        self.assertEqual(medium.remaining_types(), 0)
+        self.assertGreater(medium.remaining_capacity_units(), 0)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.WARN)
+
+        # 向已有种类追加直至容量耗尽 -> 红灯（AE2 FULL）
+        self._put(medium, last_key, medium.remaining_capacity_units())
+        self.assertEqual(medium.free_micro(), 0)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.FULL)
+
+        # 取出 1 件物品（容量恢复但种类仍满）-> 红回黄
+        self._take(medium, last_key, 1)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.WARN)
+
+        # 取空最后一种物品（释放类型配额）-> 黄回正常天蓝
+        self._take(medium, last_key, medium.count_of(last_key))
+        self.assertEqual(medium.indicator_state(), MediumIndicator.NORMAL)
+
+    def test_fluid_capacity_exhaustion_and_sub_unit_remainder(self):
+        medium = Medium.create("m_fluid", TAPE, self.definitions, self.policy)
+        total_micro = medium.capacity_micro()
+        # 只剩 49 mB（不足 1 单位物，物品已存不进但仍有零星流体空间）-> 黄灯
+        self._put(medium, WATER, total_micro - 49)
+        self.assertEqual(medium.used_types(), 0)
+        self.assertEqual(medium.remaining_capacity_units(), 0)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.WARN)
+
+        # 填满最后 49 mB -> 红灯（即使类型数为 0 也应判定已满）
+        self._put(medium, WATER, 49)
+        self.assertEqual(medium.free_micro(), 0)
+        self.assertEqual(medium.indicator_state(), MediumIndicator.FULL)
+
+    def test_untradeable_medium_is_full_red(self):
+        medium = Medium.create("m_bad", TAPE, self.definitions, self.policy)
+        medium.mark_orphaned("driver removed")
+        self.assertEqual(medium.indicator_state(), MediumIndicator.FULL)
+
+        corrupt = Medium.create("m_corrupt", TAPE, self.definitions, self.policy)
+        corrupt.recovery = MediumRecovery.CORRUPT
+        self.assertEqual(corrupt.indicator_state(), MediumIndicator.FULL)
 
 
 def test_bootstrap_world():

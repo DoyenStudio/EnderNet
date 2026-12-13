@@ -56,34 +56,94 @@
             ],
             "part_visibility": [
                 {
-                    "s0_default": "variable.s0 >= 1"
+                    "s0_default": "variable.s0 >= 1 && variable.s0 < 64"
                 },
                 {
-                    "s1_default": "variable.s1 >= 1"
+                    "s0_default_warn": "variable.s0 >= 65 && variable.s0 < 128"
                 },
                 {
-                    "s2_default": "variable.s2 >= 1"
+                    "s0_default_full": "variable.s0 >= 129 && variable.s0 < 192"
                 },
                 {
-                    "s3_default": "variable.s3 >= 1"
+                    "s1_default": "variable.s1 >= 1 && variable.s1 < 64"
                 },
                 {
-                    "s4_default": "variable.s4 >= 1"
+                    "s1_default_warn": "variable.s1 >= 65 && variable.s1 < 128"
                 },
                 {
-                    "s5_default": "variable.s5 >= 1"
+                    "s1_default_full": "variable.s1 >= 129 && variable.s1 < 192"
                 },
                 {
-                    "s6_default": "variable.s6 >= 1"
+                    "s2_default": "variable.s2 >= 1 && variable.s2 < 64"
                 },
                 {
-                    "s7_default": "variable.s7 >= 1"
+                    "s2_default_warn": "variable.s2 >= 65 && variable.s2 < 128"
                 },
                 {
-                    "s8_default": "variable.s8 >= 1"
+                    "s2_default_full": "variable.s2 >= 129 && variable.s2 < 192"
                 },
                 {
-                    "s9_default": "variable.s9 >= 1"
+                    "s3_default": "variable.s3 >= 1 && variable.s3 < 64"
+                },
+                {
+                    "s3_default_warn": "variable.s3 >= 65 && variable.s3 < 128"
+                },
+                {
+                    "s3_default_full": "variable.s3 >= 129 && variable.s3 < 192"
+                },
+                {
+                    "s4_default": "variable.s4 >= 1 && variable.s4 < 64"
+                },
+                {
+                    "s4_default_warn": "variable.s4 >= 65 && variable.s4 < 128"
+                },
+                {
+                    "s4_default_full": "variable.s4 >= 129 && variable.s4 < 192"
+                },
+                {
+                    "s5_default": "variable.s5 >= 1 && variable.s5 < 64"
+                },
+                {
+                    "s5_default_warn": "variable.s5 >= 65 && variable.s5 < 128"
+                },
+                {
+                    "s5_default_full": "variable.s5 >= 129 && variable.s5 < 192"
+                },
+                {
+                    "s6_default": "variable.s6 >= 1 && variable.s6 < 64"
+                },
+                {
+                    "s6_default_warn": "variable.s6 >= 65 && variable.s6 < 128"
+                },
+                {
+                    "s6_default_full": "variable.s6 >= 129 && variable.s6 < 192"
+                },
+                {
+                    "s7_default": "variable.s7 >= 1 && variable.s7 < 64"
+                },
+                {
+                    "s7_default_warn": "variable.s7 >= 65 && variable.s7 < 128"
+                },
+                {
+                    "s7_default_full": "variable.s7 >= 129 && variable.s7 < 192"
+                },
+                {
+                    "s8_default": "variable.s8 >= 1 && variable.s8 < 64"
+                },
+                {
+                    "s8_default_warn": "variable.s8 >= 65 && variable.s8 < 128"
+                },
+                {
+                    "s8_default_full": "variable.s8 >= 129 && variable.s8 < 192"
+                },
+                {
+                    "s9_default": "variable.s9 >= 1 && variable.s9 < 64"
+                },
+                {
+                    "s9_default_warn": "variable.s9 >= 65 && variable.s9 < 128"
+                },
+                {
+                    "s9_default_full": "variable.s9 >= 129 && variable.s9 < 192"
                 }
             ]
         }
