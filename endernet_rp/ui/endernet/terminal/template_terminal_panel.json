@@ -792,8 +792,13 @@
     },
     "namespace": "endernet_template_terminal_panel",
     "template_input_cell@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_template_input",
         "$item_count_binding": "#EnderNetTemplate.input_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetTemplate.input_hover_text",
         "$item_id_aux_binding": "#EnderNetTemplate.input_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",
@@ -820,8 +825,13 @@
         ]
     },
     "template_outputs_cell@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_template_outputs",
         "$item_count_binding": "#EnderNetTemplate.outputs_item_count",
+        "$item_count_offset": [
+            0,
+            0
+        ],
         "$item_hover_text_binding": "#EnderNetTemplate.outputs_hover_text",
         "$item_id_aux_binding": "#EnderNetTemplate.outputs_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",
@@ -850,8 +860,13 @@
         ]
     },
     "template_result_cell@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_template_result",
         "$item_count_binding": "#EnderNetTemplate.result_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetTemplate.result_hover_text",
         "$item_id_aux_binding": "#EnderNetTemplate.result_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetTemplate.result_pattern_badge",
@@ -878,8 +893,13 @@
         ]
     },
     "template_source_cell@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_template_source",
         "$item_count_binding": "#EnderNetTemplate.source_item_count",
+        "$item_count_offset": [
+            0,
+            0
+        ],
         "$item_hover_text_binding": "#EnderNetTemplate.source_hover_text",
         "$item_id_aux_binding": "#EnderNetTemplate.source_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",

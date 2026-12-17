@@ -2,6 +2,7 @@
 """Desktop slot gestures. Collection indices are resolved before commands queue."""
 import math
 from ..shared.item_count import format_item_count
+from ..shared.resource_display import bucket_fluid
 
 from collections import deque
 
@@ -11,6 +12,7 @@ from .hover import ItemDetails, TerminalHover
 from .touch_input import TouchGesture
 from ....common.protocol import Reason
 from ....common.resources import ResourceKey
+from ....common.channels.fluid_catalog import EMPTY_BUCKET
 
 
 DOUBLE_CLICK_SECONDS = 0.25
@@ -268,6 +270,8 @@ class TerminalInput(object):
                 key, total = entry.key, entry.count()
         elif area == "network" and view.has_item(index):
             row = view.rows[index]
+            if row.key.is_fluid():
+                return None
             key, total = row.key, min(row.stored - row.reserved, view._stack_limit(row.key.name))
         if key is None or total <= 0:
             return None
@@ -504,7 +508,7 @@ class TerminalInput(object):
                 return
             gesture = "quick" if drag["shift"] and button == "left" else button
             if drag["shift"] and button == "right" and area == "network":
-                gesture = "one_out"
+                gesture = "shift_right"
             if drag["space"] and button == "left" and area in ("bag", "network"):
                 self.quick_region(area, index)
             else:
@@ -547,6 +551,8 @@ class TerminalInput(object):
                     self.click(area, slot, "quick")
         elif self.screen.list_view.has_item(index):
             row = self.screen.list_view.rows[index]
+            if row.key.is_fluid():
+                return
             limit = self.screen.list_view._stack_limit(row.key.name)
             for _ in range(min(36, (max(0, row.stored - row.reserved) + limit - 1) // limit)):
                 self.click(area, index, "quick")
@@ -567,6 +573,23 @@ class TerminalInput(object):
                     return True
                 area, index = target
         self.finish(area, index, "left")
+        return True
+
+    def _bucket_click(self, index, key, button, hand):
+        # type: (int, object, str, dict) -> bool
+        fluid = key is not None and key.is_fluid()
+        held = hand["key"]
+        if button in ("right", "shift_right") and held and bucket_fluid(held["name"]):
+            gesture, key = "drain", None
+        elif fluid and button in ("left", "quick") and (not held or held["name"] == EMPTY_BUCKET):
+            gesture = "fill"
+        else:
+            return fluid  # 流体行不进入物品的拆堆、滚轮或放置逻辑。
+        quick = not held and (button == "quick" or self.shift)
+        fields = {"target": "quick" if quick else "cursor", "key": key,
+                  "config": {"gesture": gesture, "revision": hand["revision"]}}
+        self.pending.append((fields, "bucket", index, key))
+        self.dispatch()
         return True
 
     def click(self, area, index, button, count=None):
@@ -591,7 +614,9 @@ class TerminalInput(object):
         if area == "output":
             screen.craft.take_desktop(button, self.shift or button == "quick", self.space, hand)
             return
-        gesture = button
+        if area == "network" and self._bucket_click(index, key, button, hand):
+            return
+        gesture = "one_out" if button == "shift_right" else button
         if self.shift and button == "left":
             gesture = "quick"
         elif self.shift and button == "right" and area == "network":
@@ -705,9 +730,9 @@ class TerminalInput(object):
         fields, area, index, key = self.pending.popleft()
         if area == "drop" and not hand["key"]:
             return self.dispatch()
-        if area != "batch" or fields["config"]["revision"] is None:
+        if area not in ("batch", "bucket") or fields["config"]["revision"] is None:
             fields["config"]["revision"] = hand["revision"]
-        action = {"batch": "slot_batch", "drop": "cursor_drop"}.get(area, "slot_click")
+        action = {"batch": "slot_batch", "drop": "cursor_drop", "bucket": "bucket_transfer"}.get(area, "slot_click")
         request = client.send_command(action, **fields)
         point = input_api().GetFocusPos()
         self.active = (request, area, index, key, hand, point, fields)
@@ -724,6 +749,10 @@ class TerminalInput(object):
         hand = payload.get("cursor")
         if hand and (not client.cursor or hand["revision"] >= client.cursor["revision"]):
             client.cursor = hand
+        if area == "bucket":
+            if result.get("status") != "ok":
+                self.pending.clear()
+            return
         if area == "drop":
             if result.get("status") != "ok":
                 self.pending.clear()

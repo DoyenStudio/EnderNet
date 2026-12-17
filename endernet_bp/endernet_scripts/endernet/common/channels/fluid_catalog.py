@@ -31,3 +31,18 @@ def build_fluid_catalog(registered_ids, item_exists):
         if bucket is not None and item_exists(bucket):
             bucket_fluid_ids[item_id] = bucket
     return sorted(fluid_ids), bucket_fluid_ids
+
+
+BUCKET_MB = 1000
+EMPTY_BUCKET = "minecraft:bucket"
+
+
+class BucketCatalog(object):
+    """与选择器共用注册表；流体身份只允许可由普通桶无损表示的键。"""
+
+    def __init__(self, buckets=None):
+        # type: (object) -> None
+        self.by_item = {"minecraft:water_bucket": "minecraft:water",
+                        "minecraft:lava_bucket": "minecraft:lava"}
+        self.by_item.update(buckets or {})
+        self.by_fluid = dict((fluid, item) for item, fluid in self.by_item.items())

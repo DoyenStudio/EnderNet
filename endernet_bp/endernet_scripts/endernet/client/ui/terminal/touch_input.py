@@ -244,6 +244,8 @@ class TouchGesture(object):
     def _show_drag(self, key, count):
         # type: (object, int) -> None
         """拖动中跟手的图标与数量。"""
+        if key is not None and key.is_fluid():
+            key = None
         state = (key, count if key is not None else 0)
         if state == self.drag_shown:
             return

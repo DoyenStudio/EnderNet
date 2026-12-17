@@ -642,6 +642,8 @@ class TestBindings(PanelFixture):
             (BinderStub.BF_BindInt, "item_id_aux"),
             (BinderStub.BF_BindBool, "selected"),
             (BinderStub.BF_BindString, "item_count"),
+            (BinderStub.BF_BindFloat, "item_count_scale"),
+            (BinderStub.BF_BindFloat, "item_count_y"),
         )
         for flag, name in expected:
             self.assertIn(
@@ -756,7 +758,7 @@ class TestPatternMarkedCounts(PanelFixture):
         self.view.refresh()
         stone = self.names().index("minecraft:stone")
         sand = self.names().index("minecraft:sand")
-        self.assertEqual(self.cell(BinderStub.BF_BindString, "item_count", stone), "1.0M+")
+        self.assertEqual(self.cell(BinderStub.BF_BindString, "item_count", stone), "1M+")
         self.assertEqual(self.cell(BinderStub.BF_BindString, "item_count", sand), "999.9k")
 
     def test_a_pattern_only_row_shows_a_bare_plus(self):
@@ -789,6 +791,192 @@ class TestPatternMarkedCounts(PanelFixture):
         self.cache.tick()
         self.view.refresh()
         self.assertIn("minecraft:sand", self.names(), "零库存的样板行要留在列表里")
+
+
+class TestNetworkFluids(PanelFixture):
+    def setUp(self):
+        super().setUp()
+        self.water = ResourceKey.fluid("minecraft:water")
+        self.snapshot([(self.water, 1500, 100, True), (STONE, 32, 0, False)])
+        self.cache.tick()
+        self.view.refresh()
+        self.index = self.names().index(self.water.name)
+        self.router = self.panel.slot_input
+        self.client.cursor = {"key": None, "count": 0, "revision": 1}
+
+    def desktop(self, button, index=None):
+        from endernet_bp.endernet_scripts.endernet.client.ui.terminal import input as terminal_input
+        self.router.desktop = True
+        with patch.object(terminal_input, "input_api") as api:
+            api.return_value.GetFocusPos.return_value = (0, 0)
+            self.router.click("network", self.index if index is None else index, button)
+
+    def test_icons_hover_and_reused_cells(self):
+        self.assertTrue(self.cell(BinderStub.BF_BindBool, "fluid_visible", self.index))
+        self.assertEqual(self.panel.terminal_item_id_aux(self.index), 0)
+        self.assertEqual(self.panel.terminal_item_count(self.index), "1.5k+")
+        details = self.router.hover.describe(("network", self.index))
+        self.assertEqual(details.decode().splitlines()[1:],
+                         ["§9§oMinecraft", "§r§8已存储：1.5 B", "§8可合成"])
+        self.assertFalse(self.panel.fluid_visible(1 - self.index))
+        self.assertEqual(self.panel.fluid_texture(1 - self.index), "")
+
+    def test_resin_uses_block_texture_with_native_id_and_no_blue_tint(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.shared import fluid_texture
+        fluid_texture.clear_cache()
+        self.addCleanup(fluid_texture.clear_cache)
+        resin = ResourceKey.fluid("skybluetech:liquid_resin")
+        block = types.ModuleType(PREFIX + "tooldelta.api.client.block")
+        block.GetBlockTextures = Mock(return_value={"Up": {"paths": [r"textures\custom\resin.png"]}})
+        with patch.dict(sys.modules, {block.__name__: block}):
+            self.snapshot([(resin, 64660, 0, False)])
+            self.cache.tick()
+            self.view.refresh()
+            self.assertEqual(self.cell(BinderStub.BF_BindString, "fluid_texture", 0),
+                             "textures/custom/resin")
+            self.assertEqual(self.cell(BinderStub.BF_BindColor, "fluid_color", 0), (1., 1., 1., 1.))
+            block.GetBlockTextures.assert_called_once_with(b"skybluetech:liquid_resin")
+
+    def test_resin_keeps_its_baked_texture_when_engine_lookup_fails(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.shared import fluid_texture
+        fluid_texture.clear_cache()
+        self.addCleanup(fluid_texture.clear_cache)
+        resin = ResourceKey.fluid("skybluetech:liquid_resin")
+        with patch.object(fluid_texture, "_get_block_textures", return_value=None):
+            self.snapshot([(resin, 64660, 0, False)])
+            self.cache.tick()
+            self.view.refresh()
+            self.assertEqual(self.panel.fluid_color(0), (1., 1., 1., 1.))
+            self.assertEqual(self.panel.fluid_texture(0),
+                             "textures/fluid/baked/skybluetech.liquid_resin/static")
+
+    def test_fluid_color_binding_always_returns_rgba(self):
+        for index, expected in ((self.index, (0.24, 0.46, 0.90, 1.0)),
+                                (1 - self.index, (1., 1., 1., 1.)),
+                                (-1, (1., 1., 1., 1.))):
+            self.assertEqual(self.cell(BinderStub.BF_BindColor, "fluid_color", index), expected)
+
+    def test_short_item_counts_share_the_fluid_baseline_when_slots_are_reused(self):
+        def count_y(index):
+            # 右下锚点的比例值换算成相对槽底的像素偏移，向下为正。
+            return -18 * self.cell(BinderStub.BF_BindFloat, "item_count_y", index)
+
+        self.assertAlmostEqual(count_y(self.index), -0.4)
+        self.assertEqual(count_y(1 - self.index), 0.0)
+        self.assertEqual(count_y(-1), 0.0)
+        self.delta(removes=[self.water], upserts=[(DIRT, 12, 0, False)])
+        self.cache.tick()
+        self.view.refresh()
+        self.assertEqual(count_y(self.index), 0.0)
+
+    def test_network_quantity_matches_inventory_size_only_for_short_labels(self):
+        for key, amount, pattern, label, expected in (
+                (STONE, 7, False, "7", 1.0),
+                (STONE, 64, False, "64", 1.0),
+                (self.water, 0, True, "+", 1.0),
+                (STONE, 12000, False, "12k", 0.8),
+                (self.water, 400, True, "0.4+", 0.8),
+                (self.water, 160000, False, "160k", 0.8),
+                (STONE, 1400, False, "1.4k", 0.8),
+                (self.water, 75600, False, "75.6k", 0.8),
+                (self.water, 152700, False, "152.7k", 4.0 / 6)):
+            self.snapshot([(key, amount, 0, pattern)])
+            self.cache.tick()
+            self.view.refresh()
+            self.assertEqual(self.panel.terminal_item_count(0), label)
+            self.assertAlmostEqual(self.panel.terminal_item_count_scale(0), expected, msg=label)
+            self.assertAlmostEqual(18 * self.panel.terminal_item_count_y(0), 2 * (1 - expected), msg=label)
+
+    def test_long_item_and_fluid_labels_shrink_together_and_reused_slots_reset(self):
+        def scale(index):
+            return self.cell(BinderStub.BF_BindFloat, "item_count_scale", index)
+
+        self.assertEqual(scale(self.index), 0.8)
+        self.assertEqual(scale(-1), 1.0)
+        self.delta(upserts=[(self.water, 999999, 0, True), (STONE, 999999, 0, True)])
+        self.cache.tick()
+        self.view.refresh()
+        for index in (self.index, 1 - self.index):
+            self.assertEqual(self.panel.terminal_item_count(index), "999.9k+")
+            self.assertAlmostEqual(scale(index), 4.0 / 7)
+            self.assertAlmostEqual(18 * self.panel.terminal_item_count_y(index), 6.0 / 7)
+        self.snapshot([(self.water, 1000, 0, False), (STONE, 64, 0, False)])
+        self.cache.tick()
+        self.view.refresh()
+        self.assertEqual(self.panel.terminal_item_count(self.index), "1k")
+        for index in (self.index, 1 - self.index):
+            self.assertEqual(scale(index), 1.0)
+            self.assertEqual(self.panel.terminal_item_count_y(index), 0.0)
+
+    def test_count_binding_only_reads_cached_text(self):
+        stone = 1 - self.index
+        with patch.object(terminal_panel, "max", wraps=max, create=True) as maximum, \
+                patch.object(terminal_panel, "format_item_count",
+                             wraps=terminal_panel.format_item_count) as formatter:
+            for _ in range(100):
+                self.assertEqual(self.cell(BinderStub.BF_BindString, "item_count", stone), "32")
+                self.assertEqual(self.cell(BinderStub.BF_BindString, "item_count", self.index), "1.5k+")
+            self.assertEqual((maximum.call_count, formatter.call_count), (0, 0))
+
+    def test_empty_click_fill(self):
+        self.desktop("left")
+        cmd = self.take_command()
+        self.assertEqual((cmd["action"], cmd["target"]), ("bucket_transfer", "cursor"))
+        self.assertEqual(cmd["config"], {"gesture": "fill", "revision": 1})
+        self.assertEqual(cmd["key"], self.water.to_dict())
+
+    def test_shift_fill_and_ignore_item_gestures(self):
+        for button in ("right", "one_out", "one_in", "take"):
+            self.desktop(button)
+        self.assertIsNone(self.router._hold_target("left", ("network", self.index)))
+        self.router.quick_region("network", self.index)
+        self.assertFalse(self.commands())
+        self.desktop("quick")
+        self.assertEqual(self.take_command()["target"], "quick")
+
+    def test_right_click_on_other_resource_drains_bucket(self):
+        self.client.cursor.update(key=ResourceKey.item("minecraft:water_bucket").to_dict(), count=1)
+        self.desktop("right", 1 - self.index)
+        cmd = self.take_command()
+        self.assertEqual(cmd["config"]["gesture"], "drain")
+        self.assertIsNone(cmd["key"])
+
+    def test_selected_bucket_fills_in_place(self):
+        self.engine_backpack((9, "minecraft:bucket", 1))
+        self.backpack.select(0)
+        self.view.on_select({"#collection_index": self.index})
+        cmd = self.take_command()
+        self.assertEqual((cmd["slot"], cmd["slot_version"]), (9, 7))
+        self.assertEqual(cmd["config"]["gesture"], "fill")
+
+    def test_selected_water_then_empty_slot(self):
+        self.engine_backpack()
+        self.view.on_select({"#collection_index": self.index})
+        self.view.on_backpack_put(2)
+        cmd = self.take_command()
+        self.assertEqual((cmd["slot"], cmd["target"]), (11, "bag"))
+        self.assertEqual(cmd["config"], {"gesture": "fill", "fingerprint": ""})
+
+    def test_selected_full_bucket_can_drain_or_quick_store_whole(self):
+        self.engine_backpack((9, "minecraft:water_bucket", 1))
+        self.backpack.select(0)
+        self.view.on_select({"#collection_index": 1 - self.index})
+        self.assertEqual(self.take_command()["config"]["gesture"], "drain")
+        self.view.on_quick_store()
+        self.assertEqual(self.take_command()["action"], "inv_quick_move")
+
+    def test_zero_stock_and_middle_click_preview_in_mb(self):
+        with patch.object(terminal_panel, "show_number_set_window") as popup:
+            self.desktop("middle")
+            self.assertEqual(popup.call_args[0][1], 1000)
+            self.snapshot([(self.water, 0, 0, True)])
+            self.cache.tick()
+            self.view.refresh()
+            self.view.on_select({"#collection_index": 0})
+            self.assertEqual(popup.call_count, 2)
+            popup.call_args[0][2](125)
+            cmd = self.take_command()
+            self.assertEqual((cmd["count"], cmd["key"]), (125, self.water.to_dict()))
 
 
 class TestLongPressOrder(PanelFixture):
@@ -3199,10 +3387,12 @@ class TestSearchAndSort(PanelFixture):
         self.bind(BinderStub.BF_EditChanged, "search", {"Text": "   "})
         self.assertEqual(self.bind(BinderStub.BF_BindInt, "count"), 3)
 
-    def test_sort_method_cycles_between_the_two_icons(self):
+    def test_sort_method_cycles_name_count_kind(self):
         self.assertEqual(self.view.sort_field, SORT_NAME)
         self.bind(BinderStub.BF_ButtonClickUp, "sort_method")
         self.assertEqual(self.view.sort_field, SORT_COUNT)
+        self.bind(BinderStub.BF_ButtonClickUp, "sort_method")
+        self.assertEqual(self.view.sort_field, terminal_panel.SORT_KIND)
         self.bind(BinderStub.BF_ButtonClickUp, "sort_method")
         self.assertEqual(self.view.sort_field, SORT_NAME)
 
@@ -3874,12 +4064,13 @@ class TestEngineBindingResolution(unittest.TestCase):
         # 点窗外丢出整叠、丢出一个：两条。触屏拖出按钮后松手的取消相位（背包、快捷栏、网络行）：三条。
         # 原版进度条（长按拿取、拆堆选中、持物耐久）各三条：显示、总量、当前。
         # 样板产物预览：切换按钮、按钮高亮、网络/背包/快捷栏角标共 5 条绑定。
-        expected = (24 + 13 + 1 + 12 + 3 + 2 + 3 + 5 + 3 * len(terminal_panel.PROGRESS_BARS)
-                    + 7 * len(terminal_panel.SLOT_REGIONS))
+        # 网络与订单预览各加流体可见性、纹理、颜色。网络格另有数量字号与纵向偏移。
+        expected = (7 + 24 + 13 + 1 + 12 + 3 + 2 + 3 + 5 + 3 * len(terminal_panel.PROGRESS_BARS)
+                    + 7 * len(terminal_panel.SLOT_REGIONS) + 2)
         if terminal_panel._COLOR_BINDING_FLAG is None:
             expected -= 1
         if order_preview_bindings.COLOR_BINDING_FLAG is None:
-            expected -= 1
+            expected -= 3
         # 少一条的表现是那一格／那一项／那一下点击永远是空的或没反应。
         self.assertEqual(registered, expected)
 
@@ -3910,6 +4101,12 @@ class TestEngineBindingResolution(unittest.TestCase):
             ({"demand": 1000, "allocated": 800, "missing": False}, u"需要制作 200/1000"),
             ({"demand": 1000, "allocated": 0, "missing": True, "shortfall": 600},
              u"缺失 600/1000"),
+            ({"kind": "fluid", "demand": 732, "allocated": 732, "missing": False},
+             u"库存充足 732 mB"),
+            ({"kind": "fluid", "demand": 1000, "allocated": 200, "missing": False},
+             u"需要制作 800/1000 mB"),
+            ({"kind": "fluid", "demand": 1000, "allocated": 0, "missing": True,
+              "shortfall": 600}, u"缺失 600/1000 mB"),
         ]
         # Python 3 的 str 模拟 Python 2 unicode，检查传给 BindString 的字节串。
         with patch.object(order_preview_bindings, "UNICODE_TYPE", str):
@@ -3918,6 +4115,20 @@ class TestEngineBindingResolution(unittest.TestCase):
                 value = panel.order_preview_row_count(0)
                 self.assertIsInstance(value, bytes)
                 self.assertEqual(value.decode("utf-8"), expected)
+
+    def test_fluid_preview_detail_accepts_utf8_and_binds_native_text(self):
+        from unittest.mock import patch
+        panel = self.panel()
+        model = order_preview.OrderPreviewModel()
+        panel.preview = model
+        model.open(ResourceKey.fluid("mod:tree_oil"), 1000)
+        with patch.object(ItemStub, "GetBasicInfo", return_value=types.SimpleNamespace(
+                itemName=u"树油".encode("utf-8"))), patch.object(
+                    order_preview_bindings, "UNICODE_TYPE", str):
+            for detail in (u"原料充足", u"原料充足".encode("utf-8")):
+                model.detail = detail
+                model._settle(None)
+                self.assertEqual(panel.order_preview_detail(), u"树油 1000 mB · 原料充足".encode("utf-8"))
 
     def test_the_runtime_registration_route_cannot_resolve_at_all(self):
         panel = self.panel()
@@ -3934,6 +4145,26 @@ class TestEngineBindingResolution(unittest.TestCase):
 class TestJsonContract(unittest.TestCase):
     """界面 JSON 与上面这些常量的接线。**这里只验名字对得上**，控件画得对不对
     是游戏内实测项。"""
+
+    def test_fluid_icon_uses_a_single_frame_of_the_texture_strip(self):
+        icon = self.windows["fluid_icon"]
+        self.assertEqual(icon.get("uv"), [0, 0])
+        self.assertEqual(icon.get("uv_size"), [16, 16])
+        # 16×624 的树脂图集按整图等比缩放时只剩一条竖线。
+        self.assertEqual(icon["size"], [16, 16])
+        self.assertIs(icon.get("keep_ratio", True), False)
+        self.assertIs(icon.get("fill", False), True)
+        self.assertIs(icon.get("tiled", False), True)
+
+    def test_count_scale_only_binds_on_network_slots(self):
+        slot = self.windows["item_can_be_selected"]
+        label = self.controls(slot)["item_count"]
+        scale = next(b for b in label["bindings"] if b["binding_name_override"] == "#font_scale_factor")
+        self.assertEqual(scale["binding_name"], terminal_panel.BINDING_PREFIX + "item_count_scale")
+        self.assertEqual(scale["binding_collection_name"], "$item_collection_name")
+        self.assertEqual(scale["ignored"], "(not $network_slot)")
+        self.assertFalse(slot["$network_slot|default"])
+        self.assertTrue(self.panel["terminal_slot@endernet_windows.item_can_be_selected"]["$network_slot"])
 
     @classmethod
     def setUpClass(cls):
@@ -4636,13 +4867,24 @@ class TestHoverJsonContract(unittest.TestCase):
             self.assertIn(prefix + "_quick", targets)
         self.assertEqual(wrappers, {})
 
-    def test_count_labels_follow_vanilla(self):
-        """格子数量照 `common.stack_count_label`，持物数量照 `inventory_selected_stack_size_text`。"""
+    def test_network_and_template_counts_are_raised_and_inventory_keeps_vanilla_offsets(self):
         with open(os.path.join(REPO_UI, "common", "windows.json"), encoding="utf-8") as handle:
             slot = json.load(handle)["item_can_be_selected"]
         label = [entry["item_count"] for entry in slot["controls"] if "item_count" in entry][0]
         self.assertNotIn("font_scale_factor", label)
-        self.assertEqual((label["anchor_to"], label["offset"], label["shadow"]), ("bottom_right", [0, 1], True))
+        self.assertEqual((label["anchor_to"], label["offset"], label["shadow"]),
+                         ("bottom_right", "$item_count_offset", True))
+        self.assertEqual(slot["$item_count_offset|default"], [0, 1])
+        offset = next(b for b in label["bindings"] if b["binding_name_override"] == "#anchored_offset_value_y")
+        self.assertEqual(offset["binding_name"], terminal_panel.BINDING_PREFIX + "item_count_y")
+        self.assertEqual(offset["binding_collection_name"], "$item_collection_name")
+        self.assertEqual(label["use_anchored_offset"], "$network_slot")
+        self.assertEqual(offset["ignored"], "(not $network_slot)")
+        for name, wrapper in self.wrappers().items():
+            network = name == "#EnderNetTerminal.network_hover_text"
+            recipe = name in ("#EnderNetTemplate.source_hover_text", "#EnderNetTemplate.outputs_hover_text")
+            self.assertIs(wrapper["$network_slot"], network, name)
+            self.assertEqual(wrapper["$item_count_offset"], [0, 0 if network or recipe else 1], name)
         self.assertEqual(slot["size"], [18.0, 18.0])
         with open(os.path.join(REPO_UI, "common", "container_common.json"), encoding="utf-8") as handle:
             host = json.load(handle)["cursor_host"]

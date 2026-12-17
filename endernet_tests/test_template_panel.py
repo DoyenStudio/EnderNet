@@ -327,24 +327,32 @@ class TestCellAccessors(TemplateFixture):
         self.assertEqual("", self.view.count_text(SURFACE_SOURCE, 0))
         self.assertEqual("12", self.view.count_text(SURFACE_SOURCE, 1))
 
-    def test_fluid_cells_render_block_icon_and_millibucket_counts_without_hiding_one(self):
+    def test_fluid_cells_render_block_icons_and_compact_terminal_counts(self):
         lubricant = ResourceKey.fluid("skybluetech:lubricant")
         water = ResourceKey.fluid("minecraft:water")
         hydrogen = ResourceKey.fluid("skybluetech:hydrogen")
         self.state(
             mode=MODE_FACTORY,
-            source=((0, lubricant, 1), (1, lubricant, 10), (2, water, 1000)),
-            outputs=((0, hydrogen, 500),),
+            source=((0, lubricant, 1), (1, lubricant, 100), (2, water, 12000)),
+            outputs=((0, hydrogen, 12100),),
         )
         self.assertEqual("fluid", self.view.cell(SURFACE_SOURCE, 0)["kind"])
         self.assertEqual(stack_size.id_aux("skybluetech:lubricant", 0),
                          self.view.id_aux(SURFACE_SOURCE, 0))
-        self.assertEqual("1", self.view.count_text(SURFACE_SOURCE, 0))
-        self.assertEqual("10", self.view.count_text(SURFACE_SOURCE, 1))
-        self.assertEqual("1.0k", self.view.count_text(SURFACE_SOURCE, 2))
-        self.assertEqual("500", self.view.count_text(SURFACE_OUTPUTS, 0))
+        self.assertEqual("<0.1", self.view.count_text(SURFACE_SOURCE, 0))
+        self.assertEqual("0.1", self.view.count_text(SURFACE_SOURCE, 1))
+        self.assertEqual("12k", self.view.count_text(SURFACE_SOURCE, 2))
+        self.assertEqual("12.1k", self.view.count_text(SURFACE_OUTPUTS, 0))
         self.assertEqual(stack_size.id_aux("skybluetech:hydrogen", 0),
                          self.view.id_aux(SURFACE_OUTPUTS, 0))
+
+    def test_item_and_fluid_counts_share_compact_units_in_both_recipe_grids(self):
+        water = ResourceKey.fluid("minecraft:water")
+        for revision, key in ((1, water), (2, STONE)):
+            self.state(mode=MODE_FACTORY, revision=revision,
+                       source=((0, key, 12000),), outputs=((0, key, 12100),))
+            self.assertEqual(self.cell(SURFACE_SOURCE, "item_count", 0), "12k")
+            self.assertEqual(self.cell(SURFACE_OUTPUTS, "item_count", 0), "12.1k")
 
     def test_a_byte_string_name_from_the_wire_still_draws(self):
         """**过线回来的名字是字节串，不是 unicode。**

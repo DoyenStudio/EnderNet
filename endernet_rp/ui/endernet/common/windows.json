@@ -752,9 +752,14 @@
         ]
     },
     "item_can_be_selected": {
+        "$network_slot|default": false,
         "type": "panel",
         "$item_collection_name|default": "endernet_item_list",
         "$item_count_binding|default": "#EnderNetItemList.item_count",
+        "$item_count_offset|default": [
+            0,
+            1
+        ],
         "$item_hover_text_binding|default": "#EnderNetItemList.hover_text",
         "$item_id_aux_binding|default": "#EnderNetItemList.item_id_aux",
         "$item_pattern_badge_binding|default": "#EnderNetPatternPreview.none",
@@ -788,6 +793,16 @@
                 "bg": {
                     "type": "image",
                     "texture": "textures/endernet/ui/container_item_slot_background"
+                }
+            },
+            {
+                "fluid@endernet_windows.fluid_icon": {
+                    "ignored": "(not $network_slot)",
+                    "layer": 2,
+                    "$fluid_collection": "terminal_slots",
+                    "$fluid_visible": "#EnderNetTerminal.fluid_visible",
+                    "$fluid_texture": "#EnderNetTerminal.fluid_texture",
+                    "$fluid_color": "#EnderNetTerminal.fluid_color"
                 }
             },
             {
@@ -974,10 +989,11 @@
                     "type": "label",
                     "anchor_from": "bottom_right",
                     "anchor_to": "bottom_right",
-                    "offset": [
-                        0,
-                        1
-                    ],
+                    "offset": "$item_count_offset",
+                    "use_anchored_offset": "$network_slot",
+                    "property_bag": {
+                        "#anchored_offset_value_y": 0.0
+                    },
                     "layer": 3,
                     "font_type": "default",
                     "shadow": true,
@@ -990,6 +1006,22 @@
                             "binding_condition": "always_when_visible",
                             "binding_type": "collection",
                             "binding_name": "$item_count_binding"
+                        },
+                        {
+                            "ignored": "(not $network_slot)",
+                            "binding_name_override": "#font_scale_factor",
+                            "binding_collection_name": "$item_collection_name",
+                            "binding_condition": "always_when_visible",
+                            "binding_type": "collection",
+                            "binding_name": "#EnderNetTerminal.item_count_scale"
+                        },
+                        {
+                            "ignored": "(not $network_slot)",
+                            "binding_name_override": "#anchored_offset_value_y",
+                            "binding_collection_name": "$item_collection_name",
+                            "binding_condition": "always_when_visible",
+                            "binding_type": "collection",
+                            "binding_name": "#EnderNetTerminal.item_count_y"
                         }
                     ]
                 }
@@ -2281,6 +2313,25 @@
             }
         ],
         "controls": [
+            {
+                "fluid@endernet_windows.fluid_icon": {
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        2.0,
+                        0.0
+                    ],
+                    "size": [
+                        16.0,
+                        16.0
+                    ],
+                    "layer": 1,
+                    "$fluid_collection": "order_preview_src_items",
+                    "$fluid_visible": "#EnderNetPreview.fluid_visible",
+                    "$fluid_texture": "#EnderNetPreview.fluid_texture",
+                    "$fluid_color": "#EnderNetPreview.fluid_color"
+                }
+            },
             {
                 "item_renderer": {
                     "type": "custom",

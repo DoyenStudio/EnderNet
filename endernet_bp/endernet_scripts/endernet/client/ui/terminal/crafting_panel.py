@@ -365,6 +365,8 @@ class CraftingView(object):
         ids = []
         seen = set()
         for row in rows:
+            if row.key.is_fluid():
+                continue
             name = row.key.name
             if name not in seen:
                 seen.add(name)
@@ -456,7 +458,8 @@ class CraftingView(object):
                 self.move_grid(index, "bag", bag.selected, True, bag.entry(bag.selected).key)
         elif view is not None and view.cache.model.selected_key() is not None:
             key = view.cache.model.selected_key()
-            self.move_grid(index, "network", -1, True, key)
+            if key.is_item():
+                self.move_grid(index, "network", -1, True, key)
         elif self.has_cell(index):
             self.selected_grid = index
 

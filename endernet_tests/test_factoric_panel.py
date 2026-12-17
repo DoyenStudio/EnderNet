@@ -726,6 +726,9 @@ class TestJsonContract(unittest.TestCase):
         `bindings` 条目——只看前者会把它当成「声明了却没人用」）。"""
         names = set()
         for node in self.all_nodes():
+            for field in ("$fluid_visible", "$fluid_texture", "$fluid_color"):
+                if field in node:
+                    names.add(node[field])
             for binding in node.get("bindings", ()):
                 name = binding.get("binding_name")
                 if isinstance(name, str):

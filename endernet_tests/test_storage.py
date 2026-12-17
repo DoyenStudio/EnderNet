@@ -847,17 +847,9 @@ class TestTransfers(Fixture):
 
 
 class TestItemViewMarking(Fixture):
-    """脏标记只收物品：流体不得推进物品视图版本。
+    """物品与流体共用发布窗口。"""
 
-    `dirty_items` 的契约是「待发布的**物品**键」，而介质里同时装物品与流体
-    （`stored_view()` 返回全部条目）。若不在这里挡一道，一次纯流体提交就会
-    推进 `publish_version`，客户端于是收到一批它根本不显示的键。
-
-    这**不是**「库存索引不含流体」——正相反，索引必须含流体，额度、预留与
-    `audit()` 都建立在全量之上。两类断言因此必须分开写。
-    """
-
-    def test_fluid_only_commit_does_not_advance_publish_version(self):
+    def test_fluid_commit_advances_version_when_taken(self):
         self.new_medium()
         tick = self.seed(STONE, 1, tick=10)
         self.service.take_dirty_keys()  # 清空并推进到基线
@@ -873,9 +865,10 @@ class TestItemViewMarking(Fixture):
             index_version,
             "流体提交仍是存储提交，交易验证必须看得见它——两个版本分工不同",
         )
-        self.assertFalse(self.service.has_dirty_items())
-        self.assertEqual(self.service.take_dirty_keys(), ())
-        self.assertEqual(self.service.publish_version, version, "物品视图版本不动")
+        self.assertTrue(self.service.has_dirty_items())
+        self.assertEqual(self.service.publish_version, version)
+        self.assertEqual(self.service.take_dirty_keys(), (WATER,))
+        self.assertEqual(self.service.publish_version, version + 1)
 
     def test_item_commit_advances_publish_version_only_when_taken(self):
         """推进属于发布窗口，不属于提交本身。"""
@@ -889,24 +882,15 @@ class TestItemViewMarking(Fixture):
         self.service.take_dirty_keys()
         self.assertEqual(self.service.publish_version, before + 1)
 
-    def test_iter_item_records_matches_keys_order_and_excludes_fluids(self):
+    def test_iter_item_records_matches_keys_order_and_includes_fluids(self):
         self.new_medium()
         tick = self.seed(STONE, 1, tick=10)
         tick = self.seed(DIRT, 1, tick=tick)
         self.service.commit_insert("fluid:1", WATER, 2, now_tick=tick)
 
         records = self.service.keys()
-        self.assertIn(WATER, records, "流体确实在索引里，只是不进物品视图")
-
-        view_keys = [key for key, _, _ in self.service.iter_item_records()]
-        self.assertEqual(
-            view_keys,
-            [key for key in records if key.is_item()],
-            "与 keys() 的相对顺序一致",
-        )
-        self.assertEqual(view_keys, [DIRT, STONE], "canonical 序（dirt 在 stone 前）")
-        for _, stored, reserved in self.service.iter_item_records():
-            self.assertEqual((stored, reserved), (1, 0))
+        self.assertEqual(tuple(row[0] for row in self.service.iter_item_records()), records)
+        self.assertEqual(self.service.iter_item_records(), ((WATER, 2, 0), (DIRT, 1, 0), (STONE, 1, 0)))
 
     def test_iter_item_records_is_immutable_and_does_not_leak_the_index(self):
         """窗口冻结的快照必须是不可变的——发布期间还会有提交落进来。"""

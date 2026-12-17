@@ -9,8 +9,7 @@ import 引擎，因此这里喂几次 `tick()`、看发出了什么包就够了�
 1. **版本只由发布窗口推进**，而窗口只在「有订阅者 + 有脏物品键」时才开。
    因此 `publish_version` 与「客户端手里应该是哪个版本」是同一件事，
    每一次断言都对着它；
-2. **物视图只含物品**（流体在索引里但不在此视图），快照与增量都不该出现
-   流体键；
+2. 物品与流体通过同一个快照与增量发布；
 3. **收包按会话描述解码**，而不是拿服务端对象直接比对——`resource_ref`
    是会话内的序号，绕过编解码就等于把「线上到底发了什么」这一层跳过去了。
 
@@ -613,8 +612,7 @@ class TestPublishWindow(Fixture):
         self.assertEqual(sent, set([STONE, DIRT, SAND]))
         self.assertEqual(session.item_view_version, packets[-1].new_version)
 
-    def test_the_snapshot_and_the_delta_both_leave_fluids_out(self):
-        """流体在索引里，但物品视图不含它——快照与增量都不该出现流体键。"""
+    def test_snapshot_and_delta_include_fluids(self):
         self.stand.seed(WATER, 3)
         self.stand.seed(STONE, 2)
         session, _ = self.open_view()
@@ -625,15 +623,14 @@ class TestPublishWindow(Fixture):
             for envelope in self.of_kind(MSG_SNAPSHOT_CHUNK)
             for item in envelope.message.items
         ]
-        self.assertEqual(records, [(STONE, 2, 0, False)], "快照只含物品")
+        self.assertCountEqual(records, [(STONE, 2, 0, False), (WATER, 3, 0, False)])
         self.assertIn(WATER, self.service.keys(), "流体确实在索引里")
 
         self.port.sent = []
         self.stand.seed(WATER, 4)
         self.hub.tick()
-        self.assertEqual(
-            self.of_kind(MSG_ITEM_DELTA), [], "纯流体提交不产生物品增量"
-        )
+        delta, = self.of_kind(MSG_ITEM_DELTA)
+        self.assertEqual(list(delta.message.upserts), [(WATER, 7, 0, False)])
 
     def test_an_ack_clears_the_backlog_of_that_transfer(self):
         """确认按传输记账：确认到位后积压归零，而不是一路堆到上限。"""
@@ -710,7 +707,7 @@ class TestTransferLimits(Fixture):
         self.hub.tick()  # 第二片 + 第一批暂存（到上限，还不算溢出）
         self.assertEqual(len(self.of_kind(MSG_SNAPSHOT_CHUNK)), 2)
         self.assertEqual(self.resync_codes(), [])
-        self.stand.seed(COBBLE, 1)  # **物品**：纯流体提交不产生物品增量
+        self.stand.seed(COBBLE, 1)
         self.hub.tick()  # 第三片 + 第二批暂存 -> 溢出
 
         self.assertEqual(

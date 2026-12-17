@@ -66,8 +66,7 @@ class NetworkItemProjection(object):
         #: `() -> int | None`：样板内容的修订号。**可为 `None`**，那时每轮
         #: 都重算产物集合——退化方向是「多算几次」，不是「错过一次改动」。
         self._products_revision = products_revision
-        #: 本网络的样板产物键集合。**只含物品键**（契约第 1 节：暂不扩展
-        #: 网络列表的流体显示）。
+        #: 本网络的样板产物键集合，物品与流体共用。
         self._marks = frozenset()
         #: 上次算 `_marks` 时的依据 `(修订号, 成员签名)`。任一变即重算。
         self._signature = None
@@ -170,7 +169,7 @@ class NetworkItemProjection(object):
         # type: () -> tuple
         """整份显示行的冻结快照，canonical 序。
 
-        库存那一半来自存储服务（**只含物品键**，流体不进物品视图），
+        库存那一半来自存储服务，
         样板那一半补上零库存的行。两半合起来正是契约第 1 节的「并集」。
 
         与 `read_items` 一样**先自查一次**：快照那条路未必紧跟在一次
@@ -259,13 +258,7 @@ class NetworkItemProjection(object):
 
     def _scan_products(self, signature):
         # type: (tuple) -> frozenset
-        """本网络的样板产物集合。流体剔除，契约第 1 节。"""
-        members = frozenset(signature)
-        out = set()
-        for key in self._products_of(members):
-            if key.is_item():
-                out.add(key)
-        return frozenset(out)
+        return frozenset(self._products_of(frozenset(signature)))
 
     # -- 诊断 ----------------------------------------------------------
 

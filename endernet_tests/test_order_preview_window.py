@@ -75,6 +75,20 @@ class ModelCase(unittest.TestCase):
 
 
 class TestStages(ModelCase):
+    def test_fluid_target_and_ingredient_use_native_units(self):
+        from endernet.common.resources import ResourceKey
+        target = ResourceKey.fluid("mod:brine")
+        self.model.open(target, 125)
+        self.model.apply_state(state(status="complete", count=125, row_count=1, packet_count=1,
+                                     target={"canonical": target.canonical(), "kind": "fluid",
+                                             "name": target.name, "aux": 0}))
+        self.model.apply_chunk(chunk([dict(row("minecraft:water", missing=True, demand=250),
+                                           kind="fluid")]))
+        self.assertIn("125 mB", self.model.detail)
+        self.assertIn("250/250 mB", self.model.count_text(0))
+        self.assertTrue(self.model.row_of(0)["fluid_icon"])
+
+
     def test_open_shows_loading_before_anything_arrives(self):
         """**先显示 loading 再发请求**：等服务端回话才显示会让玩家先看到
         一个空窗口（契约第 3 节）。"""
@@ -217,6 +231,23 @@ class TestRowText(ModelCase):
         self.model.rows = (row(STONE, allocated=800, planned=204, demand=1000),)
         self.assertEqual(self.model.count_text(0), u"需要制作 200/1000")
         self.assertEqual(self.model.row_color(0), order_preview.COLOR_CRAFTING)
+
+    def test_fluid_counts_when_engine_render_callback_rejects_max(self):
+        from unittest.mock import patch
+        oil = dict(row("skybluetech:tree_oil", planned=300, demand=300), kind="fluid")
+        self.model.rows = (
+            oil,
+            dict(oil, missing=True, shortfall=120),
+            dict(oil, missing=True, allocated=100),
+            dict(oil, missing=True, allocated=350),
+        )
+        # 游戏渲染回调中 max(0, 300) 会抛 TypeError，直接调用模型时却正常。
+        error = TypeError("bad argument type for built-in operation")
+        with patch.object(order_preview, "max", side_effect=error, create=True):
+            self.assertEqual(self.model.count_text(0), u"需要制作 300/300 mB")
+            self.assertEqual(self.model.count_text(1), u"缺失 120/300 mB")
+            self.assertEqual(self.model.count_text(2), u"缺失 200/300 mB")
+            self.assertEqual(self.model.count_text(3), u"缺失 0/300 mB")
 
     def test_missing_uses_achievable_shortfall_even_with_planned_output(self):
         item = row(STONE, missing=True, allocated=200, planned=800, demand=1000)

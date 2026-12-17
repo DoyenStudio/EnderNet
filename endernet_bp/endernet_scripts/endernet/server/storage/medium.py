@@ -786,6 +786,10 @@ class Medium(object):
             True, "", key, DIRECTION_READ, count, accepted, accepted * unit
         )
 
+    def can_read_after(self, spent, needed, now_tick):
+        # type: (int, int, int) -> bool
+        return self._available_items(DIRECTION_READ, 1, now_tick) >= spent + needed
+
     def _available_items(self, direction, unit, now_tick):
         # type: (str, int, int) -> int
         """该方向当前额度能换几件该资源。"""

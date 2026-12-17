@@ -6,7 +6,12 @@ its collection binding asks `TerminalHover.text` for the hovered cell only.
 On touch the same text goes to the bottom bubble (`ItemDetails`), as vanilla Pocket does.
 """
 from ..shared import slot_layout, stack_size
+from ..shared.item_count import ITEM_COMPACT_THRESHOLD
+from ..shared.resource_display import bucket_fluid
+from ....common.channels.fluid_catalog import BUCKET_MB
 from ....common.resources import KIND_FLUID, ResourceKey
+
+_MOD_NAMES = {"minecraft": u"Minecraft", "skybluetech": u"蔚蓝科技", "endernet": u"EnderNet"}
 
 #: 提示文本按物品身份缓存，最多这么多种。
 CACHE_LIMIT = 256
@@ -22,6 +27,16 @@ DETAILS_FADE_SECONDS = 2.0
 def native_text(value):
     # type: (object) -> str
     return value.encode("utf-8") if not isinstance(value, bytes) else value
+
+
+def _bucket_amount(stored):
+    # type: (int) -> str
+    """整数换算保留每一 mB。"""
+    whole, remainder = divmod(stored, BUCKET_MB)
+    amount = format(whole, ",d")
+    if remainder:
+        amount += (".%03d" % remainder).rstrip("0")
+    return amount + " B"
 
 
 def formatted_hover(key):
@@ -85,6 +100,8 @@ class TerminalHover(object):
         self.screen = screen
         self.router = router
         self.cache = {}
+        self._network_state = None
+        self._network_text = b""
 
     def base_text(self, key):
         # type: (ResourceKey) -> bytes
@@ -99,13 +116,52 @@ class TerminalHover(object):
             self.cache[key] = text
         return text
 
+    def _network_details(self, key, name, stored, craftable):
+        # type: (ResourceKey, object, int, bool) -> bytes
+        """按 AE2 的顺序在资源自身提示后显示完整库存及合成状态。"""
+        if key.is_fluid():
+            namespace = key.name.partition(":")[0]
+            mod = _MOD_NAMES.get(namespace, namespace)
+            text = native_text(u"%s\n§9§o%s" % (name, mod))
+            amount = _bucket_amount(stored)
+        else:
+            text = self.base_text(key)
+            # AE2 的三位数字槽从千位起缩写；耐久条也可能遮住小数量。
+            show_amount = stored >= ITEM_COMPACT_THRESHOLD or stack_size.durability(key)[0]
+            amount = format(stored, ",d") if show_amount else None
+        lines = []
+        if amount is not None:
+            lines.append(u"已存储：%s" % amount)
+        if craftable and stored > 0:
+            lines.append(u"可合成")
+        if lines:
+            text += native_text(u"\n§r§8" + u"\n§8".join(lines))
+        return text
+
     def text(self, target):
         # type: (tuple) -> bytes
-        """被悬停那一格的提示；触屏、拖拽分配、模态窗与空格都不显示。"""
+        """键鼠悬停提示。手持满桶时，网络格改为提示两种存入方式。"""
         router = self.router
         if (not router.desktop or router.drag or router.settling_drag
                 or self.screen.list_view is None or self.screen.top_modal()):
             return b""
+        if target[0] == "network" and router.cursor_key is not None:
+            held = router.cursor_key
+            fluid = bucket_fluid(held.name)
+            if not fluid:
+                return b""
+            state = (held, fluid)
+            if state != self._network_state:
+                bucket_name = self.base_text(held).split(b"\n", 1)[0]
+                # 原生提示会给普通物品名加白色前缀，存入动作的两个名称统一用灰色。
+                white = native_text(u"§f")
+                if bucket_name.startswith(white):
+                    bucket_name = bucket_name[len(white):]
+                self._network_text = (native_text(u"§8左键点击：存入 §7") + bucket_name
+                                      + native_text(u"\n§r§8右键点击：存入 §7")
+                                      + native_text(stack_size.display_name(fluid)))
+                self._network_state = state
+            return self._network_text
         return self.describe(target)
 
     def describe(self, target):
@@ -116,10 +172,17 @@ class TerminalHover(object):
         key, craftable, fluid_volume = _hovered_cell(self.screen, target)
         if key is None:
             return b""
+        if target[0] == "network":
+            row = self.screen.list_view.rows[target[1]]
+            state = (key, row.name, row.stored, craftable)
+            if state != self._network_state:
+                self._network_text = self._network_details(*state)
+                self._network_state = state
+            return self._network_text
         text = self.base_text(key)
         if fluid_volume:
             text += native_text(u"\n§7%d mB" % fluid_volume)
-        return text + native_text(u"\n§e[可制造]") if craftable else text
+        return text
 
 
 class ItemDetails(object):

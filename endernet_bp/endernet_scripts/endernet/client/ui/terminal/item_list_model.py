@@ -36,6 +36,8 @@
 11.md 第 119 行：客户端**不能**拿 UI 发布版本当交易的预期版本。
 """
 
+from ..shared.resource_display import count_label, fluid_icon
+from ..shared.stack_size import display_name
 from ....common.protocol import require_count
 from ....common.resources import ResourceKey
 
@@ -102,6 +104,8 @@ class ItemEntry(object):
         "stored",
         "reserved",
         "has_pattern",
+        "fluid_icon",
+        "count_label",
         "sort_name_key",
         "search_text",
     )
@@ -111,6 +115,8 @@ class ItemEntry(object):
         self.key = key
         self.name = name
         self.kind = key.kind
+        self.fluid_icon = fluid_icon(key.name) if key.is_fluid() else None
+        self.count_label = ""
         self.stored = 0
         self.reserved = 0
         #: 本网络有没有做得出这个物品的样板（契约第 1 节）。**是显示来源，
@@ -130,6 +136,14 @@ class ItemEntry(object):
             self.search_text = name.lower()
         else:
             self.search_text = ("%s %s" % (name, key.name)).lower()
+
+    def update(self, stored, reserved, has_pattern):
+        # type: (int, int, bool) -> None
+        self.stored = stored
+        self.reserved = reserved
+        self.has_pattern = bool(has_pattern)
+        # 快照与增量都经过这里，逐帧数量绑定只读取已生成的文本。
+        self.count_label = count_label(stored, reserved, self.has_pattern, self.fluid_icon is not None)
 
     def __repr__(self):
         # type: () -> str
@@ -452,9 +466,7 @@ class ItemListModel(object):
             self._entries[key] = entry
             # 新键要插进去：任何排序下顺序都会变。
             self._order_dirty = True
-        entry.stored = stored
-        entry.reserved = reserved
-        entry.has_pattern = bool(has_pattern)
+        entry.update(stored, reserved, has_pattern)
         if not fresh and self._sort == SORT_COUNT and self._order is not None:
             # 数量排序下改量会换位置。**只置位不重排**：批次结束时算一次。
             self._order_dirty = True
@@ -537,9 +549,7 @@ class ItemListModel(object):
             if key in entries:
                 raise ValueError("快照里出现重复资源键：%s" % (key.canonical(),))
             entry = self._entry_for(key)
-            entry.stored = stored
-            entry.reserved = reserved
-            entry.has_pattern = bool(has_pattern)
+            entry.update(stored, reserved, has_pattern)
             entries[key] = entry
 
         # 换掉之前先记下「刚才看得见的是哪些」：`removed_keys` 只能从这里来，
@@ -704,16 +714,14 @@ class ItemListModel(object):
 
     def _require_key(self, key):
         # type: (object) -> None
-        """只收物品键。流体出现在物品视图里是**发布端**的问题，
-        在这里静默跳过会把那个缺陷藏到玩家看见为止。"""
         if not isinstance(key, ResourceKey):
             raise TypeError("列表身份必须是 ResourceKey，得到 %r" % (key,))
-        if not key.is_item():
-            raise ValueError("物品视图不接受非物品键：%s" % (key.canonical(),))
 
     def _entry_for(self, key):
         # type: (ResourceKey) -> ItemEntry
         name = key.name if self._name_of is None else _text(self._name_of(key))
+        if key.is_fluid() and self._name_of is None:
+            name = _text(display_name(key.name))
         return ItemEntry(key, name)
 
     def _remember(self, key, bucket):

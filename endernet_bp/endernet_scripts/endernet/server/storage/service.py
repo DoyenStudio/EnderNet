@@ -17,12 +17,7 @@
 名字不改：`item_totals[key] = [stored, reserved]`、`item_sources[key]`、
 `mounted[medium_id]`、`dirty_items`。
 
-**索引是全量的，物品视图是它的投影——两者不要混为一谈。** 介质里同时装物品
-与流体，`item_totals` / `item_sources` / 额度与预留都建立在**全量**之上，
-`rebuild_index()` 与 `audit()` 也按全量校验，因此它们含流体键。而
-`dirty_items` 与 `take_dirty_keys()`/`publish_version` 服务的**物品视图**
-（终端首版不显示流体，`11. 终端与客户端同步.md`）——凡改动索引的地方
-一律经 `_mark_dirty()` 落标记，它会把流体挡在外面。详见 `_mark_dirty`。
+物品与流体共用库存索引、脏键集合及终端发布版本。
 """
 
 from ...common.protocol import (
@@ -224,6 +219,7 @@ class StorageService(NetworkService):
         templates=None,
         template_policy=None,
         template_recipes=None,
+        bucket_catalog=None,
     ):
         # type: (object, object, object, object, object, object, object, object,
         #        object, object, object, object, object, object, object) -> None
@@ -250,6 +246,7 @@ class StorageService(NetworkService):
         #: 背包提供者（06-09）。生产实现是 `adapters/containers/engine.py`
         #: 的 `EngineInventoryProvider`，离线测试注入替身。
         self.inventories = inventories
+        self.bucket_catalog = bucket_catalog
         #: 终端交互用例（背包、槽位、光标、合成格、样板终端）与它们的状态。
         #: 命令仍从本服务的 `handle` 进来，按动作表分派过去。
         self.terminal = TerminalActions(
@@ -278,7 +275,7 @@ class StorageService(NetworkService):
         self._available_by_id = {}
         #: `ResourceKey -> set(medium_id)`
         self.item_sources = {}
-        #: 待发布的**物品**键（流体不入表）。同一窗口内去重。
+        #: 待发布的资源键。同一窗口内去重。
         #: 只经 `_mark_dirty()` 写入，别处不要直接 add。
         self.dirty_items = set()
         #: `medium_id -> MountRecord`
@@ -900,18 +897,7 @@ class StorageService(NetworkService):
 
     def _mark_dirty(self, key):
         # type: (ResourceKey) -> None
-        """脏标记的**唯一入口**：只有物品进物品视图。
-
-        介质里同时装物品与流体（`Medium.stored_view()` 返回全部条目），
-        但终端首版不显示流体，而 `take_dirty_keys()` 一旦非空就会推进
-        `publish_version`——若不在这里挡一道，**一次纯流体提交也会推进
-        物品视图版本**，客户端于是收到一批它根本不显示的键。
-
-        流体将来会有自己的 `view_kind`，到那时按视图分别维护脏集合，
-        而不是把流体塞进物品的这一个。
-        """
-        if key.is_item():
-            self.dirty_items.add(key)
+        self.dirty_items.add(key)
 
     @staticmethod
     def _available(entry):
@@ -1061,17 +1047,9 @@ class StorageService(NetworkService):
 
     def iter_item_records(self):
         # type: () -> tuple
-        """`((key, stored, reserved), ...)`，canonical 序，**只含物品键**。
-
-        与 `keys()` 的相对顺序一致（canonical 把 kind 摆在最前，流体因此
-        整体排在物品之前或之后，这里只是把流体滤掉，不重排）。返回
-        `tuple`，供发布窗口一次性冻结快照用——调用方可以放心持有它，
-        不必担心后续提交把它改掉。
-        """
+        """按 canonical 序冻结终端快照，数量为物品个数或流体 mB。"""
         out = []
         for key in self.keys():
-            if not key.is_item():
-                continue
             entry = self.item_totals[key]
             out.append((key, entry[0], entry[1]))
         return tuple(out)
@@ -1431,6 +1409,35 @@ class StorageService(NetworkService):
         return self._receipt(
             op_id, key, count, moved, direction=DIRECTION_READ, reason=reason
         )
+
+    def can_extract_pair(self, first, count, second):
+        # type: (ResourceKey, int, ResourceKey) -> bool
+        """按实际读盘顺序预演两次提取，扣除第一笔在各盘占用的读取额度。"""
+        now = self._now()
+        spent = {}
+        for key, remaining in ((first, count), (second, 1)):
+            stored, reserved = self.item_totals.get(key, (0, 0))
+            if stored - reserved < remaining:
+                return False
+            for mid in sorted(self.item_sources.get(key, ())):
+                provider = self._provider_for(mid)
+                wanted = min(remaining, self._available_on_medium(mid, key))
+                if not provider or not wanted:
+                    continue
+                plan = provider.plan_transfer(mid, key, wanted, DIRECTION_READ, now)
+                if not plan or not plan.ok:
+                    continue
+                if mid in spent:
+                    medium = self.drivers.medium(mid)
+                    if not medium.can_read_after(spent[mid], plan.granted_micro, now):
+                        continue
+                spent[mid] = plan.granted_micro
+                remaining -= plan.accepted
+                if not remaining:
+                    break
+            if remaining:
+                return False
+        return True
 
     def _extract_quota(self, key, count, now):
         # type: (ResourceKey, int, int) -> int

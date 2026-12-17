@@ -504,6 +504,25 @@
                 }
             },
             {
+                "fluid@endernet_windows.fluid_icon": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        2.0,
+                        2.0
+                    ],
+                    "size": [
+                        12.0,
+                        12.0
+                    ],
+                    "layer": 5,
+                    "$fluid_collection": "orders",
+                    "$fluid_visible": "#EnderNetFactoric.order_fluid_visible",
+                    "$fluid_texture": "#EnderNetFactoric.order_fluid_texture",
+                    "$fluid_color": "#EnderNetFactoric.order_fluid_color"
+                }
+            },
+            {
                 "res_item_renderer": {
                     "type": "custom",
                     "renderer": "inventory_item_renderer",
@@ -962,6 +981,25 @@
                             "binding_name": "#EnderNetFactoric.source_progress_color"
                         }
                     ]
+                }
+            },
+            {
+                "fluid@endernet_windows.fluid_icon": {
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        2.0,
+                        0.0
+                    ],
+                    "size": [
+                        16.0,
+                        16.0
+                    ],
+                    "layer": 1,
+                    "$fluid_collection": "order_sources",
+                    "$fluid_visible": "#EnderNetFactoric.source_fluid_visible",
+                    "$fluid_texture": "#EnderNetFactoric.source_fluid_texture",
+                    "$fluid_color": "#EnderNetFactoric.source_fluid_color"
                 }
             },
             {

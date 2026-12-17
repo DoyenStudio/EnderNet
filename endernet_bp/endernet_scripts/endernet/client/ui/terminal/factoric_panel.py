@@ -32,6 +32,7 @@ from ..shared import window_control
 from .....tooldelta.ui import Binder, RegistToolDeltaScreen
 
 from ..shared import stack_size
+from ..shared.resource_display import display_row, icon_bindings
 from .panel import KEEPALIVE_FRAMES, TerminalPanelBase
 from ..device_status import model as device_status
 from ...network_client import NetworkClient
@@ -364,7 +365,7 @@ class FactoricView(object):
         # type: (object) -> int
         """主产物图标。画不出来时回 0（空图标），不回一个假的。"""
         row = self.order_row(index)
-        if row is None:
+        if row is None or row.get("fluid_icon"):
             return 0
         name = _text(row.get("name"))
         if not isinstance(name, TEXT_TYPE) or not name:
@@ -378,8 +379,8 @@ class FactoricView(object):
         if row is None:
             return u""
         amount = _count(row.get("amount"))
-        name = item_label(_text(row.get("name")))
-        return u"%s x %s" % (amount, name)
+        name = (row.get("fluid_name") or item_label(_text(row.get("name"))))
+        return (u"%s mB %s" if row.get("fluid_icon") else u"%s x %s") % (amount, name)
 
     def order_progress_text(self, index):
         # type: (object) -> object
@@ -436,7 +437,7 @@ class FactoricView(object):
     def source_item_id_aux(self, index):
         # type: (object) -> int
         row = self.source_row(index)
-        if row is None:
+        if row is None or row.get("fluid_icon"):
             return 0
         name = _text(row.get("name"))
         if not isinstance(name, TEXT_TYPE) or not name:
@@ -448,7 +449,7 @@ class FactoricView(object):
         row = self.source_row(index)
         if row is None:
             return u""
-        return item_label(_text(row.get("name")))
+        return (row.get("fluid_name") or item_label(_text(row.get("name"))))
 
     def source_stat(self, index):
         # type: (object) -> object
@@ -461,8 +462,9 @@ class FactoricView(object):
             return u""
         stage = STAGE_TEXTS.get(_count(row.get("stage")), u"")
         feed = FEED_TEXTS.get(_count(row.get("feed")), u"")
-        return u"%s %s/%s %s" % (
-            stage, _count(row.get("done")), _count(row.get("total")), feed)
+        unit = " mB" if row.get("fluid_icon") else ""
+        return u"%s %s/%s%s %s" % (
+            stage, _count(row.get("done")), _count(row.get("total")), unit, feed)
 
     def source_progress(self, index):
         # type: (object) -> float
@@ -576,7 +578,7 @@ class FactoricView(object):
             return u""
         for row in self.orders:
             if isinstance(row, dict) and row.get("order_id") == self.selected:
-                return DETAIL_TITLE_FORMAT % item_label(_text(row.get("name")))
+                return DETAIL_TITLE_FORMAT % (row.get("fluid_name") or item_label(_text(row.get("name"))))
         return u""
 
     def detail_order_id(self):
@@ -767,7 +769,7 @@ def _rows(value):
     这里再判一次只是不让一个坏包把界面炸掉。"""
     if not isinstance(value, (list, tuple)):
         return ()
-    return tuple(row for row in value if isinstance(row, dict))
+    return tuple(display_row(row) for row in value if isinstance(row, dict))
 
 
 def _count(value):
@@ -863,6 +865,13 @@ class FactoricPanel(TerminalPanelBase):
         # type: (object) -> bool
         return False if self.factoric is None else self.factoric.order_visible(index)
 
+    def _order_icon(self, index):
+        row = self.factoric.order_row(index) if self.factoric else None
+        return row.get("fluid_icon") if row else None
+
+    order_fluid_visible, order_fluid_texture, order_fluid_color = icon_bindings(
+        ORDER_COLLECTION, BINDING_PREFIX + "order_", _order_icon)
+
     @Binder.binding_collection(
         Binder.BF_BindInt, ORDER_COLLECTION, BINDING_PREFIX + "order_item_id_aux")
     def order_item_id_aux(self, index):
@@ -915,6 +924,13 @@ class FactoricPanel(TerminalPanelBase):
     def source_visible(self, index):
         # type: (object) -> bool
         return False if self.factoric is None else self.factoric.source_visible(index)
+
+    def _source_icon(self, index):
+        row = self.factoric.source_row(index) if self.factoric else None
+        return row.get("fluid_icon") if row else None
+
+    source_fluid_visible, source_fluid_texture, source_fluid_color = icon_bindings(
+        SOURCE_COLLECTION, BINDING_PREFIX + "source_", _source_icon)
 
     @Binder.binding_collection(
         Binder.BF_BindInt, SOURCE_COLLECTION, BINDING_PREFIX + "source_item_id_aux")

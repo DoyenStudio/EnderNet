@@ -121,13 +121,20 @@ class TestEntriesAndOrder(ModelFixture):
         model.set_filter_text("dirt")
         self.assertEqual(model.count(), 0)
 
-    def test_fluids_are_refused(self):
-        """物品视图里出现流体是**发布端**的问题，静默跳过会把那个缺陷藏到
-        玩家看见为止。"""
-        with self.assertRaises(ValueError):
-            self.model.upsert(WATER, 1, 0, False)
+    def test_fluids_share_the_resource_list(self):
+        self.model.upsert(WATER, 1000, 250, False)
+        self.assertEqual(self.model.query_page(self.model.query()[0], 0, 1)[0].count_label, "0.7")
         with self.assertRaises(TypeError):
             self.model.upsert("minecraft:stone", 1, 0)
+
+    def test_count_label_tracks_reservations_and_patterns_on_the_same_row(self):
+        self.model.upsert(STONE, 12, 0)
+        row = self.model.query_page(self.model.query_generation(), 0, 1)[0]
+        self.assertEqual(row.count_label, "12")
+        for reserved, pattern, text in ((2, False, "10"), (13, False, "0"),
+                                        (13, True, "12+"), (11, False, "")):
+            self.model.upsert(STONE, 12, reserved, pattern)
+            self.assertEqual(row.count_label, text)
 
     def test_counts_are_validated(self):
         for bad in (True, 1.0, "3", None):
@@ -192,7 +199,7 @@ class TestSnapshot(ModelFixture):
         而列表显示的错误数字看起来与服务端没什么两样。"""
         self.seed(1, [(STONE, 3, 0, False)])
         with self.assertRaises(ValueError):
-            self.model.replace_snapshot(2, [(DIRT, 1, 0, False), (WATER, 1, 0, False)])
+            self.model.replace_snapshot(2, [(DIRT, 1, 0, False), (WATER, -1, 0, False)])
         self.assertEqual(self.order(), [STONE])
         self.assertEqual(self.model.version(), 1)
 

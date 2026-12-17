@@ -1238,6 +1238,16 @@ def require_flag(value, name):
     return value
 
 
+def _require_resource_fields(row, fields, label):
+    # type: (dict, tuple, str) -> None
+    # 老消息省略 kind，按物品显示。
+    if isinstance(row, dict) and "kind" in row:
+        if row["kind"] not in (KIND_ITEM, KIND_FLUID):
+            raise ValueError("无效的资源类型")
+        fields += ("kind",)
+    _require_fields(row, fields, label)
+
+
 def _require_fields(data, required, label):
     # type: (dict, tuple, str) -> None
     """严格字段检查：**缺项与多项都拒绝**。
@@ -1916,7 +1926,7 @@ def _order_rows(rows):
         raise TypeError("orders 必须是列表，得到 %r" % (type(rows),))
     out = []
     for row in rows:
-        _require_fields(row, ORDER_ROW_FIELDS, "order row")
+        _require_resource_fields(row, ORDER_ROW_FIELDS, "order row")
         require_text(row["order_id"], "order_id")
         require_text(row["canonical"], "canonical")
         # **名字必须给**：客户端的订单行要画主产物图标与名字，而设备侧读不到
@@ -1945,7 +1955,7 @@ def _source_rows(rows):
         raise TypeError("sources 必须是列表，得到 %r" % (type(rows),))
     out = []
     for row in rows:
-        _require_fields(row, SOURCE_ROW_FIELDS, "source row")
+        _require_resource_fields(row, SOURCE_ROW_FIELDS, "source row")
         require_text(row["order_id"], "order_id")
         require_text(row["canonical"], "canonical")
         require_text(row["name"], "name")
@@ -2049,7 +2059,7 @@ def _preview_rows(rows):
         fields = PREVIEW_ROW_FIELDS
         if isinstance(row, dict) and "shortfall" in row:
             fields += ("shortfall",)
-        _require_fields(row, fields, "preview row")
+        _require_resource_fields(row, fields, "preview row")
         require_text(row["canonical"], "canonical")
         # **名字必须给**：客户端要画图标与名字，而它读不到引擎。理由与
         # `_require_slot_row` / `_order_rows` 逐字相同。
@@ -2168,7 +2178,7 @@ class PreviewStateMessage(SyncMessage):
         require_flag(submit_ok, "submit_ok")
         if not isinstance(target, dict):
             raise TypeError("target 必须是字典，得到 %r" % (type(target),))
-        _require_fields(target, self.TARGET_FIELDS, "preview target")
+        _require_resource_fields(target, self.TARGET_FIELDS, "preview target")
         require_text(target["canonical"], "canonical")
         require_text(target["name"], "name")
         require_count(target["aux"], "aux")

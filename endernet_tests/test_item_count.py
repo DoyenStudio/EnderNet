@@ -16,7 +16,10 @@ class ItemCountTests(unittest.TestCase):
     def test_unit_boundaries_truncate_without_rounding(self):
         for power, suffix in enumerate(("k", "M", "G", "T", "P", "E"), 1):
             scale = 1000 ** power
-            self.assertEqual(format_item_count(scale), "1.0" + suffix)
+            self.assertEqual(format_item_count(scale), "1" + suffix)
+            self.assertEqual(format_item_count(scale + scale // 10 - 1), "1" + suffix)
+            self.assertEqual(format_item_count(12 * scale), "12" + suffix)
+            self.assertEqual(format_item_count(12 * scale + scale // 10), "12.1" + suffix)
             self.assertEqual(format_item_count(scale + scale // 5), "1.2" + suffix)
             self.assertEqual(format_item_count(scale + 3 * scale // 10 - 1), "1.2" + suffix)
             self.assertEqual(format_item_count(2 * scale - 1), "1.9" + suffix)

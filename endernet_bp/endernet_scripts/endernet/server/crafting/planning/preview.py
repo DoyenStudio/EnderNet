@@ -629,6 +629,7 @@ class PreviewService(object):
             "target": {
                 "canonical": job.target.canonical(),
                 "name": job.target.name,
+                "kind": job.target.kind,
                 "aux": job.target.aux or 0,
             },
             "count": job.amount,
@@ -721,6 +722,7 @@ class PreviewService(object):
             rows.append({
                 "canonical": canonical,
                 "name": row.key.name,
+                "kind": row.key.kind,
                 "aux": row.key.aux or 0,
                 "demand": int(row.demand),
                 #: **本计划分配到的库存份额**，不是全网可用——同一份库存

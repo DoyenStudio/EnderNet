@@ -38,18 +38,20 @@ from .....tooldelta.ui import Binder, RegistToolDeltaScreen, ToolDeltaScreen
 from ..shared.keys import ESCAPE_KEY, OnKeyPressInGame, listen_key_event as _listen_key_event
 from ..windows.lifecycle import close_windows
 from ..shared.item_count import format_item_count
+from ..shared.resource_display import bucket_fluid, icon_bindings
 from ..shared import flying_item, pattern_preview, slot_layout, stack_size
 from ..shared.button_utils import button_content_paths
 from ..order_preview import window as order_preview_window
 from .hover import slot_durability
 from .input import DOUBLE_CLICK_SECONDS, LONG_PRESS_SECONDS, TerminalInput
+from ....common.channels.fluid_catalog import EMPTY_BUCKET
 from ..windows.number_set import show_number_set_window
 from ..device_status import model as device_status
 from .backpack_model import (
     BACKPACK_COUNT, HOTBAR_COUNT, HOTBAR_START, INTEGER_TYPES, BackpackModel,
     engine_slot_of,
 )
-from .item_list_model import SORT_COUNT, SORT_NAME
+from .item_list_model import SORT_COUNT, SORT_KIND, SORT_NAME
 from .cache import TerminalCache
 from ..device_status import bindings as device_status_bindings
 from ..windows import list_bindings as list_window_bindings
@@ -82,6 +84,7 @@ SORT_METHOD_BINDING = BINDING_PREFIX + "sort_method"
 SORT_ORDER_BINDING = BINDING_PREFIX + "sort_order"
 SELECT_BINDING = BINDING_PREFIX + "select"
 COUNT_BINDING = BINDING_PREFIX + "count"
+SLOT_HEIGHT = 18.0
 UNAVAILABLE_BINDING = BINDING_PREFIX + "unavailable"
 #: 网络列表**空白背景**上那一下。名字要与 `common_terminal_panel.json` 里
 #: `terminal_scroll_background` 的 `$pressed_button_name` **逐字相同**——
@@ -134,13 +137,12 @@ SORT_ORDER_ICON_PATH = SORT_ORDER_ICON_PATHS[0]
 
 #: 排序方式图标是横排两格：左格按标识符、右格按数量
 #: （`plans/ui/common_terminal_panel.md` 的 UV 表）。
-SORT_METHOD_UV = {SORT_NAME: (0.0, 0.0), SORT_COUNT: (16.0, 0.0)}
+SORT_METHOD_UV = {SORT_NAME: (0.0, 0.0), SORT_COUNT: (16.0, 0.0), SORT_KIND: (32.0, 0.0)}
 #: 方向图标同样两格：左格升序、右格降序。默认降序（决策 D6）。
 SORT_ORDER_UV = {False: (0.0, 0.0), True: (16.0, 0.0)}
 ICON_UV_SIZE = (16.0, 16.0)
 
-#: 排序方式按钮只在两种之间切换。`SORT_KIND` 没有对应图标，不参与循环。
-SORT_METHOD_CYCLE = (SORT_NAME, SORT_COUNT)
+SORT_METHOD_CYCLE = (SORT_NAME, SORT_COUNT, SORT_KIND)
 
 #: 留多少条命令回执供诊断。回执**没有显示位置**（见 `plans/ui/
 #: common_terminal_panel.md` 的待确认段），但队列必须被取走——不取的话
@@ -475,6 +477,30 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
             return ""
         return self.list_view.get_item_count(index)
 
+    def _network_icon(self, index):
+        view = self.list_view
+        return view.rows[index].fluid_icon if view and view.has_item(index) else None
+
+    @Binder.binding_collection(
+        Binder.BF_BindFloat, COLLECTION, BINDING_PREFIX + "item_count_scale")
+    def terminal_item_count_scale(self, index):
+        # type: (object) -> float
+        """一两位沿用物品栏字号，较长的标签连同单位前缀和样板加号一起缩小。"""
+        length = len(self.terminal_item_count(index))
+        if length <= 2:
+            return 1.0
+        # 12k、160k 和 75.6k 用同一字号，超过五个字符再按槽宽缩放。
+        return 0.8 if length <= 5 else 4.0 / length
+
+    @Binder.binding_collection(
+        Binder.BF_BindFloat, COLLECTION, BINDING_PREFIX + "item_count_y")
+    def terminal_item_count_y(self, index):
+        # type: (object) -> float
+        # 右下锚点按槽高计，正值向上。补回缩小字号时减少的字形底部留白。
+        return (1.0 - self.terminal_item_count_scale(index)) * 2.0 / SLOT_HEIGHT
+
+    fluid_visible, fluid_texture, fluid_color = icon_bindings(COLLECTION, BINDING_PREFIX, _network_icon)
+
     # -- 格子绑定（类体注册） ------------------------------------------
     #
     # 每格四个量 × 两段 = 八条。名字由 `slot_binding` 拼出，与界面 JSON 里
@@ -766,6 +792,11 @@ class TerminalPanelBase(order_preview_bindings.OrderPreviewBindingsMixin,
     @Binder.binding(Binder.BF_ButtonClickCancel, SELECT_BINDING)
     def OnSelectCancel(self, params):
         self.slot_input.touch.release(params)
+
+    @Binder.binding(Binder.BF_ButtonClickUp, BINDING_PREFIX + "background_secondary")
+    def terminal_background_secondary(self, params=None):
+        if self.list_view is not None:
+            self.slot_input.mapped_click("right", params, ("network", -1))
 
     @Binder.binding(Binder.BF_ButtonClickUp, QUICK_STORE_BINDING)
     def OnQuickStoreClick(self, params=None):
@@ -1157,7 +1188,7 @@ class TerminalListView(object):
 
     def get_item_id_aux(self, index):
         # type: (object) -> int
-        if not self.has_item(index):
+        if not self.has_item(index) or self.rows[index].fluid_icon:
             return 0
         key = self.rows[index].key
         active = bool(getattr(self.screen, "pattern_preview_active", lambda: False)())
@@ -1165,7 +1196,7 @@ class TerminalListView(object):
 
     def is_pattern_previewed(self, index):
         # type: (object) -> bool
-        if not self.has_item(index):
+        if not self.has_item(index) or self.rows[index].fluid_icon:
             return False
         key = self.rows[index].key
         active = bool(getattr(self.screen, "pattern_preview_active", lambda: False)())
@@ -1179,35 +1210,13 @@ class TerminalListView(object):
 
     def get_item_count(self, index):
         # type: (object) -> str
-        """数量标签。**有样板与没样板是两套口径**（契约第 1 节）。
-
-        - **有样板**：`stored` 的缩写文本后加 `+`（`256+`，1 个也是 `1+`）；
-          `stored` 为 0 时只显示 `+`，**不显示 `0+`**。用的是 `stored`
-          而不是可用数——User 指定的是「库存数量」，而预留不该让 `256+`
-          变成 `254+`。**但取物仍然只能用 `available`**（见 `on_select`），
-          `+` 不是可取量的凭据。
-        - **没有样板**：沿用决策 D4 的可用数口径（`stored - reserved`），
-          0～999 原样显示（1 隐藏），更大数量按千进位缩写。
-
-        两套口径共用「`stored` 才是排序依据」这一条（决策 D7），
-        因此这一列显示的数与排序依据并不总是同一个量，那是已知差异，
-        记在 `plans/ui/common_terminal_panel.md` 的待确认段。
-        """
-        if not self.has_item(index):
-            return ""
-        entry = self.rows[index]
-        if entry.has_pattern:
-            if entry.stored <= 0:
-                return "+"
-            return format_item_count(entry.stored, hide_one=False) + "+"
-        available = entry.stored - entry.reserved
-        return format_item_count(max(0, available))
+        return self.rows[index].count_label if self.has_item(index) else ""
 
     # -- 排序 ----------------------------------------------------------
 
     def on_sort_method(self, params=None):
         # type: (object) -> None
-        """切换排序方式：标识符 ↔ 数量。
+        """按名称、数量、资源类型循环排序。
 
         **没有会话时什么都不做。** 判据与 `on_select` 的那一条完全相同，
         理由也一样——只是那里早就有了、这里原先只挡了 `closed`。
@@ -1373,8 +1382,8 @@ class TerminalListView(object):
             self.preview.request(key, number)
 
         return bool(show_number_set_window(
-            screen, 1, on_confirm, min_number=1,
-            title=order_preview_window.QUANTITY_TITLE,
+            screen, 1000 if key.is_fluid() else 1, on_confirm, min_number=1,
+            title="制作数量 (mB)" if key.is_fluid() else order_preview_window.QUANTITY_TITLE,
         ))
 
     def on_select(self, params):
@@ -1463,12 +1472,24 @@ class TerminalListView(object):
         # 把它选中，再点背包某一格才把这一行的东西放进那里（放进空格 / 合堆，
         # 异种由服务端拒，见 `on_backpack_put`）。
         if self.backpack is not None and self.backpack.selected is not None:
+            selected = self.backpack.selected
+            source = self.backpack.entry(selected)
+            if source and bucket_fluid(source.key.name):
+                self._touch_bucket(selected, "drain", None, source.key)
+                return
+            if entry.key.is_fluid():
+                if source and source.key.name == EMPTY_BUCKET:
+                    self._touch_bucket(selected, "fill", entry.key, source.key)
+                return
             model.select(entry.key)
             self._send_take(params)
             # **无论发没发出去都要返回。** 选中了背包槽而那一格已经空了时
             # `pending_take` 会给出 `None` 并清掉选中，此时**什么都不做**——
             # 绝不能落到下面那条「选中这一行」上：玩家选的是背包，把他的点击
             # 改判成「选中网络行」不是他要的那个动作。
+            return
+        if entry.key.is_fluid() and entry.has_pattern and not entry.stored:
+            self.open_quantity(entry.key)
             return
         # 同一条再点 = 取消选中（与背包侧「同格再点取消」对称）。
         if model.selected_key() == entry.key:
@@ -1491,6 +1512,21 @@ class TerminalListView(object):
                     "revision": client.cursor["revision"]})
         self._action_requests[request_id] = ("collect", self.backpack.selection_revision())
 
+    def _touch_bucket(self, ui_index, gesture, fluid, held):
+        # type: (int, str, object, object) -> None
+        client = self.cache.client
+        slot = engine_slot_of(ui_index)
+        view = client.inventory_slots.get(slot)
+        fingerprint = held.canonical() if held else ""
+        if view is None or view["canonical"] != fingerprint:
+            return
+        request_id = client.send_command(
+            "bucket_transfer", target="bag", key=fluid, slot=slot,
+            slot_version=view["slot_version"],
+            config={"gesture": gesture, "fingerprint": fingerprint})
+        self._action_requests[request_id] = (
+            ("bag", self.backpack.selection_revision()) if held else ("row", fluid))
+
     def on_backpack_put(self, ui_index):
         # type: (int) -> None
         """**把选中的网络行放进这个背包槽。** 手势的另一半（对 `on_select`）。
@@ -1512,6 +1548,10 @@ class TerminalListView(object):
             return
         key = self.cache.model.selected_key()
         if key is None:
+            return
+        if key.is_fluid():
+            if self.backpack is not None and self.backpack.entry(ui_index) is None:
+                self._touch_bucket(ui_index, "fill", key, None)
             return
         entry = None
         for row in self.rows:

@@ -781,7 +781,10 @@ class TestImportFlow(CraftingFixture):
     def test_import_hands_the_network_rows_to_the_picker(self):
         """候选来自**网络列表当前可见的行**，不是整份库存，也不是空表。"""
         view = self.list_view()
-        self.cache_feed(view)
+        self.snapshot([(STONE, 40, 4, False), (SAND, 2, 0, False),
+                       (ResourceKey.fluid("minecraft:water"), 1000, 0, False)])
+        view.cache.tick()
+        view.refresh()
         self.assertTrue(self.craft.on_import())
         self.assertEqual(len(self.picker_calls), 1)
         ids, callback = self.picker_calls[0]

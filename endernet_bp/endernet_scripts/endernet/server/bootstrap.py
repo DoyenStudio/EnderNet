@@ -220,7 +220,8 @@ def _energy_builder(policy, inputs_of=None):
 def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories,
                      returns=None, workbench=None, recipes=None,
                      crafting_policy=None, grid_stack_limit=None,
-                     templates=None, template_policy=None, template_recipes=None):
+                     templates=None, template_policy=None, template_recipes=None,
+                     bucket_catalog=None):
     # type: (object, object, object, object, object, object, object, object,
     #        object, object, object, object, object) -> object
     """把**驱动器状态集合**与**接口状态集合**绑进存储服务的构造器。
@@ -257,6 +258,7 @@ def _storage_builder(drivers, medium_policy, ports, transfer_policy, inventories
             templates=templates,
             template_policy=template_policy,
             template_recipes=template_recipes,
+            bucket_catalog=bucket_catalog,
             reflow_sink=_reflow_sink_for(returns, runtime),
         )
 
@@ -355,6 +357,7 @@ def _order_row(order):
     return {
         "order_id": order.order_id,
         "canonical": order.canonical,
+        "kind": getattr(getattr(order, "target", None), "kind", "item"),
         "name": name,
         "aux": aux,
         "amount": order.amount,
@@ -432,6 +435,7 @@ def _order_source_rows(order):
         rows.append({
             "order_id": order.order_id,
             "canonical": step.canonical,
+            "kind": getattr((step.keys or {}).get(step.canonical), "kind", "item"),
             "name": name,
             "aux": aux,
             "stage": _order_step_stage(step),
@@ -1067,6 +1071,7 @@ class ServerBootstrap(object):
                         templates=self.templates,
                         template_policy=self.template_policy,
                         template_recipes=self.template_recipes,
+                        bucket_catalog=lambda: self._catalog_service.buckets(),
                     ),
                     ServiceId.ENERGY: _energy_builder(
                         self.energy_policy, self._energy_inputs_of),

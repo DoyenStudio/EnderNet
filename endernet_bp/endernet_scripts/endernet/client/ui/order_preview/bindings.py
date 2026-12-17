@@ -22,6 +22,7 @@
 from .....tooldelta.ui import Binder
 
 from ..shared import stack_size
+from ..shared.resource_display import icon_bindings
 from .model import (
     CANCEL_BINDING,
     CLOSE_BINDING,
@@ -43,6 +44,11 @@ try:
     UNICODE_TYPE = unicode
 except NameError:
     UNICODE_TYPE = ()
+
+
+def _binding_text(value):
+    # type: (object) -> str
+    return value.encode("utf-8") if isinstance(value, UNICODE_TYPE) else value
 
 
 #: 颜色绑定的标志。与 `device_status/bindings.py` 的 `COLOR_BINDING_FLAG` 同一条
@@ -106,7 +112,7 @@ class OrderPreviewBindingsMixin(object):
     def order_preview_detail(self):
         # type: () -> str
         model = self._preview_model()
-        return "" if model is None else (model.detail or "")
+        return "" if model is None else _binding_text(model.detail or "")
 
     @Binder.binding(Binder.BF_BindInt, COUNT_BINDING)
     def order_preview_count(self):
@@ -115,6 +121,14 @@ class OrderPreviewBindingsMixin(object):
         if model is None:
             return 0
         return model.grid_count()
+
+    def _preview_icon(self, index):
+        model = self._preview_model()
+        row = model.row_of(index) if model else None
+        return row.get("fluid_icon") if row else None
+
+    preview_fluid_visible, preview_fluid_texture, preview_fluid_color = icon_bindings(
+        COLLECTION, "#EnderNetPreview.", _preview_icon)
 
     @Binder.binding_collection(Binder.BF_BindInt, COLLECTION, ITEM_AUX_BINDING)
     def order_preview_row_id_aux(self, index):
@@ -128,7 +142,7 @@ class OrderPreviewBindingsMixin(object):
         if model is None:
             return 0
         row = model.row_of(index)
-        if row is None:
+        if row is None or row.get("fluid_icon"):
             return 0
         return stack_size.basic_info(row["name"])[0]
 
@@ -139,6 +153,8 @@ class OrderPreviewBindingsMixin(object):
         row = None if model is None else model.row_of(index)
         if row is None:
             return ""
+        if row.get("fluid_icon"):
+            return _binding_text(row["fluid_name"])
         from .....tooldelta.define.item import Item
         return Item(row["name"]).GetBasicInfo().itemName
 
@@ -146,8 +162,7 @@ class OrderPreviewBindingsMixin(object):
     def order_preview_row_count(self, index):
         # type: (object) -> str
         model = self._preview_model()
-        value = "" if model is None else model.count_text(index)
-        return value.encode("utf-8") if isinstance(value, UNICODE_TYPE) else value
+        return "" if model is None else _binding_text(model.count_text(index))
 
     @bind_color
     def order_preview_row_color(self, index):

@@ -52,7 +52,7 @@
 from functools import partial
 
 from .....tooldelta.ui import Binder, RegistToolDeltaScreen
-from ..shared.item_count import format_item_count
+from ..shared.item_count import format_fluid_count, format_item_count
 from ..shared import slot_layout, stack_size
 from ..universal_importer import config as universal_importer_config
 from ..windows.number_set import WINDOW_ATTRIBUTE as NUMBER_WINDOW_ATTRIBUTE
@@ -388,12 +388,12 @@ class TemplateView(object):
 
     def count_text(self, surface, index):
         # type: (str, object) -> str
-        """物品槽使用千进位数量标签（1 留空）；流体槽显示所需 mB 数且不隐藏 1。"""
+        """物品槽隐藏单件数量，流体槽沿用网络格的数量格式。"""
         cell = self.screen.slot_input.preview_cell(surface, index) or self.cell(surface, index)
         if cell is None:
             return ""
         if cell.get("kind") == KIND_FLUID:
-            return format_item_count(cell["count"], hide_one=False)
+            return format_fluid_count(cell["count"])
         return format_item_count(cell["count"])
 
     def is_selected(self, surface, index):
@@ -460,8 +460,10 @@ class TemplateView(object):
         if view is not None:
             key = view.cache.model.selected_key()
             if key is not None:
-                # 网络行同样只提供配置的资源键，不按库存余额取出实物。
-                self._send(ACTION_CELL_PUT, target=surface, cell=index, key=key)
+                # 网络行只提供配置。流体只能写入工厂样板，不能进入物品飞行动画。
+                if key.is_fluid() and self.mode != MODE_FACTORY:
+                    return
+                self._send(ACTION_CELL_PUT, target=surface, cell=index, key=key, flight=key.is_item())
                 return
         if self.selection == (surface, index):
             self.selection = None

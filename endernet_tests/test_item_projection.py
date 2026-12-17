@@ -114,10 +114,9 @@ class ProjectionCase(unittest.TestCase):
             ),
         )
 
-    def test_a_fluid_product_is_not_shown(self):
-        """契约第 1 节：网络列表暂不扩展流体显示。"""
+    def test_a_fluid_product_is_shown_without_stock(self):
         self.display.mark(WATER)
-        self.assertEqual(self.all_rows(), ())
+        self.assertEqual(self.all_rows(), ((WATER, 0, 0, True),))
 
     # -- 变更检测 ------------------------------------------------------
 

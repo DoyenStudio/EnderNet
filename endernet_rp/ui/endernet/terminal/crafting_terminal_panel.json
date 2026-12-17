@@ -496,8 +496,13 @@
         ]
     },
     "craft_output_slot@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_craft_output",
         "$item_count_binding": "#EnderNetCraft.output_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetCraft.output_hover_text",
         "$item_id_aux_binding": "#EnderNetCraft.output_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",
@@ -524,8 +529,13 @@
         ]
     },
     "craft_slot@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "crafting_grid",
         "$item_count_binding": "#EnderNetCraft.grid_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetCraft.grid_hover_text",
         "$item_id_aux_binding": "#EnderNetCraft.grid_item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetPatternPreview.none",

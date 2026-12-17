@@ -196,8 +196,6 @@
     "terminal_items_grid@endernet_ui_common.terminal_items_grid": {
         "grid_item_template": "endernet_common_terminal_panel.terminal_slot"
     },
-    "terminal_scroll_background@endernet_ui_common.terminal_scroll_background": {
-        "layer": 0
-    },
+    "terminal_scroll_background@endernet_ui_common.terminal_scroll_background": {},
     "terminal_slot@endernet_ui_common.terminal_slot": {}
 }

@@ -4,6 +4,7 @@
 import time
 
 from ....common.channels import build_fluid_catalog
+from ....common.channels.fluid_catalog import BucketCatalog
 from ....common.channels.item_catalog import build_event_classes
 
 #: 进程级事件类单例缓存，防止热重载时重复注册无法注销的监听器。
@@ -61,6 +62,7 @@ class ItemCatalogService(object):
         self.request, self.response = shared_event_classes(events)
         self.loader = loader
         self.catalog = None
+        self._buckets = None
         self.cooldown_seconds = float(cooldown_seconds)
         self.clock = clock
         self._last_sent_at = {}
@@ -77,6 +79,14 @@ class ItemCatalogService(object):
     def on_player_leave(self, player_id):
         if player_id:
             self._last_sent_at.pop(player_id, None)
+
+    def buckets(self):
+        # type: () -> BucketCatalog
+        if self._buckets is None:
+            if self.catalog is None:
+                self.catalog = self.loader()
+            self._buckets = BucketCatalog(self.catalog.get("bucket_fluid_ids"))
+        return self._buckets
 
     def receive(self, event):
         player_id = getattr(event, "player_id", "")
@@ -98,6 +108,7 @@ class ItemCatalogService(object):
         if self.bus is not None:
             self.bus._dyn_unlisten(self.request, self.receive, 0)
         self.catalog = None
+        self._buckets = None
         self._last_sent_at.clear()
 
 

@@ -1,5 +1,6 @@
 {
     "backpack_slot@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_terminal_backpack",
         "$item_visible_binding": "#EnderNetTerminal.backpack_visible",
         "$item_id_aux_binding": "#EnderNetTerminal.backpack_item_id_aux",
@@ -7,6 +8,10 @@
         "$item_pattern_badge_ignored": false,
         "$item_selected_binding": "#EnderNetTerminal.backpack_selected",
         "$item_count_binding": "#EnderNetTerminal.backpack_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetTerminal.backpack_hover_text",
         "$item_select_button": "#EnderNetTerminal.backpack_click",
         "$slot_mappings": [
@@ -30,6 +35,7 @@
         ]
     },
     "hotbar_slot@endernet_windows.item_can_be_selected": {
+        "$network_slot": false,
         "$item_collection_name": "endernet_terminal_hotbar",
         "$item_visible_binding": "#EnderNetTerminal.hotbar_visible",
         "$item_id_aux_binding": "#EnderNetTerminal.hotbar_item_id_aux",
@@ -37,6 +43,10 @@
         "$item_pattern_badge_ignored": false,
         "$item_selected_binding": "#EnderNetTerminal.hotbar_selected",
         "$item_count_binding": "#EnderNetTerminal.hotbar_item_count",
+        "$item_count_offset": [
+            0,
+            1
+        ],
         "$item_hover_text_binding": "#EnderNetTerminal.hotbar_hover_text",
         "$item_select_button": "#EnderNetTerminal.hotbar_click",
         "$slot_mappings": [

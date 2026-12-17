@@ -170,6 +170,25 @@ class PreviewCase(unittest.TestCase):
 
 
 class TestStepping(PreviewCase):
+    def test_fluid_preview_preserves_kinds_and_native_amounts(self):
+        from endernet.server.crafting.patterns import PatternStack
+        water = ResourceKey.fluid("minecraft:water")
+        brine = ResourceKey.fluid("mod:brine")
+        recipe = _recipe([PatternStack(water, 250)], [PatternStack(brine, 125)])
+        self.service = preview.PreviewService(
+            planner=StubPlanner({brine: recipe}, {water: 500}), patterns=PATTERNS)
+        self.request(brine, 250)
+        self.run_to_completion()
+        delivery = self.delivery()
+        state = delivery["state"]
+        self.assertEqual((state["target"]["kind"], state["count"]), ("fluid", 250))
+        self.assertTrue(state["submit_ok"])
+        row = delivery["chunks"][0][0]
+        self.assertEqual((row["kind"], row["demand"]), ("fluid", 500))
+        key, amount, reasons = self.service.consume(
+            state["preview_id"], self.command("order_submit").source, brine, 250)
+        self.assertEqual((key, amount, reasons), (brine, 250, None))
+
     def test_a_request_only_creates_the_job_and_does_not_step(self):
         """**请求那一帧不算任何节点**：09 的订单也是这个形状
         （`_start_planning` 明写「节点从下一帧起每帧算一个」）。"""

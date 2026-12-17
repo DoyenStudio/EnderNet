@@ -1040,11 +1040,18 @@
         "$hover_texture": "textures/endernet/ui/backgroud_without_frame",
         "$pressed_button_name": "#EnderNetTerminal.quick_store",
         "$pressed_texture": "textures/endernet/ui/backgroud_without_frame",
+        "$texture_layer": 0,
+        "layer": 0,
         "button_mappings": [
             {
                 "from_button_id": "button.menu_select",
                 "mapping_type": "pressed",
                 "to_button_id": "$pressed_button_name"
+            },
+            {
+                "from_button_id": "button.menu_secondary_select",
+                "mapping_type": "pressed",
+                "to_button_id": "#EnderNetTerminal.background_secondary"
             }
         ]
     },
@@ -1105,8 +1112,13 @@
         "max_length": 512
     },
     "terminal_slot@endernet_windows.item_can_be_selected": {
+        "$network_slot": true,
         "$item_collection_name": "terminal_slots",
         "$item_count_binding": "#EnderNetTerminal.item_count",
+        "$item_count_offset": [
+            0,
+            0
+        ],
         "$item_hover_text_binding": "#EnderNetTerminal.network_hover_text",
         "$item_id_aux_binding": "#EnderNetTerminal.item_id_aux",
         "$item_pattern_badge_binding": "#EnderNetTerminal.pattern_badge",

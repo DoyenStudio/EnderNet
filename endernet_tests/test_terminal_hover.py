@@ -25,7 +25,7 @@ class TestTerminalHover(unittest.TestCase):
         self.formatter = self.format_patch.start()
         self.addCleanup(self.format_patch.stop)
 
-    def test_count_is_omitted_and_identity_is_cached(self):
+    def test_small_counts_are_omitted_and_identity_is_cached(self):
         self.assertEqual(self.hover.text(("network", 0)), b"Native hover")
         self.row.stored = 32
         self.assertEqual(self.hover.text(("network", 0)), b"Native hover")
@@ -35,13 +35,88 @@ class TestTerminalHover(unittest.TestCase):
         self.assertEqual(self.formatter.call_count, 2)
         self.assertEqual(self.hover.text(("network", -1)), b"")
 
-    def test_pattern_marker_follows_the_row_without_reformatting(self):
-        self.row.stored = 0
-        self.row.has_pattern = True
-        self.assertEqual(self.hover.text(("network", 0)), "Native hover\n§e[可制造]".encode("utf-8"))
-        self.row.has_pattern = False
-        self.assertEqual(self.hover.text(("network", 0)), b"Native hover")
+    def test_item_tooltip_shows_exact_stock_when_abbreviated_even_if_the_label_did_not_change(self):
+        target = ("network", 0)
+        self.row.reserved = 32
+        for count, suffix in ((999, ""), (1000, "1,000"), (12100, "12,100"),
+                              (12199, "12,199"), (9007199254740991, "9,007,199,254,740,991")):
+            self.row.stored = count
+            details = self.hover.text(target)
+            self.assertEqual(details.decode(), "Native hover" + ("\n§r§8已存储：" + suffix if suffix else ""))
+            self.assertIs(self.hover.describe(target), details)
         self.formatter.assert_called_once_with(self.key)
+
+    def test_craftable_line_follows_stock_and_is_omitted_for_a_bare_plus(self):
+        target = ("network", 0)
+        self.row.has_pattern = True
+        self.row.stored = 0
+        self.assertEqual(self.hover.text(target), b"Native hover")
+        self.row.stored = 1
+        self.assertEqual(self.hover.text(target).decode(), "Native hover\n§r§8可合成")
+        self.row.stored = 12000
+        self.assertEqual(self.hover.text(target).decode(), "Native hover\n§r§8已存储：12,000\n§8可合成")
+        self.row.has_pattern = False
+        self.assertEqual(self.hover.text(target).decode(), "Native hover\n§r§8已存储：12,000")
+        self.formatter.assert_called_once_with(self.key)
+
+    def test_visible_durability_bar_always_gets_an_exact_item_count(self):
+        self.row.stored = 1
+        item = "minecraft:iron_pickaxe"
+        with patch.dict(stack_size._CACHE, {(item, 0): (1, 1, 250)}):
+            self.row.key = ResourceKey.item(item)
+            self.assertEqual(self.hover.text(("network", 0)), b"Native hover")
+            self.row.key = ResourceKey.item(item, 0, durability=100)
+            self.assertEqual(self.hover.text(("network", 0)).decode(), "Native hover\n§r§8已存储：1")
+
+    def test_carried_item_hides_network_hover_and_bucket_replaces_it_with_storage_actions(self):
+        target = ("network", 0)
+        self.router.cursor_key = self.key
+        self.assertEqual(self.hover.text(target), b"")
+        self.router.cursor_key = ResourceKey.item("minecraft:water_bucket")
+        self.formatter.return_value = "§f水桶§r\n自定义说明".encode()
+        with patch.object(stack_size, "display_name", return_value="水") as name:
+            actions = self.hover.text(target)
+            self.assertEqual(actions.decode(), "§8左键点击：存入 §7水桶§r\n§r§8右键点击：存入 §7水")
+            self.assertIs(self.hover.text(target), actions)
+            name.assert_called_once_with("minecraft:water")
+        self.router.cursor_key = None
+        self.formatter.return_value = b"Stone"
+        self.assertEqual(self.hover.text(target), b"Stone")
+
+    def test_only_registered_mod_buckets_get_a_storage_action(self):
+        self.router.cursor_key = ResourceKey.item("example:oil_bucket")
+        catalog = SimpleNamespace(bucket_fluid_ids={})
+        with patch("endernet.client.channels.get_catalog", return_value=catalog), \
+                patch.object(stack_size, "display_name", return_value="油"):
+            self.assertEqual(self.hover.text(("network", 0)), b"")
+            catalog.bucket_fluid_ids["example:oil_bucket"] = "example:oil"
+            self.assertIn("右键点击：存入 §7油", self.hover.text(("network", 0)).decode())
+
+    def test_fluid_tooltip_matches_ae2_and_tracks_the_hovered_row(self):
+        self.row.key = ResourceKey.fluid("skybluetech:liquid_resin")
+        self.row.name = "液态生树脂"
+        self.row.reserved = 123
+        self.row.stored = 71736
+        target = ("network", 0)
+        prefix = "液态生树脂\n§9§o蔚蓝科技\n§r§8已存储："
+        details = self.hover.text(target)
+        self.assertEqual(details.decode(), prefix + "71.736 B")
+        self.assertIs(self.hover.describe(target), details)
+        self.row.has_pattern = True
+        self.assertEqual(self.hover.text(target).decode(), prefix + "71.736 B\n§8可合成")
+        self.row.stored = 0
+        self.assertEqual(self.hover.text(target).decode(), prefix + "0 B")
+        self.formatter.assert_not_called()
+
+    def test_fluid_tooltip_preserves_millibucket_precision_and_mod_namespace(self):
+        self.row.key = ResourceKey.fluid("example:oil")
+        self.row.name = "油"
+        self.row.reserved = 0
+        for amount, expected in ((1, "0.001"), (50, "0.05"), (1000, "1"),
+                                 (1234567890, "1,234,567.89"), (9007199254740991, "9,007,199,254,740.991")):
+            self.row.stored = amount
+            self.assertEqual(self.hover.describe(("network", 0)).decode(),
+                             "油\n§9§oexample\n§r§8已存储：%s B" % expected)
 
     def test_bag_cells_never_show_the_marker(self):
         self.screen.backpack.entry.return_value = SimpleNamespace(key=self.key, count=lambda: 3)
@@ -83,17 +158,24 @@ class TestTerminalHover(unittest.TestCase):
         key = ResourceKey.item("minecraft:stone", 0, custom_tips="Extra line")
         self.row.key = key
         self.assertEqual(self.hover.text(("network", 0)), b"Native hover\nExtra line")
+        self.row.stored = 12100
+        self.assertEqual(self.hover.text(("network", 0)).decode(), "Native hover\nExtra line\n§r§8已存储：12,100")
+        self.screen.backpack.entry.return_value = SimpleNamespace(key=key)
+        self.assertEqual(self.hover.text(("bag", 0)), b"Native hover\nExtra line")
 
     def test_touch_selection_shows_the_hover_text_in_the_bottom_bubble(self):
         controls = {path: Mock() for path in (terminal_hover.DETAILS_PATH, terminal_hover.DETAILS_IMAGE_PATH,
                                               terminal_hover.DETAILS_LABEL_PATH)}
         details = self.router.details
+        self.row.stored = 12100
+        self.row.has_pattern = True
         self.screen.now = 10.0
         self.screen._clock = lambda: self.screen.now
         with patch.object(terminal_hover.slot_layout, "screen_control",
                           side_effect=lambda screen, path: controls[path]):
             details.tick(("network", 0), ("network", self.key))
-            controls[terminal_hover.DETAILS_LABEL_PATH].asLabel().SetText.assert_called_with(b"Native hover")
+            controls[terminal_hover.DETAILS_LABEL_PATH].asLabel().SetText.assert_called_with(
+                "Native hover\n§r§8已存储：12,100\n§8可合成".encode())
             controls[terminal_hover.DETAILS_PATH].SetVisible.assert_called_with(True)
             self.screen.now += terminal_hover.DETAILS_FADE_SECONDS / 2
             details.tick(None, None)

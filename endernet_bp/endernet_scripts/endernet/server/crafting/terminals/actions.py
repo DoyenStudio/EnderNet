@@ -81,6 +81,7 @@ class TerminalActions(object):
         ("inv_merge", "_cmd_inv_merge"),
         ("inv_swap", "_cmd_inv_swap"),
         ("inv_quick_move", "_cmd_inv_quick_move"),
+        ("bucket_transfer", "_cmd_bucket_transfer"),
         ("slot_click", "_cmd_slot_click"),
         ("slot_batch", "_cmd_slot_batch"),
         ("grid_move", "_cmd_grid_move"),
@@ -221,6 +222,8 @@ class TerminalActions(object):
         if count <= 0:
             return self._reject(command, Reason.OUT_OF_RANGE, "count 必须为正")
         key = ResourceKey.from_dict(raw)
+        if not key.is_item():
+            return self._reject(command, Reason.BAD_PARAMETER, "流体需要容器")
         try:
             anchor = self._anchor_of(payload)
         except (TypeError, ValueError) as error:
@@ -1540,6 +1543,14 @@ class TerminalActions(object):
         for group, device in devices.items():
             out[group + "_revision"] = device.revision
         return CommandResult(command.request_id, status, out, reasons)
+
+    def _cmd_bucket_transfer(self, command, payload):
+        # type: (object, dict) -> CommandResult
+        from .buckets import transfer_bucket
+        bag, error = self.storage.inventory_endpoint_for(command, payload)
+        if error is not None:
+            return error
+        return transfer_bucket(self.storage, command, payload, bag)
 
     def _cmd_slot_click(self, command, payload):
         """Resolve one physical slot gesture against authoritative stacks."""

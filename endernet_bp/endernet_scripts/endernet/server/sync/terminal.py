@@ -153,7 +153,7 @@ ORDER_ACTIONS = {
 #: `port_stage` / `port_dispatch` / `port_clear` / `snapshot` 等）**永远不得出现在此表**。
 _VIEW_ITEM_ACTIONS = frozenset((
     "inv_take", "inv_put", "inv_split", "inv_merge", "inv_swap", "inv_quick_move",
-    "slot_click", "slot_batch", "grid_move", "cursor_return", "cursor_drop",
+    "bucket_transfer", "slot_click", "slot_batch", "grid_move", "cursor_return", "cursor_drop",
     "craft_import", "craft_take", "craft_clear", "craft_fill",
     "template_mode", "template_cell_put", "template_import",
     "template_universal_import", "template_mei_import",

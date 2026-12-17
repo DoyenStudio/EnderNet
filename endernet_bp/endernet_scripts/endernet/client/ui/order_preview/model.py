@@ -16,6 +16,8 @@
    「看看有没有哪一行红了」再自己判一次——那是拿表现当判据。
 """
 
+from ..shared.resource_display import display_row
+
 #: 窗口当前处在哪一段。四段而不是三态：`blocked` 与 `loading` 在界面上长得
 #: 完全不同（一个在转圈、一个是「算完了但下不了单」），混成「不可提交」
 #: 会让玩家一直等一个已经结束的计算。
@@ -72,6 +74,12 @@ ITEM_AUX_BINDING = BINDING_PREFIX + "row_id_aux"
 ROW_NAME_BINDING = BINDING_PREFIX + "row_name"
 ROW_COUNT_BINDING = BINDING_PREFIX + "row_count"
 ROW_COLOR_BINDING = BINDING_PREFIX + "row_color"
+
+
+def _text(value):
+    # type: (object) -> object
+    return value.decode("utf-8") if isinstance(value, bytes) else value
+
 
 class OrderPreviewModel(object):
     """窗口的显示状态与分片拼装。
@@ -212,7 +220,7 @@ class OrderPreviewModel(object):
         rows = []
         for index in range(key):
             rows.extend(self._pending[index])
-        self.rows = tuple(rows)
+        self.rows = tuple(display_row(row) for row in rows)
         self._pending = {}
         self._settle(None)
         return True
@@ -238,6 +246,10 @@ class OrderPreviewModel(object):
             self.stage = STAGE_BLOCKED
         if message is not None:
             self.detail = message.detail or self.detail
+        if getattr(self.target, "kind", None) == "fluid":
+            from ..shared.stack_size import display_name
+            name = _text(display_name(self.target.name))
+            self.detail = name + (u" %d mB · " % self.count) + _text(self.detail)
 
     # -- 给绑定的只读口 ------------------------------------------------
 
@@ -272,13 +284,17 @@ class OrderPreviewModel(object):
         row = self.row_of(index)
         if row is None:
             return ""
+        unit = u" mB" if row.get("kind") == "fluid" else u""
         demand = row["demand"]
+        allocated = row["allocated"]
+        # 游戏的集合绑定回调中，内置 max(0, 差额) 会抛 TypeError。
+        needed = demand - allocated if allocated < demand else 0
         if row["missing"]:
-            shortfall = row.get("shortfall", max(0, demand - row["allocated"]))
-            return u"缺失 %d/%d" % (shortfall, demand)
-        if row["allocated"] >= demand:
-            return u"库存充足"
-        return u"需要制作 %d/%d" % (max(0, demand - row["allocated"]), demand)
+            shortfall = row.get("shortfall", needed)
+            return (u"缺失 %d/%d" % (shortfall, demand)) + unit
+        if needed == 0:
+            return u"库存充足 %d mB" % demand if unit else u"库存充足"
+        return (u"需要制作 %d/%d" % (needed, demand)) + unit
 
     def row_color(self, index):
         # type: (object) -> tuple

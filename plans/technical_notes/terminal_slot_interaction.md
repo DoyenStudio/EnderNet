@@ -32,13 +32,15 @@
 
 ### 界面维护
 
-PC 鼠标悬停网络列表、背包／快捷栏、合成或样板槽时高亮该格并显示物品 hover 信息，不追加数量行。仅网络列表中有生产样板（`has_pattern`）的物品追加 `§e[可制造]`，与当前库存数量无关；背包及设备槽不追加该标记。移出物品、打开模态窗、会话失效或切换触屏时收起。沿用 MoreEnoughItems 普通物品提示的 `common.hover_text` 原版渲染器与 `GetItemFormattedHoverText` 接口；传入物品 aux 和已有 userData，保留引擎格式和自定义说明。合成／样板槽当前同步协议只提供 name、aux 和数量，因此只显示这些数据可还原的提示，不解析 canonical 指纹。触屏保留原有选中物品的底部说明。
+鼠标悬停网络列表、背包／快捷栏、合成或样板槽时高亮该格，沿用原版 `common.hover_text` 和 `GetItemFormattedHoverText`。传入物品 aux 和已有 userData，保留引擎格式、附魔和自定义说明。背包及设备槽只显示自身信息。合成／样板格按同步的 name、aux 和数量还原提示，不解析 canonical 指纹。移出物品、打开模态窗、会话失效或切换触屏时收起。
 
-高亮与提示都是格子按钮的悬停态（`endernet_windows.item_can_be_selected` 的 `hover`）：原版 `common.highlight_slot` 位于物品图标之下，`common.hover_text` 绑定本格的 `<前缀>_hover_text`，条件为 `always_when_visible`，因此只有被悬停的那一格回调 Python，不再轮询命中。hover 文本按物品身份缓存，可制造标记随行状态拼接。拖拽及等待分配结果期间、模态窗打开或触屏时该绑定返回空串。终端底部的文字已删除，改为原版 `selected_item_details` 样式的气泡（`endernet_ui_common.item_details`，铺满屏幕的根面板底部居中、上移 16 像素，紫色边框）：触屏选中物品时显示与键鼠悬停相同的提示文本，回执失败的原因两种输入都显示；每次出现从不透明开始，2 秒内 in_quint 淡出。搬格子类命令（点格子、拖动、存取、丢出、样板格与合成输出）的失败不提示——格子空了、目标满了、格子刚被别处改过，原版容器同样一句话都不说，格子自己会回到真实样子；只有「持物待核对」这类要玩家知道的照常提示（`terminal_input.SLOT_ACTIONS` / `LOUD_REASONS`，回执对应的动作由 `NetworkClient.action_of` 给出）。
+网络物品的提示顺序遵循 AE2 的 `ItemKeyRenderer.getTooltip`、`MEStorageScreen.renderGridInventoryEntryTooltip` 与 `Tooltips.shouldShowAmountTooltip`。本项目槽位只完整显示三位整数，采用 AE2 的三位数字阈值。库存达到 1,000 或物品显示耐久条时，原生说明后追加深灰色「已存储：12,100」，按千位分组显示完整库存，不附单位。库存大于零且有样板时，末行显示深灰色「可合成」。仅显示 `+` 的零库存条目不重复标注。光标持物时收起网络格原有提示，手持可倒出的满桶时改为「左键点击：存入 水桶」「右键点击：存入 水」，名称随桶内流体变化。
+
+高亮与提示都是格子按钮的悬停态（`endernet_windows.item_can_be_selected` 的 `hover`）：原版 `common.highlight_slot` 位于物品图标之下，`common.hover_text` 绑定本格的 `<前缀>_hover_text`，条件为 `always_when_visible`，因此只有被悬停的那一格回调 Python，不再轮询命中。原生提示按物品身份缓存。当前网络格的完整提示随资源身份、名称、精确库存或样板状态变化而更新。拖拽及等待分配结果期间、模态窗打开或触屏时该绑定返回空串。终端底部的文字已删除，改为原版 `selected_item_details` 样式的气泡（`endernet_ui_common.item_details`，铺满屏幕的根面板底部居中、上移 16 像素，紫色边框）：触屏选中物品时显示与键鼠悬停相同的提示文本，回执失败的原因两种输入都显示；每次出现从不透明开始，2 秒内 in_quint 淡出。搬格子类命令（点格子、拖动、存取、丢出、样板格与合成输出）的失败不提示——格子空了、目标满了、格子刚被别处改过，原版容器同样一句话都不说，格子自己会回到真实样子；只有「持物待核对」这类要玩家知道的照常提示（`terminal_input.SLOT_ACTIONS` / `LOUD_REASONS`，回执对应的动作由 `NetworkClient.action_of` 给出）。
 
 触屏手势在 `touch_input.TouchGesture`：拖动只看按下与松手两处，位置取按钮回调参数里的 `TouchPosX/Y`，拖出按钮后松手由 `BF_ButtonClickCancel` 接住；按住期间读跟随光标的 `cursor_host` 位置，只用来判断挪动、计算滑动量并摆放跟手图标。`cursor_host` 两种输入都常开（隐藏时不跟手，触屏第一次长按会停在左上角）。大数字进度条（`split_overlay`，原版 `inventory_hold_icon_holding` 的图片与文字）挂在铺满屏幕的根面板上，按格子位置摆放，上方放不下时改放下方。三条 `progress_bar_renderer` 进度条直接继承原版控件，数据照原版走绑定：选中格小进度条 `split_bar@common.inventory_hold_icon_release`（挂在三台终端窗口里，与 `cursor_host` 同级）、键鼠长按拿取 `cursor_host/cursor_take_bar@common.inventory_hold_icon`（光标上方 12 像素）、持物耐久 `cursor_host/cursor_durability`；`endernet_container_common` 把 `#EnderNetTerminal.<名字>_visible/_total/_current` 覆盖到 `#touch_progress_bar_visible`（或 `#progress_bar_visible`）与 `#progress_bar_*_amount`，由 `terminal_panel.PROGRESS_BARS` 的绑定供数。2026-11-08 先用属性袋（`SetPropertyBag`）写数，实机灰底绿色条不显示，已改为绑定。暂用原版贴图与尺寸，待 User 改样式。2026-11-08 起长按背包格不再存半叠（10-01 的约定由 User 改定），客户端 `on_backpack_split` 已删除，服务端 `inv_split` 保留。
 
-全部界面的 `main` 用原版容器的暗底（`common.screen_background`，alpha 0.4）。`root_screen_panel` 是铺满屏幕的 `endernet_ui_common.screen_root`，各界面的内容区由 `$window_content` 以 `window` 挂在它下面，大小不变；脚本经 `slot_layout` 解析路径（`WINDOW_ROOT`），不手拼。悬停高亮用白色半透明（`textures/ui/White`，alpha 0.4），原版 `highlight_slot` 贴图是绿色。格内数量照原版 `common.stack_count_label`（默认字号，偏移 [0,1]）；格子 18、图标 16 与原版经典 UI 一致。
+全部界面的 `main` 用原版容器的暗底（`common.screen_background`，alpha 0.4）。`root_screen_panel` 是铺满屏幕的 `endernet_ui_common.screen_root`，各界面的内容区由 `$window_content` 以 `window` 挂在它下面，大小不变；脚本经 `slot_layout` 解析路径（`WINDOW_ROOT`），不手拼。悬停高亮用白色半透明（`textures/ui/White`，alpha 0.4），原版 `highlight_slot` 贴图是绿色。格子 18、图标 16 与原版经典 UI 一致。背包、快捷栏和实体合成槽的数量照原版 `common.stack_count_label`（默认字号，偏移 [0,1]）。网络格与样板配方格的数量以右下角 [0,0] 为基准。
 
 格子的四条数据绑定（可见、图标、选中、数量）每渲染帧自取。2026-11-08 试过改为按需刷新，界面刷新落到 tick 频率，操作明显不跟手，已改回。格内另有原版耐久条（`#item_durability_*`，按集合区分），模板把它的三条绑定改为 `always_when_visible`，同样每帧自取，并以 `ignored: false` 取代原版对祖先变量 `$durability_bar_required` 的依赖。2026-11-08 曾用帧末签名 + `UpdateScreen(True)` 刷新耐久条，实机操作有滞后、飞行动画像是重播，已删除。回执到达后 0.5 秒内背包按帧重读引擎（平时每 12 帧一次），格子不必等下一次轮询。持物图标照原版 `inventory_selected_icon`：21×21、中心相对鼠标偏 (-1, -2)，数量贴 16 格右下角，被拿起的受损工具显示耐久条。
 
@@ -61,3 +63,25 @@ PC 鼠标悬停网络列表、背包／快捷栏、合成或样板槽时高亮�
 2026-11-06 在 MCDK 用合成样板和工厂样板核对了引擎物品写入。持物记录经 JSON 读回后，写入前需将文本转为 UTF-8 字节串，并把缺省的 `customTips`、`extraId`、`durability` 分别还原为 `""`、`""`、`0`。旧参数可使原生调用报告成功，却在下一次背包读回时抛出类型异常。使用修正参数核对了两件样板副本的完整身份、数量、配方和 Lore。离线回归另行覆盖写入延迟、归还中断和再次开屏后的第一份持物快照。
 
 同日用真实合成样板的副本、独立 JSON 持物记录与临时实体模拟背包落点，运行修复后的服务端归还与快照路径。正常归还后重建快照，以及从“背包已到账、日志尚未结清”恢复，两者均为空手，原物数量为一；再次归还仍只有一件。玩家反馈存档的实物槽和日志仍需在该存档内核对。
+
+## 终端流体与桶
+
+普通、合成、样板和无线终端的网络格共享此规则。工厂终端的流体图标只读。键鼠的持物指光标栈。触屏的持物指选中的背包槽。
+
+| 操作 | 键鼠 | 触屏 |
+| --- | --- | --- |
+| 使用网络空桶 | 空手左键流体，装好后交给光标。Shift 左键交给背包 | 选流体再点背包空槽，装好后放入该槽 |
+| 使用自己的空桶 | 持空桶左键流体 | 选空桶后点流体 |
+| 倒液入网 | 持满桶右键任意网络格或背景，Shift 同效 | 选满桶后点任意网络资源行 |
+| 存入整个桶物品 | 左键普通物品行、空白处或快捷存入 | 点空白处快捷存入 |
+| 下单 | 有样板时中键，零库存时也可空手左键 | 长按有样板的流体，零库存时也可未选容器直接点按 |
+
+每次只转换一桶（1000 mB）。单桶原位替换，一叠桶只消耗一个，余桶留在原格，结果放入背包空格。没有空格、库存扣去预留不足一桶、容量或读写额度不足时不交易。沿用选择器的已注册 `namespace:xxx_bucket` 与存在的同名 `namespace:xxx` 映射，空桶为 `minecraft:bucket`。无法用普通桶无损表示的附加数据、无映射流体仅展示与下单。模组储罐不参与整桶转换。滚轮、按住取物和空格批量取物不处理流体。
+
+网络格和样板终端配方格的物品与流体共用千进位缩写，按 k、M、G 等向下截断到一位小数，整数省略末尾的 `.0`。例如 12000 显示 `12k`，12100 显示 `12.1k`。物品不足 1000 个时保留整数，无样板的单件隐藏数量。流体省略 mB 和 B，不足 1000 mB 时除以 1000 并省略 k，1～99 mB 显示 `<0.1`，100 mB 显示 `0.1`。
+
+网络格有样板时按实际库存附加 `+`，零库存仅显示 `+`。其他网络格显示可用量。网络格与样板配方格的物品、流体数量均比原版上移 1 个界面像素。网络格的最大字号与物品栏一致。按包含小数点、后缀和 `+` 的完整标签计算，1～2 个字符沿用物品栏字号，3～5 个字符（如 `12k`、`160k`、`75.6k`）统一缩至 80%，6 个字符起缩放至 `4 / 字符数`。缩小的标签再上移 `2 × (1 − 字号缩放比例)` 个界面像素，对齐数字底边。
+
+网络流体的鼠标悬停与触屏详情沿用 AE2 的顺序，依次显示流体名、蓝色斜体模组名（未知时用命名空间）和深灰色「已存储：71.736 B」。库存按总量换算为桶，整数千位分组，小数保留至多三位，省略末尾零。仅有库存且有样板时追加「可合成」。预留仍参与取用校验，详情不单列预留与可用量。排序按钮循环名称、原生库存数、资源类型。下单按整数 mB 输入，默认 1000，最小 1。
+
+`bucket_transfer` 通过原终端命令通道发送。服务端验证持物修订号或背包槽版本与指纹。装填由完整流体键选择满桶，倒液从真实容器确定流体。只有确认倒入网络的流体记为外部回流，失败补偿不算回流。结果不确定时进入转移核对台账。
