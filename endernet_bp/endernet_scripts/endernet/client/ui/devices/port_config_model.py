@@ -72,6 +72,7 @@ class PortConfigModel(object):
         "blocker",
         "buffer_summary",
         "facing_status",
+        "fluid_slots",
         "notice",
         "pending",
         "stats",
@@ -91,6 +92,7 @@ class PortConfigModel(object):
         self.blocker = None
         self.buffer_summary = None
         self.facing_status = "外部容器：未知"
+        self.fluid_slots = None
         #: 上一条失败的文案。**目前没有显示位置**（缺项，见交付说明），
         #: 因此它先落在 `diagnostics()` 里。
         self.notice = ""
@@ -124,6 +126,10 @@ class PortConfigModel(object):
         self.blocker = dict(message.blocker) if message.blocker is not None else None
         self.buffer_summary = message.buffer_summary
         self.facing_status = message.facing_status
+        fluid_slots = getattr(message, "fluid_slots", None)
+        self.fluid_slots = (
+            [dict(slot) for slot in fluid_slots] if fluid_slots is not None else None
+        )
         self.stats["applied"] += 1
         return True
 
@@ -254,6 +260,47 @@ class PortConfigModel(object):
         # type: (str) -> dict
         return {"filter_mode": mode}
 
+    def slot_fluids(self):
+        # type: () -> tuple
+        """被动流体接口的 4 槽配置元组；未就绪或非被动流体接口返回空元组。"""
+        slots = self.value("slot_fluids")
+        if not isinstance(slots, (list, tuple)):
+            return ()
+        return tuple(slots)
+
+    def intent_slot_fluid(self, slot, fluid_id):
+        # type: (int, object) -> dict
+        return {"slot_fluid": {"slot": int(slot), "fluid_id": fluid_id}}
+
+    def fluid_slot_level(self, index):
+        # type: (int) -> tuple
+        """单槽 `(fluid_id, amount, capacity, ratio)`；无流体或越界返回空值。"""
+        slots = self.fluid_slots
+        if not isinstance(slots, (list, tuple)) or not 0 <= index < len(slots):
+            return ("", 0, 0, 0.0)
+        entry = slots[index]
+        if not isinstance(entry, dict):
+            return ("", 0, 0, 0.0)
+        fluid_id = entry.get("fluid_id") or ""
+        amount = int(entry.get("amount") or 0)
+        capacity = int(entry.get("capacity") or 0)
+        if not fluid_id or amount <= 0 or capacity <= 0:
+            return ("", 0, capacity, 0.0)
+        ratio = max(0.0, min(1.0, float(amount) / float(capacity)))
+        return (fluid_id, amount, capacity, ratio)
+
+    def fluid_slot_amount_text(self, index):
+        # type: (int) -> str
+        """被动流体接口单槽液量文案（空槽 `0 mB`，满槽 `2 B`）。"""
+        fluid_id, amount, _capacity, _ratio = self.fluid_slot_level(index)
+        if not fluid_id or amount <= 0:
+            return "0 mB"
+        if amount >= 1000 and amount % 1000 == 0:
+            return "%d B" % (amount // 1000,)
+        if amount >= 1000:
+            return "%.1f B" % (float(amount) / 1000.0,)
+        return "%d mB" % (amount,)
+
     def status_hint(self):
         # type: () -> str
         if self.notice:
@@ -296,7 +343,14 @@ class PortConfigModel(object):
         self.pending[request_id] = dict(intent)
         merged = dict(self.desired)
         for field, value in intent.items():
-            merged[field] = value
+            if field == "slot_fluid" and isinstance(value, dict):
+                current = list(merged.get("slot_fluids") or ())
+                slot = value.get("slot")
+                if isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(current):
+                    current[slot] = value.get("fluid_id")
+                    merged["slot_fluids"] = current
+            else:
+                merged[field] = value
         if merged.get("item_filters") is not None:
             lists = dict(merged["item_filters"])
             mode = merged["filter_mode"]

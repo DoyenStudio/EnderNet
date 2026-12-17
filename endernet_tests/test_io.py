@@ -719,7 +719,7 @@ class TestExternalPortObjects(PortFixture):
         )
 
     def test_a_fluid_port_object_refuses_with_a_reason(self):
-        """13-03 未做：**明确拒绝而不是「搬了 0 个」**，后者会被读成
+        """未接入本地流体储罐提供者时：**明确拒绝而不是「搬了 0 个」**，后者会被读成
         「这台容器是空的」。"""
         ref = DeviceRef(key(9), 0)
         self.registry.add(ref, FLUID_BUS)
@@ -729,7 +729,9 @@ class TestExternalPortObjects(PortFixture):
         self.assertEqual(receipt.reason, Reason.NO_ADAPTER)
         self.assertEqual(receipt.moved, 0)
         self.assertFalse(fluid.describe()["available"])
-        self.assertEqual(fluid.describe()["pending_task"], "13-03")
+        self.assertEqual(fluid.describe()["pending_task"], "")
+        self.assertEqual(fluid.describe()["slot_count"], 4)
+        self.assertEqual(fluid.describe()["slot_capacity_mb"], 2000)
         # 撤掉旧的 `self.state.capabilities.get("fluid_port")` 断言：
         # 物品总线不该有流体端口对象（注册范围取自定义表）。
         self.assertIsNone(self.state.capabilities.get("fluid_port"))

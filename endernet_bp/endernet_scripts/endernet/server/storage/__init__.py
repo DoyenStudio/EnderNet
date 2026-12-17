@@ -18,6 +18,7 @@ from .projection import NetworkItemProjection
 from .transfer import (
     BufferDisposition,
     ContainerEndpoint,
+    FluidSlotEndpoint,
     InventoryEndpoint,
     SlotView,
     TransferBuffer,
@@ -40,6 +41,7 @@ __all__ = [
     "NetworkItemProjection",
     "BufferDisposition",
     "ContainerEndpoint",
+    "FluidSlotEndpoint",
     "InventoryEndpoint",
     "SlotView",
     "TransferBuffer",

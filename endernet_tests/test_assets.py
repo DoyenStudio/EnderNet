@@ -784,7 +784,7 @@ def screens_rendering_the_engine_container():
 #: 关系的物品格，比不画更糟。由
 #: `test_fluid_port_containers_stay_hidden_from_the_screen` 单独钉住。
 UI_HIDDEN_CONTAINERS = frozenset(
-    ["endernet:bus_fluid_input", "endernet:bus_fluid_output"]
+    ["endernet:bus_fluid_input", "endernet:bus_fluid_output", "endernet:bus_fluid_io"]
 )
 
 

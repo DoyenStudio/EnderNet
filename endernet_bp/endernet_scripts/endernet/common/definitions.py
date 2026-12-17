@@ -853,6 +853,16 @@ PASSIVE_PORT_SLOT_COUNT = Value(
     note="被动接口存取共用的真实槽位数；也是方块容器格数（blocks.md 已确定）",
 )
 
+PASSIVE_FLUID_PORT_ID = "endernet:bus_fluid_io"
+PASSIVE_FLUID_PORT_SLOT_COUNT = Value(
+    4,
+    note="总线流体接口流体槽位数；至多设置 4 种流体，与 4 个流体槽一一对应",
+)
+PASSIVE_FLUID_SLOT_CAPACITY_MB = Value(
+    2000,
+    note="总线流体接口单槽流体缓存容量（mB）",
+)
+
 #: 样板接口的槽数：**专用于存放工厂样板**，与原料缓冲分离（`blocks.md`）。
 #: 同样由生成器读作方块容器格数——那个容器归任务 07 使用，
 #: **任务 06 的投料不碰它**。
@@ -1179,6 +1189,7 @@ CONTAINER_SCREENS = {
     TRANSCRIBER_ID: "endernet_transcriber.main",
     STORAGE_TRANSFER_ID: "endernet_storage_transfer.main",
     "endernet:bus_item_io": "endernet_bus_item_io.main",
+    PASSIVE_FLUID_PORT_ID: "endernet_bus_fluid_io.main",
     "endernet:memory_slot": "endernet_memory_slot.main",
     "endernet:bus_fluid_input": "endernet_bus_fluid_input.main",
     "endernet:bus_fluid_output": "endernet_bus_fluid_output.main",
@@ -1864,6 +1875,8 @@ class DefinitionSet(object):
     DEFAULT_CONFIG = {
         "storage_driver.slot_count": STORAGE_DRIVER_SLOT_COUNT,
         "port.passive_slot_count": PASSIVE_PORT_SLOT_COUNT,
+        "port.passive_fluid_slot_count": PASSIVE_FLUID_PORT_SLOT_COUNT,
+        "port.passive_fluid_slot_capacity_mb": PASSIVE_FLUID_SLOT_CAPACITY_MB,
         "port.template_pattern_slot_count": TEMPLATE_PATTERN_SLOT_COUNT,
         "assembly_chamber.slot_count": ASSEMBLE_CHAMBER_SLOT_COUNT,
         "port.item_intake_slot_count": ITEM_INTAKE_PORT_SLOT_COUNT,

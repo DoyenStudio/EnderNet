@@ -1130,6 +1130,110 @@ class SlotView(TransferEndpoint):
         return "SlotView(%s)" % (self.endpoint_id(),)
 
 
+class FluidSlotEndpoint(TransferEndpoint):
+    """只动单个流体槽的事务端点视图（被动流体接口的 4 个 2000 mB 流体槽）。"""
+
+    kind = "fluid_slot"
+
+    def __init__(self, adapter, slot, endpoint_id=""):
+        # type: (object, int, str) -> None
+        self.adapter = adapter
+        self.slot = int(slot)
+        self._endpoint_id = endpoint_id
+
+    def endpoint_id(self):
+        # type: () -> str
+        if self._endpoint_id:
+            return "%s#%d" % (self._endpoint_id, self.slot)
+        return "fluid_slot:%d" % (self.slot,)
+
+    def holder_id(self):
+        # type: () -> str
+        return self.endpoint_id()
+
+    def is_valid(self):
+        # type: () -> bool
+        if self.adapter is None:
+            return False
+        checker = getattr(self.adapter, "is_valid", None)
+        return True if checker is None else bool(checker())
+
+    def can_read(self):
+        # type: () -> bool
+        if not self.is_valid():
+            return False
+        return (
+            callable(getattr(self.adapter, "slot_view", None))
+            and callable(getattr(self.adapter, "extract_slot", None))
+        )
+
+    def can_write(self):
+        # type: () -> bool
+        if not self.is_valid():
+            return False
+        return (
+            callable(getattr(self.adapter, "slot_view", None))
+            and callable(getattr(self.adapter, "insert_slot", None))
+        )
+
+    def slot_view(self):
+        # type: () -> dict
+        if not self.is_valid():
+            return {"slot": self.slot, "key": None, "count": 0, "capacity": 0}
+        return self.adapter.slot_view(self.slot)
+
+    def probe_supply(self, resource_key, count):
+        # type: (ResourceKey, int) -> object
+        if not self.can_read():
+            return None
+        checker = getattr(self.adapter, "can_extract_slot", None)
+        if callable(checker):
+            return checker(self.slot, resource_key, count)
+        view = self.slot_view()
+        if view["key"] is None or view["key"] != resource_key:
+            return 0
+        return min(count, view["count"])
+
+    def probe_space(self, resource_key, count):
+        # type: (ResourceKey, int) -> object
+        if not self.can_write():
+            return None
+        checker = getattr(self.adapter, "can_accept_slot", None)
+        if callable(checker):
+            return checker(self.slot, resource_key, count)
+        view = self.slot_view()
+        if view["key"] is not None and view["key"] != resource_key:
+            return 0
+        return min(count, max(0, int(view.get("capacity", 0)) - view["count"]))
+
+    def commit_extract(self, op_id, resource_key, count, owner_id=""):
+        # type: (str, ResourceKey, int, str) -> TransferReceipt
+        if not self.can_read():
+            return TransferReceipt(
+                op_id, count, 0, TransferStatus.UNSUPPORTED,
+                Reason.UNSUPPORTED, resource_key, self.holder_id(),
+            )
+        return self.adapter.extract_slot(op_id, self.slot, resource_key, count)
+
+    def commit_insert(self, op_id, resource_key, count, owner_id="", origin=None):
+        # type: (str, ResourceKey, int, str, str) -> TransferReceipt
+        if not self.can_write():
+            return TransferReceipt(
+                op_id, count, 0, TransferStatus.UNSUPPORTED,
+                Reason.UNSUPPORTED, resource_key, self.holder_id(),
+            )
+        return self.adapter.insert_slot(op_id, self.slot, resource_key, count)
+
+    def describe(self):
+        # type: () -> dict
+        report = TransferEndpoint.describe(self)
+        report["slot"] = self.slot
+        return report
+
+    def __repr__(self):
+        return "FluidSlotEndpoint(%s)" % (self.endpoint_id(),)
+
+
 # -- 中转缓冲 --------------------------------------------------------------
 
 

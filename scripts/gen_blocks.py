@@ -310,23 +310,16 @@ TICKING = {
 #:   画了**引擎集合（继承 `container_grid_items`）而方块没有容器，那些格子
 #:   因而没有数据源。2026-09-29 User 定案：「不是终端类方块且能存储物品且有
 #:   UI 有物品槽的都要有网易容器」。终端那四台仍然不在此列。
-#: - `bus_fluid_input` / `bus_fluid_output`：同上，但格数是 **1 格占位**、
+#: - `bus_fluid_input` / `bus_fluid_output` / `bus_fluid_io`：同上，但格数是 **1 格占位**、
 #:   且界面上**刻意不画**那个集合（免得玩家看见一个与流体无关的物品格）。
-#:   这是 User 明说的「**先设置**为」，值本身带 `unresolved="R07"`，
-#:   真实流体适配属 13-03。
-#:
-#: **仍然不在内的两台，理由不同，别合并读：**
-#: - `bus_fluid_io`（合并式流体总线）：缓冲是 mB 流体，真实流体适配属 13-03、
-#:   尚未实现；给它挂一个**物品**容器会得到一个「看起来能用、实际存错东西」
-#:   的方块，比没有更糟。它的物品侧对照 `bus_item_io` 也**没做完**，
-#:   User 2026-09-29 明确把它与 `bus_item_io` 一并搁置。
-#:   **这与上面两个流体口不矛盾**：那两台是 User 单独点名的占位，这台不是。
-#:   不要因为「都是流体」就顺手补齐。
+#:   `bus_fluid_io` 的 4×2000 mB 流体槽由 `radium` (`transferlib`) 储罐适配提供并持久化在方块实体中，
+#:   且服务端 `accepts_container_put` 拒收往其占位物品容器写入物品。
 CONTAINERS = {
     "endernet:transcriber": ("endernet_transcriber.main", TRANSCRIBER_SLOT_COUNT),
     "endernet:storage_transfer": ("endernet_storage_transfer.main", STORAGE_TRANSFER_SLOT_COUNT),
     "endernet:storage_driver": ("endernet_storage_driver.main", STORAGE_DRIVER_SLOT_COUNT),
     "endernet:bus_item_io": ("endernet_bus_item_io.main", PASSIVE_PORT_SLOT_COUNT),
+    "endernet:bus_fluid_io": ("endernet_bus_fluid_io.main", FLUID_PORT_SLOT_COUNT),
     "endernet:bus_template_io": ("endernet_bus_template_io.main", TEMPLATE_CONTAINER_SLOT_COUNT),
     "endernet:assembly_chamber": (
         "endernet_assembly_chamber.main",

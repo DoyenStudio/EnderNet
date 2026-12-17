@@ -24,9 +24,13 @@
 推送即权威，本地只做乐观显示。
 """
 
+from functools import partial
+
 from .....tooldelta.ui import Binder, RegistToolDeltaScreen
 
+from ....common.definitions import PASSIVE_FLUID_PORT_ID, PASSIVE_FLUID_PORT_SLOT_COUNT
 from .port_panel import (
+    MAIN as PORT_MAIN,
     SETTINGS_CACHE_SWITCH,
     SETTINGS_FILTER_BUTTON,
     SETTINGS_MODE_BUTTON,
@@ -42,8 +46,19 @@ from .production_panel import (
     ResonanceGeneratorPanel, ResonanceInscriberPanel,
 )
 from .proxy_panel import ProxyPanelBase
+from ..windows.select_fluid import (
+    WINDOW_ATTRIBUTE as SELECT_FLUID_WINDOW_ATTRIBUTE,
+    show_select_fluid_window,
+)
 from ..windows.select_item import WINDOW_ATTRIBUTE, show_select_item_window
-from ..shared import id_aux
+from ..shared import (
+    id_aux,
+    on_click,
+    resolve_fluid_texture,
+    set_image_sprite,
+    set_relative_height,
+    slot_layout,
+)
 from ..shared.pattern_preview import NativePatternPreviewMixin
 
 
@@ -342,6 +357,175 @@ class BusFluidInputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
         return "当前 %s 项" % (model.filter_count_text(),)
 
 
+@RegistToolDeltaScreen("endernet_bus_fluid_io.main", is_proxy=True)
+class BusFluidPanel(FluidPortPanelBase):
+    """总线流体接口（`endernet:bus_fluid_io`）：4 列逐槽流体配置与 4×2000 mB 水位槽。"""
+
+    DEVICE_ID = PASSIVE_FLUID_PORT_ID
+    SLOT_COUNT = int(PASSIVE_FLUID_PORT_SLOT_COUNT.value)
+    FLUID_FILL_PATH = None
+
+    def _attach_models(self, device_ref, client):
+        FluidPortPanelBase._attach_models(self, device_ref, client)
+        self._slot_controls = []
+        self._rendered_config = [None] * self.SLOT_COUNT
+        self._rendered_levels = [None] * self.SLOT_COUNT
+        self._rendered_amounts = [None] * self.SLOT_COUNT
+
+    def _detach_models(self):
+        self._slot_controls = []
+        self._rendered_config = [None] * self.SLOT_COUNT
+        self._rendered_levels = [None] * self.SLOT_COUNT
+        self._rendered_amounts = [None] * self.SLOT_COUNT
+        FluidPortPanelBase._detach_models(self)
+
+    def OnDestroy(self):
+        picker = getattr(self, "_vars", {}).get(SELECT_FLUID_WINDOW_ATTRIBUTE)
+        if picker is not None:
+            picker.close()
+        FluidPortPanelBase.OnDestroy(self)
+
+    def _tick_extra(self):
+        for step in (self._tick_stock, self._ensure_controls, self._drain_receipts):
+            try:
+                step()
+            except Exception:
+                self.failures["errors"] += 1
+
+    def _ensure_controls(self):
+        if self._slot_controls:
+            return
+        resolved = []
+        for index in range(self.SLOT_COUNT):
+            base = "%s/workbay_frame/slot_%d" % (PORT_MAIN, index)
+            slot_ctrls = {}
+            for key, suffix in (
+                ("btn", "/config_slot/btn"),
+                ("arrow", "/config_slot/arrow_img"),
+                ("icon", "/config_slot/fluid_icon"),
+                ("pill_in", "/mode_badge/pill_in"),
+                ("pill_out", "/mode_badge/pill_out"),
+                ("fluid_fill", "/tank/clip_panel/fluid_fill"),
+                ("amount", "/amount_text"),
+            ):
+                ctrl = slot_layout.control(self, base + suffix)
+                if ctrl is None:
+                    self._missing("slot_%d/%s" % (index, key))
+                else:
+                    slot_ctrls[key] = ctrl
+            btn = slot_ctrls.get("btn")
+            if btn is not None:
+                on_click(btn, partial(self._on_slot_click, index))
+            resolved.append(slot_ctrls)
+        if any(resolved):
+            self._slot_controls = resolved
+            self._refresh_controls()
+
+    def _on_slot_click(self, index, params=None):
+        model = self.port_config
+        if model is None or not model.ready():
+            return
+        slots = model.slot_fluids()
+        if not 0 <= index < len(slots):
+            return
+        if (SELECT_FLUID_WINDOW_ATTRIBUTE in getattr(self, "_vars", {})
+                or model.busy("slot_fluid")):
+            return
+
+        def on_selected(fluid_id):
+            if self.port_config is model:
+                self._submit(model.intent_slot_fluid(index, fluid_id))
+
+        if slots[index]:
+            on_selected(None)
+        else:
+            show_select_fluid_window(self, self._network_item_ids, on_selected)
+
+    def _refresh_controls(self):
+        model = self.port_config
+        if model is None or not self._slot_controls:
+            return
+        slot_fluids = model.slot_fluids()
+        changed = False
+        for index in range(min(self.SLOT_COUNT, len(self._slot_controls))):
+            ctrls = self._slot_controls[index]
+            cfg_fluid = slot_fluids[index] if index < len(slot_fluids) else None
+            if self._refresh_slot_config(index, ctrls, cfg_fluid):
+                changed = True
+            if self._refresh_slot_tank(index, ctrls, model):
+                changed = True
+        if changed:
+            self._flush_port_screen()
+
+    def _refresh_slot_config(self, index, ctrls, cfg_fluid):
+        state = cfg_fluid or ""
+        if self._rendered_config[index] == state:
+            return False
+        configured = bool(state)
+        arrow = ctrls.get("arrow")
+        icon = ctrls.get("icon")
+        pill_in = ctrls.get("pill_in")
+        pill_out = ctrls.get("pill_out")
+        try:
+            if arrow is not None:
+                arrow.SetVisible(not configured)
+            if icon is not None:
+                if configured:
+                    path, tint = resolve_fluid_texture(state)
+                    set_image_sprite(icon, path, tint)
+                    icon.SetVisible(True)
+                else:
+                    icon.SetVisible(False)
+            if pill_in is not None:
+                pill_in.SetVisible(not configured)
+            if pill_out is not None:
+                pill_out.SetVisible(configured)
+            self._rendered_config[index] = state
+            return True
+        except Exception:
+            self.failures["errors"] += 1
+            return False
+
+    def _refresh_slot_tank(self, index, ctrls, model):
+        changed = False
+        fluid_fill = ctrls.get("fluid_fill")
+        amount_label = ctrls.get("amount")
+        fluid_id, amount, _capacity, ratio = model.fluid_slot_level(index)
+        if fluid_fill is not None:
+            if not fluid_id or amount <= 0 or ratio <= 0.0:
+                if self._rendered_levels[index] != ("", 0.0):
+                    try:
+                        fluid_fill.SetVisible(False)
+                        self._rendered_levels[index] = ("", 0.0)
+                        changed = True
+                    except Exception:
+                        self.failures["errors"] += 1
+            else:
+                shown = max(0.04, min(1.0, float(ratio)))
+                level_state = (fluid_id, round(shown, 4))
+                if self._rendered_levels[index] != level_state:
+                    texture_path, color = resolve_fluid_texture(fluid_id)
+                    try:
+                        set_image_sprite(fluid_fill, texture_path, color)
+                        set_relative_height(fluid_fill, shown)
+                        fluid_fill.SetVisible(True)
+                        self._rendered_levels[index] = level_state
+                        changed = True
+                    except Exception:
+                        self.failures["errors"] += 1
+        if amount_label is not None:
+            text = model.fluid_slot_amount_text(index)
+            if self._rendered_amounts[index] != text:
+                try:
+                    amount_label.asLabel().SetText(text)
+                    self._rendered_amounts[index] = text
+                    changed = True
+                except Exception:
+                    self.failures["errors"] += 1
+        return changed
+
+
+
 @RegistToolDeltaScreen("endernet_bus_fluid_output.main", is_proxy=True)
 class BusFluidOutputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
     """流体取货口直接供给朝向容器，名单与库存规则分别配置。"""
@@ -376,6 +560,7 @@ PROXY_PANELS = (
     ("endernet:transcriber", TranscriberPanel),
     ("endernet:storage_transfer", StorageTransferPanel),
     ("endernet:bus_item_io", BusItemPanel),
+    (PASSIVE_FLUID_PORT_ID, BusFluidPanel),
     ("endernet:memory_slot", MemorySlotPanel),
     ("endernet:bus_fluid_input", BusFluidInputPanel),
     ("endernet:bus_fluid_output", BusFluidOutputPanel),

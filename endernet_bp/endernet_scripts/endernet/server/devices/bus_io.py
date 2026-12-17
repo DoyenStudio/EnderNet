@@ -32,6 +32,9 @@ import random
 from ...common.definitions import (
     ITEM_INTAKE_PORT_SLOT_COUNT,
     ITEM_OUTPUT_PORT_SLOT_COUNT,
+    PASSIVE_FLUID_PORT_ID,
+    PASSIVE_FLUID_PORT_SLOT_COUNT,
+    PASSIVE_FLUID_SLOT_CAPACITY_MB,
     PASSIVE_PORT_SLOT_COUNT,
     PICKUP_FILTER_LIMIT,
     SIX_WAY_ITEM_PORTS,
@@ -68,6 +71,7 @@ from ..runtime import PollOutcome
 from ..storage import (
     BufferDisposition,
     ContainerEndpoint,
+    FluidSlotEndpoint,
     SlotView,
     TransferBuffer,
     receipt_result,
@@ -86,9 +90,10 @@ TEMPLATE = "template"
 
 #: 设备标识 -> 角色。**这是本模块认识这些方块的唯一依据**，不按名字猜。
 PASSIVE_ITEM_PORT = "endernet:bus_item_io"
+PASSIVE_FLUID_PORT = PASSIVE_FLUID_PORT_ID
 ROLE_OF = {
     PASSIVE_ITEM_PORT: PASSIVE,
-    "endernet:bus_fluid_io": PASSIVE,
+    PASSIVE_FLUID_PORT: PASSIVE,
     "endernet:bus_item_input": INTAKE,
     "endernet:bus_fluid_input": INTAKE,
     "endernet:bus_item_output": OUTPUT,
@@ -513,6 +518,7 @@ class PortConfig(object):
         "filter",
         "supply_slots",
         "slot_items",
+        "slot_fluids",
         "limit",
         "cache_enabled",
         "item_filters",
@@ -532,6 +538,7 @@ class PortConfig(object):
         item_filters=None,
         slot_items=None,
         stock_rules=(),
+        slot_fluids=None,
     ):
         # type: (bool, str, tuple, int, str, tuple, bool, object, object, object) -> None
         if direction not in DIRECTIONS:
@@ -563,6 +570,7 @@ class PortConfig(object):
         self.cache_enabled = bool(cache_enabled)
         self.item_filters = item_filters
         self.slot_items = slot_items
+        self.slot_fluids = slot_fluids
         validate_stock_rules(stock_rules)
         self.stock_rules = tuple((rule["id"], rule["threshold"]) for rule in stock_rules)
         self.thresholds = dict(self.stock_rules)
@@ -574,8 +582,10 @@ class PortConfig(object):
         """能不能开工。**「空名单」在这里是唯一依赖未定案口径的分支。**"""
         if not self.enabled:
             return False
-        if role == TEMPLATE or (role == PASSIVE and self.slot_items is not None):
-            # 样板按订单投料，逐槽物品接口默认九格均可存货。
+        if role == TEMPLATE or (
+            role == PASSIVE and (self.slot_items is not None or self.slot_fluids is not None)
+        ):
+            # 样板按订单投料，逐槽物品/流体接口默认全部空槽均可存货。
             return True
         if self.filter:
             return True
@@ -630,6 +640,7 @@ class PortConfig(object):
             "filter": [key.to_dict() for key in self.filter],
             "supply_slots": list(self.supply_slots),
             "slot_items": list(self.slot_items) if self.slot_items is not None else None,
+            "slot_fluids": list(self.slot_fluids) if self.slot_fluids is not None else None,
             "limit": self.limit,
             "cache_enabled": self.cache_enabled,
             "item_filters": self.item_filters,
@@ -660,6 +671,7 @@ class PortConfig(object):
             data.get("item_filters"),
             data.get("slot_items"),
             data.get("stock_rules", ()),
+            data.get("slot_fluids"),
         )
 
     def __repr__(self):
@@ -697,16 +709,50 @@ def _normalize_passive_slots(config):
     config.supply_slots = tuple(i for i, name in enumerate(items) if name is not None)
 
 
+def _normalize_passive_fluid_slots(config):
+    # type: (PortConfig) -> None
+    """归一化被动流体接口的 4 槽配置，保留空槽、重复目标与槽号。"""
+    size = PASSIVE_FLUID_PORT_SLOT_COUNT.value
+    fluids = config.slot_fluids
+    if fluids is None:
+        fluids = [None] * size
+        names = [key.name for key in config.filter if key.kind == "fluid"]
+        for index, slot in enumerate(config.supply_slots):
+            if not 0 <= slot < size:
+                raise ValueError("供货位越界")
+            if names:
+                fluids[slot] = names[index % len(names)]
+    if not isinstance(fluids, (tuple, list)) or len(fluids) != size:
+        raise ValueError("流体接口需要四个逐槽配置")
+    for name in fluids:
+        if name is not None and (
+            not isinstance(name, _TEXT_TYPES) or name.count(":") != 1
+            or not all(name.split(":")) or name.strip() != name or name == "minecraft:air"
+        ):
+            raise ValueError("供货流体 ID 无效")
+    config.slot_fluids = tuple(fluids)
+    config.supply_slots = tuple(i for i, name in enumerate(fluids) if name is not None)
+
+
 def normalize_item_config(config, device_id, validate=True):
     # type: (PortConfig, str, bool) -> None
     """按设备型号归一化逐槽配置或主动接口的过滤名单。"""
     if config.stock_rules and role_of(device_id) not in (INTAKE, OUTPUT):
         raise ValueError("只有主动存货口和取货口支持库存规则")
     if device_id == PASSIVE_ITEM_PORT:
+        if config.slot_fluids is not None:
+            raise ValueError("只有总线流体接口支持逐槽流体配置")
         _normalize_passive_slots(config)
+        return
+    if device_id == PASSIVE_FLUID_PORT:
+        if config.slot_items is not None:
+            raise ValueError("只有总线物品接口支持逐槽物品配置")
+        _normalize_passive_fluid_slots(config)
         return
     if config.slot_items is not None:
         raise ValueError("只有总线物品接口支持逐槽配置")
+    if config.slot_fluids is not None:
+        raise ValueError("只有总线流体接口支持逐槽流体配置")
     if device_id not in ("endernet:bus_item_input", "endernet:bus_item_output"):
         return
 
@@ -905,7 +951,7 @@ class PortItemPort(object):
 
 
 class PortFluidPort(PortItemPort):
-    """主动流体口访问朝向机器；样板接口对外暴露 8000 mB 流体回流槽（只入不出）。"""
+    """主动流体口访问朝向机器；被动流体接口访问 4×2000 mB 本地槽（空槽只入、已设只出）；样板接口对外暴露 8000 mB 回流槽（只入不出）。"""
 
     adapter_id = "endernet_fluid_port"
 
@@ -918,8 +964,22 @@ class PortFluidPort(PortItemPort):
 
     def insert(self, op_id, resource_key, count):
         # type: (str, ResourceKey, int) -> TransferReceipt
-        if self.state.role == PASSIVE or not resource_key.is_fluid():
+        if not resource_key.is_fluid():
             return self._refuse(op_id, count, resource_key)
+        if self.state.role == PASSIVE:
+            if self.ports.passive_fluids is None:
+                return self._refuse(op_id, count, resource_key)
+            endpoint = self.ports.passive_fluid_external_endpoint(self.state)
+            if endpoint is None:
+                return TransferReceipt(
+                    op_id, count, 0, TransferStatus.REFUSED, Reason.NO_CONTAINER,
+                    resource_key,
+                )
+            receipt = endpoint.commit_insert(
+                op_id, resource_key, count, "", ORIGIN_EXTERNAL
+            )
+            self._note_side_effect(receipt)
+            return receipt
         if self.state.role == TEMPLATE:
             if self.ports.template_fluids is None:
                 return self._refuse(op_id, count, resource_key)
@@ -936,8 +996,20 @@ class PortFluidPort(PortItemPort):
 
     def extract(self, op_id, resource_key, count):
         # type: (str, ResourceKey, int) -> TransferReceipt
-        if self.state.role == PASSIVE or not resource_key.is_fluid():
+        if not resource_key.is_fluid():
             return self._refuse(op_id, count, resource_key)
+        if self.state.role == PASSIVE:
+            if self.ports.passive_fluids is None:
+                return self._refuse(op_id, count, resource_key)
+            endpoint = self.ports.passive_fluid_external_endpoint(self.state)
+            if endpoint is None:
+                return TransferReceipt(
+                    op_id, count, 0, TransferStatus.REFUSED, Reason.NO_CONTAINER,
+                    resource_key,
+                )
+            receipt = endpoint.commit_extract(op_id, resource_key, count)
+            self._note_side_effect(receipt)
+            return receipt
         if self.state.role == TEMPLATE:
             if self.ports.template_fluids is None:
                 return self._refuse(op_id, count, resource_key)
@@ -949,14 +1021,22 @@ class PortFluidPort(PortItemPort):
 
     def describe(self):
         # type: () -> dict
-        available = self.state.role != PASSIVE and (
+        if self.state.role == PASSIVE:
+            return {
+                "adapter_id": self.adapter_id,
+                "available": self.ports.passive_fluids is not None,
+                "pending_task": "",
+                "slot_count": int(PASSIVE_FLUID_PORT_SLOT_COUNT.value),
+                "slot_capacity_mb": int(PASSIVE_FLUID_SLOT_CAPACITY_MB.value),
+            }
+        available = (
             self.ports.fluids is not None
             or (self.state.role == TEMPLATE and self.ports.template_fluids is not None)
         )
         out = {
             "adapter_id": self.adapter_id,
             "available": available,
-            "pending_task": "13-03" if self.state.role == PASSIVE else "",
+            "pending_task": "",
         }
         if self.state.role == TEMPLATE:
             out["return_tank_available"] = self.ports.template_fluids is not None
@@ -1136,8 +1216,8 @@ class PortStore(object):
 
     def __init__(self, definitions, registry, policy=None, containers=None,
                  disposition=None, fluids=None, migrate_facing=None,
-                 template_fluids=None):
-        # type: (object, object, PortPolicy, object, object, object, object, object) -> None
+                 template_fluids=None, passive_fluids=None):
+        # type: (object, object, PortPolicy, object, object, object, object, object, object) -> None
         #: 定义表。**它被读**：`_register_capabilities` 按定义表声明的能力
         #: 决定注册哪些能力对象——注册多了会造出「声称能传物品、实际没有
         #: 对应实现」的端口（架构 §4 点名的形态）。
@@ -1152,6 +1232,8 @@ class PortStore(object):
         self.fluids = fluids
         #: 样板接口流体回流槽提供者：container_at(node_key) -> ContainerAdapter。
         self.template_fluids = template_fluids
+        #: 被动流体接口 4×2000 mB 本地储罐提供者。
+        self.passive_fluids = passive_fluids
         self.migrate_facing = migrate_facing
         #: R05 未定：缓冲里剩下的东西怎么处置。默认只保留并留痕。
         self.disposition = disposition if disposition is not None else BufferDisposition()
@@ -1510,14 +1592,25 @@ class PortStore(object):
         state.config = config
         state.cursor = {}
         self.project(state)
+        self._sync_passive_fluid_permissions(state)
         self.note_changed(state)
         return True
+
+    def _sync_passive_fluid_permissions(self, state):
+        # type: (PortState) -> None
+        if (state is not None and state.device_id == PASSIVE_FLUID_PORT
+                and self.passive_fluids is not None):
+            sync = getattr(self.passive_fluids, "sync_supply_slots", None)
+            if callable(sync):
+                sync(state.node_key, state.config.supply_slots)
 
     def accepts_container_put(self, node_key, slot=None):
         # type: (object, object) -> bool
         state = self.get(node_key)
         if state is not None and state.device_id == PASSIVE_ITEM_PORT:
             return slot not in state.config.supply_slots
+        if state is not None and state.device_id == PASSIVE_FLUID_PORT:
+            return False
         return not (state is not None
                     and state.device_id == "endernet:bus_item_output"
                     and not state.config.cache_enabled)
@@ -1646,6 +1739,49 @@ class PortStore(object):
             adapter, "template_fluid_return:%s" % (state.node_key.as_key(),)
         )
 
+    def passive_fluid_external_endpoint(self, state):
+        # type: (PortState) -> object
+        """被动流体接口对外权限视图端点（空槽只入、已设只出）。"""
+        if state.device_id != PASSIVE_FLUID_PORT or self.passive_fluids is None:
+            return None
+        external_at = getattr(self.passive_fluids, "external_at", None)
+        adapter = external_at(state.node_key) if callable(external_at) else None
+        if adapter is None:
+            return None
+        return ContainerEndpoint(
+            adapter, "passive_fluid_external:%s" % (state.node_key.as_key(),)
+        )
+
+    def fluid_supply_view(self, state, slot):
+        # type: (PortState, int) -> object
+        """被动流体接口的按槽内部端点。"""
+        if state.device_id != PASSIVE_FLUID_PORT or self.passive_fluids is None:
+            return None
+        adapter = self.passive_fluids.container_at(state.node_key)
+        if adapter is None:
+            return None
+        return FluidSlotEndpoint(
+            adapter, slot, "fluid_port:%s" % (state.node_key.as_key(),)
+        )
+
+    def passive_fluid_slot_views(self, state):
+        # type: (PortState) -> list
+        """读取被动流体接口 4 个流体槽的实时液位视图。"""
+        if state.device_id != PASSIVE_FLUID_PORT:
+            return None
+        if self.passive_fluids is not None:
+            reader = getattr(self.passive_fluids, "slot_views", None)
+            if callable(reader):
+                return reader(state.node_key)
+            adapter = self.passive_fluids.container_at(state.node_key)
+            if adapter is not None and callable(getattr(adapter, "all_slot_views", None)):
+                return adapter.all_slot_views()
+        capacity = int(PASSIVE_FLUID_SLOT_CAPACITY_MB.value)
+        return [
+            {"slot": slot, "fluid_id": "", "amount": 0, "capacity": capacity}
+            for slot in range(int(PASSIVE_FLUID_PORT_SLOT_COUNT.value))
+        ]
+
     def buffer_endpoint(self, state, op_id, origin=ORIGIN_INTERNAL):
         # type: (PortState, str, str) -> object
         """缓冲端点。
@@ -1684,7 +1820,13 @@ class PortStore(object):
 
     def supply_slot_count(self, state):
         # type: (PortState) -> int
-        """这台接口自己的槽位数。被动接口取定义表那条已定案的 9。"""
+        """这台接口自己的槽位数。被动物品接口取 9，被动流体接口取 4。"""
+        if state.device_id == PASSIVE_FLUID_PORT:
+            if self.passive_fluids is not None:
+                adapter = self.passive_fluids.container_at(state.node_key)
+                if adapter is not None and callable(getattr(adapter, "slot_count", None)):
+                    return int(adapter.slot_count())
+            return int(PASSIVE_FLUID_PORT_SLOT_COUNT.value)
         adapter = self.container_at(state.node_key)
         if adapter is not None:
             counter = getattr(adapter, "slot_count", None)
@@ -1749,6 +1891,7 @@ class PortStore(object):
             try:
                 state.config = PortConfig.from_dict(raw["config"])
                 normalize_item_config(state.config, state.device_id)
+                self._sync_passive_fluid_permissions(state)
             except (KeyError, TypeError, ValueError) as error:
                 self._note_bad_record(state, "config", error)
                 state.hold = Reason.BAD_PARAMETER
@@ -2324,8 +2467,6 @@ def port_blocker(state, policy=None):
         return BlockReason(
             state.hold, state.hold_detail or "接口处于待核对状态，不发起搬运"
         )
-    if is_fluid_port(state.device_id) and state.role == PASSIVE:
-        return BlockReason(Reason.NO_ADAPTER, "被动流体接口的本地储罐尚未接入")
     ready = state.config.is_ready_for(state.role, policy)
     if state.device_id == "endernet:bus_item_input":
         ready = state.config.enabled  # 已有缓冲与当前过滤、外部容器无关。
@@ -2382,6 +2523,27 @@ def config_view(state, policy, ports=None):
     summary = None
     if state.device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
         summary = "5 格真实缓冲，库存以方块容器为准"
+    elif state.device_id == PASSIVE_FLUID_PORT:
+        slots_view = (
+            ports.passive_fluid_slot_views(state)
+            if ports is not None
+            else [
+                {
+                    "slot": slot,
+                    "fluid_id": "",
+                    "amount": 0,
+                    "capacity": int(PASSIVE_FLUID_SLOT_CAPACITY_MB.value),
+                }
+                for slot in range(int(PASSIVE_FLUID_PORT_SLOT_COUNT.value))
+            ]
+        )
+        total_mb = sum(int(item.get("amount", 0)) for item in slots_view)
+        total_cap = sum(int(item.get("capacity", 0)) for item in slots_view)
+        summary = "4 格流体槽（单槽 %d mB），当前共 %d/%d mB" % (
+            int(PASSIVE_FLUID_SLOT_CAPACITY_MB.value),
+            total_mb,
+            total_cap,
+        )
     elif buffer is not None:
         described = buffer.describe()
         if buffer.fluid_capacity is not None:
@@ -2399,19 +2561,40 @@ def config_view(state, policy, ports=None):
     ):
         endpoint, reason, detail = ports.facing_endpoint(state)
         facing_status = "外部容器：已接入" if endpoint is not None else "外部容器：未接入"
+    fluid_slots = None
+    if state.device_id == PASSIVE_FLUID_PORT:
+        fluid_slots = (
+            ports.passive_fluid_slot_views(state)
+            if ports is not None
+            else [
+                {
+                    "slot": slot,
+                    "fluid_id": "",
+                    "amount": 0,
+                    "capacity": int(PASSIVE_FLUID_SLOT_CAPACITY_MB.value),
+                }
+                for slot in range(int(PASSIVE_FLUID_PORT_SLOT_COUNT.value))
+            ]
+        )
+    if state.device_id == "endernet:bus_item_input":
+        filter_limit = 16
+    elif state.device_id == PASSIVE_FLUID_PORT:
+        filter_limit = int(PASSIVE_FLUID_PORT_SLOT_COUNT.value)
+    else:
+        filter_limit = policy.filter_limit_for(state.role)
     return {
         "device_id": state.device_id,
         "facing_status": facing_status,
         "generation": state.ref.generation,
         "role": state.role,
         "config": state.config.to_dict(),
-        "filter_limit": (16 if state.device_id == "endernet:bus_item_input"
-                         else policy.filter_limit_for(state.role)),
+        "filter_limit": filter_limit,
         # `sorted` 是为了让它成为**确定的顺序**：发布去重按整个载荷比相等，
         # 集合的迭代顺序一变就会白发一份「内容其实没变」的包。
         "filter_modes": sorted(ROLE_FILTER_MODES.get(state.role, FILTER_MODES)),
         "blocker": blocker.to_dict() if blocker is not None else None,
         "buffer_summary": summary,
+        "fluid_slots": fluid_slots,
     }
 
 
@@ -2450,11 +2633,6 @@ class PortDispatcher(object):
         # type: (PortState, str, object) -> CommandResult
         """执行一次该角色该做的事。**不越权**：角色决定走哪条分支。"""
         role = state.role
-        if is_fluid_port(state.device_id) and role == PASSIVE:
-            return CommandResult.blocked(
-                request_id,
-                [BlockReason(Reason.NO_ADAPTER, "被动流体接口的本地储罐尚未接入")],
-            )
         handlers = {
             PASSIVE: self.dispatch_passive,
             INTAKE: self.dispatch_intake,
@@ -2496,6 +2674,8 @@ class PortDispatcher(object):
         早先的实现两个方向共用一份过滤与一份缓冲，导出刚放进去的东西
         下一轮就被导入看见并搬回网络，在真机上表现为无休止的来回搬。
         """
+        if state.device_id == PASSIVE_FLUID_PORT:
+            return self.dispatch_passive_fluid(state, request_id, topology_version)
         config = state.config
         size = min(self.ports.supply_slot_count(state), PASSIVE_PORT_SLOT_COUNT.value)
         slots = []
@@ -2541,6 +2721,66 @@ class PortDispatcher(object):
                 self.ports.note_changed(state)
                 return result
         return self._idle(request_id, PASSIVE, "当前没有可存入或补货的物品")
+
+    def dispatch_passive_fluid(self, state, request_id, topology_version=None):
+        # type: (PortState, str, object) -> CommandResult
+        """被动流体接口：4 个 2000 mB 流体槽逐槽对应配置。
+
+        - 置空槽（`slot_fluids[slot] is None`）：外部只进不出，网络持续存入腾空（`ORIGIN_EXTERNAL`）。
+        - 已设槽（`slot_fluids[slot] == fluid_id`）：外部只出不进，网络持续抽取补满至 2000 mB（`ORIGIN_INTERNAL`）；
+          若槽内残留异种流体则保留至外部抽空后再补货，不销毁不混装。
+        """
+        config = state.config
+        slot_fluids = config.slot_fluids
+        if slot_fluids is None:
+            return CommandResult.blocked(request_id, [
+                BlockReason(Reason.PORT_UNCONFIGURED, "流体接口尚未初始化逐槽配置")
+            ])
+        size = min(self.ports.supply_slot_count(state), len(slot_fluids))
+        slots = []
+        if config.allows(DIRECTION_IMPORT):
+            slots.extend(config.intake_slots(size))
+        if config.allows(DIRECTION_EXPORT):
+            slots.extend(slot for slot in config.supply_slots if slot < size)
+        last = state.cursor.get("passive_slot")
+        if last and last[0].isdigit() and int(last[0]) in slots:
+            offset = slots.index(int(last[0])) + 1
+            slots = slots[offset:] + slots[:offset]
+
+        limit = config.effective_limit(self.ports.policy) * MICRO_UNITS_PER_UNIT
+        stock = None
+        for slot in slots:
+            endpoint = self.ports.fluid_supply_view(state, slot)
+            if endpoint is None:
+                return CommandResult.blocked(request_id, [
+                    BlockReason(Reason.NO_ADAPTER, "被动流体接口的本地储罐不可用（检查 radium 前置）")
+                ])
+            view = endpoint.slot_view()
+            key = view["key"]
+            name = slot_fluids[slot]
+            if name is None:
+                if key is None or view["count"] <= 0 or not key.is_fluid():
+                    continue
+                count = self._output_space(self.network, key, min(limit, view["count"]))
+                source, target, origin = endpoint, self.network, ORIGIN_EXTERNAL
+            else:
+                if key is not None and (not key.is_fluid() or key.name != name):
+                    continue
+                if key is None:
+                    if stock is None:
+                        stock = sorted(self.network.storage.keys(), key=lambda k: k.canonical())
+                    key = next((k for k in stock if k.kind == "fluid" and k.name == name
+                                and self._available_of(k) > 0), None)
+                if key is None:
+                    continue
+                count = self._output_space(endpoint, key, min(limit, self._available_of(key)))
+                source, target, origin = self.network, endpoint, ORIGIN_INTERNAL
+            if count > 0:
+                result = self._pump(request_id, key, count, source, target, origin, topology_version)
+                state.cursor["passive_slot"] = [str(slot), ""]
+                self.ports.note_changed(state)
+                return result
+        return self._idle(request_id, PASSIVE, "当前没有可存入或补货的流体")
 
     # -- 存货口（06-05）------------------------------------------------
 

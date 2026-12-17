@@ -587,13 +587,13 @@ class TestMachineCompletenessAudit(unittest.TestCase):
         ]
         self.assertIn("endernet:resonance_crystal", drops)
 
-        # Every block container JSON matches screen registries; bus_fluid_io intentionally omits it.
+        # Every block container JSON matches screen registries (including bus_fluid_io).
         self.assertEqual(
             blocks_with_container,
             set(CONTAINER_SCREENS) | set(MULTIBLOCK_CONTAINER_CORE_SCREENS) | set(MULTIBLOCK_PORT_UI_SCREENS),
         )
-        self.assertNotIn("endernet:bus_fluid_io", blocks_with_container)
-        self.assertNotIn("endernet:bus_fluid_io", CONTAINER_SCREENS)
+        self.assertIn("endernet:bus_fluid_io", blocks_with_container)
+        self.assertIn("endernet:bus_fluid_io", CONTAINER_SCREENS)
 
     def test_every_machine_terminal_info_and_multiblock_core_has_ui_and_server_handler(self):
         ui_defs = set(_read_json(os.path.join(RP_ROOT, "ui", "_ui_defs.json"))["ui_defs"])

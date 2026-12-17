@@ -75,3 +75,40 @@ def on_click(control, callback):
     # 引擎自己的 `ButtonUIControl`：做 `UButton.SetCallback` 内部那两件事。
     button.AddTouchEventParams({"isSwallow": True})
     button.SetButtonTouchUpCallback(callback)
+
+
+def set_image_sprite(control, sprite_path, color=None):
+    # type: (object, str, object) -> None
+    """给图像控件设置贴图路径与可选着色（兼容引擎 `BaseUIControl` 与 ToolDelta `UBaseCtrl`）。"""
+    image = control.asImage()
+    image.SetSprite(sprite_path)
+    if color is not None:
+        image.SetSpriteColor(color)
+
+
+def set_image_uv(control, uv, uv_size):
+    # type: (object, tuple, tuple) -> None
+    """给图像控件设置 UV 与尺寸（`UImage.SetUV` 与引擎 `ImageUIControl.SetSpriteUV*` 两边兼容）。"""
+    image = control.asImage()
+    set_uv = getattr(image, "SetUV", None)
+    if set_uv is not None:
+        set_uv(uv, uv_size)
+        return
+    image.SetSpriteUV(uv)
+    image.SetSpriteUVSize(uv_size)
+
+
+def set_relative_height(control, ratio):
+    # type: (object, float) -> None
+    """按父容器高度比例设置控件高度（`0.0..1.0`，用于流体水位等底部锚定填充）。"""
+    clamped = max(0.0, min(1.0, float(ratio)))
+    payload = {
+        "followType": "parent",
+        "relativeValue": clamped,
+        "absoluteValue": 0.0,
+    }
+    base = getattr(control, "base", None)
+    if base is not None and hasattr(base, "SetFullSize"):
+        base.SetFullSize("y", payload)
+        return
+    control.SetFullSize("y", payload)

@@ -15,7 +15,9 @@
 - 样板接口（`endernet:bus_template_io`）：
   - 挂接一个暂不显示在界面的 **8000 mB** 本地流体缓存槽作为流体回流槽，通过 `api.register_provider(api.FLUID, "endernet:bus_template_io", ...)` 按 transferlib 流体规范暴露给外部机器与管道（全六面及 `face=None` 只入不出：`fluid_view(storage, (0,), output_slots=())`），以 `api.save_fluid`（Schema 2）持久化至方块实体字段 `endernet_template_fluid_return`；外部写入后唤醒接口，由 `_template_return` 以 `ORIGIN_EXTERNAL` 排入网络并触发订单回流分配。
   - 流体投料按批次资源类型选择公共流体端口并按六面顺序向相邻容器推送；中转缓冲与单次推送/回流上限按 `MICRO_UNITS_PER_UNIT`（50 mB = 1 单位物）换算（中转容量至少 8000 mB、默认 28800 mB，单次推送默认 3200 mB），支持桶级（1000 mB）及量化流体容器单次投料。
-- 被动流体接口尚未定义本地储罐容量和槽位表示，继续明确返回 `no_adapter`。
+- 被动流体接口（`endernet:bus_fluid_io`）：
+  - 挂接 4 个各 **2000 mB** 的本地流体缓存槽（槽号 `0..3`），通过 `api.register_provider(api.FLUID, "endernet:bus_fluid_io", ...)` 暴露给外部机器与管道，以 `api.save_fluid` 持久化至方块实体字段 `endernet_passive_fluid_tanks`（卸载/关服恢复记录类型 `passive_fluid_io`）。
+  - 外部视图按配置逐槽隔离读写权限：置空槽在 `input_slots`（只进不出，外部写入后唤醒接口存入网络），已设流体槽在 `output_slots`（只出不进，外部抽出后唤醒接口从网络补满）；配置切换时重建外部视图并调用 `api.invalidate()` 通知外部管道重查权限。
 - 不改变能源、带宽、投料量、过滤规则或订单回流归属；不新增 RF 到 EN 换算。
 
 ## 端口与身份契约

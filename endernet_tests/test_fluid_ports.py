@@ -134,11 +134,15 @@ class TestActiveFluidPorts(PortFixture):
         self.assertEqual(receipt.moved, 0)
         self.assertEqual(self.tank.entries(), [])
 
-    def test_passive_fluid_port_keeps_local_tank_blocker(self):
+    def test_passive_fluid_port_blocks_only_when_local_tank_provider_is_missing(self):
         self.state.device_id = FLUID_BUS
         self.state.role = "passive"
-        self.assertEqual(port_blocker(self.state, self.policy).code, Reason.NO_ADAPTER)
-        self.assertEqual(self.result().status, STATUS_BLOCKED)
+        self.state.config.slot_fluids = (None, None, None, None)
+        self.ports.passive_fluids = None
+        self.assertIsNone(port_blocker(self.state, self.policy))
+        result = self.result()
+        self.assertEqual(result.status, STATUS_BLOCKED)
+        self.assertIn(Reason.NO_ADAPTER, result.reason_codes())
 
 
 class TestTemplateFluidInputs(PortFixture):

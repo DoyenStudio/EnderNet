@@ -76,12 +76,15 @@ from .adapters.containers import (
 from .adapters import ServerEventBinder
 from .adapters.events import push_screen
 from .adapters import engine_play_sound
-from ..common.definitions import ENERGY_INPUT_ID, TEMPLATE_PORT_ID
+from ..common.definitions import (
+    ENERGY_INPUT_ID,
+    PASSIVE_FLUID_PORT_ID,
+    TEMPLATE_PORT_ID,
+)
 from ..common.materials import GENERATOR_ID, MACHINE_BLOCKS
 from .adapters.compat import EnergyInputs
 from .adapters.production import ProductionService, bind_production
-from .adapters.compat import RadiumFluidProvider
-from .adapters.compat import TemplateFluidReturns
+from .adapters.compat import PassiveFluidInterfaces, RadiumFluidProvider, TemplateFluidReturns
 from .adapters import AdapterSyncPort
 from .sync import device_info
 from .adapters import notify_order_completed
@@ -678,6 +681,7 @@ class ServerBootstrap(object):
         on_slot_display=None,
         fluid_provider=None,
         template_fluid_returns=None,
+        passive_fluid_interfaces=None,
         multiblock_reader=None,
         multiblock_keepalive=None,
         multiblock_state_store=None,
@@ -719,6 +723,8 @@ class ServerBootstrap(object):
         self._fluid_wakes = set()
         self._template_fluid_sim_tick = -1
         self._template_fluid_nodes = set()
+        self._passive_fluid_sim_tick = -1
+        self._passive_fluid_nodes = set()
         self.drain_limit = int(drain_limit)
         self.backfill_chunks_per_tick = int(backfill_chunks_per_tick)
         #: 每帧允许展开多少个图节点。跨帧重建的预算（02-02）。
@@ -796,6 +802,21 @@ class ServerBootstrap(object):
             )
         else:
             self.template_fluids = None
+        if passive_fluid_interfaces is not None:
+            self.passive_fluids = passive_fluid_interfaces
+            if getattr(self.passive_fluids, "on_changed", None) is None:
+                self.passive_fluids.on_changed = self._note_template_fluid_received
+            if getattr(self.passive_fluids, "supply_slots_of", None) is None:
+                self.passive_fluids.supply_slots_of = self._passive_fluid_supply_slots
+        elif hasattr(self.world, "passive_fluid_block_entity"):
+            self.passive_fluids = PassiveFluidInterfaces(
+                self.world,
+                on_changed=self._note_template_fluid_received,
+                supply_slots_of=self._passive_fluid_supply_slots,
+                repository=repository,
+            )
+        else:
+            self.passive_fluids = None
         self.persistence_enabled = repository is not None
         #: 启动恢复失败时的原因。**失败不等于没有存档**——见 `restore_persistence`。
         self.persistence_restore_error = ""
@@ -998,6 +1019,7 @@ class ServerBootstrap(object):
             fluids=self.fluids,
             migrate_facing=getattr(self.world, "migrate_item_port_facing", None),
             template_fluids=self.template_fluids,
+            passive_fluids=self.passive_fluids,
         )
         if isinstance(self.containers, EngineContainerProvider):
             self.containers.accepts_put = self.ports.accepts_container_put
@@ -1233,6 +1255,7 @@ class ServerBootstrap(object):
             event_api=event_api,
             energy_inputs=self.energy_inputs,
             template_fluids=self.template_fluids,
+            passive_fluids=self.passive_fluids,
             production=self.production,
             multiblocks=self.multiblocks,
             open_multiblock_ui=self._open_multiblock_ui,
@@ -1471,6 +1494,8 @@ class ServerBootstrap(object):
                 self.sync_port.on_player_death(self._on_cursor_death, self._return_player_cursor)
             if self.template_fluids is not None:
                 self.template_fluids.discover()
+            if self.passive_fluids is not None:
+                self.passive_fluids.discover()
         self._backfill_generator = None
         self._backfill_finished = False
         # 启动时全量标脏：注册表里可能已有记录（重启、手动重扫），
@@ -1562,6 +1587,9 @@ class ServerBootstrap(object):
         if self.template_fluids is not None:
             self.template_fluids.close()
         self._template_fluid_nodes.clear()
+        if self.passive_fluids is not None:
+            self.passive_fluids.close()
+        self._passive_fluid_nodes.clear()
         self._fluid_wakes.clear()
         self.event_binder.unbind()
         self._invalidate_fluid_ports()
@@ -1656,6 +1684,7 @@ class ServerBootstrap(object):
         self.transcribers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self.storage_transfers.prepare(self.clock.current_tick(), self._transcriber_energy)
         self._sync_template_fluids()
+        self._sync_passive_fluids()
         if self._engine_bound:
             from .adapters.multiblock import drain_port_containers
             if not self._mb_initial_drain_done:
@@ -1947,6 +1976,8 @@ class ServerBootstrap(object):
         """
         if self.template_fluids is not None:
             self.template_fluids.flush()
+        if self.passive_fluids is not None:
+            self.passive_fluids.flush()
         if not self.persistence_enabled or self.persistence_restore_error:
             return 0
         records = self.drivers.save_to_repository(self.repository, budget=None)
@@ -3183,6 +3214,32 @@ class ServerBootstrap(object):
             if scheduler is not None and scheduler.wake(record.ref):
                 woken += 1
         return woken
+
+    def _passive_fluid_supply_slots(self, node_key):
+        # type: (object) -> tuple
+        ports = getattr(self, "ports", None)
+        if ports is None:
+            return ()
+        state = ports.get(node_key)
+        if state is None or state.device_id != PASSIVE_FLUID_PORT_ID:
+            return ()
+        return tuple(state.config.supply_slots)
+
+    def _sync_passive_fluids(self):
+        # type: () -> None
+        if self.passive_fluids is None:
+            return
+        pulse = self.event_binder.counts.get(EventKind.SIM_TICK, 0)
+        if pulse == self._passive_fluid_sim_tick:
+            return
+        previous = self._passive_fluid_sim_tick
+        self._passive_fluid_sim_tick = pulse
+        if previous < 0 or pulse // 20 != previous // 20:
+            self.passive_fluids.discover()
+        if self.passive_fluids.api is None:
+            return
+        for key in list(self._passive_fluid_nodes):
+            self.passive_fluids.load(key)
 
     def _sync_template_fluids(self):
         # type: () -> None
@@ -4507,6 +4564,18 @@ class ServerBootstrap(object):
                 elif change.kind == ChangeKind.REMOVED:
                     self._template_fluid_nodes.discard(key)
                     self.template_fluids.unload(key, flush=False)
+            if self.passive_fluids is not None and change.device_id == PASSIVE_FLUID_PORT_ID:
+                key = change.ref.node_key
+                if change.kind in (ChangeKind.ADDED, ChangeKind.LOADED):
+                    self._passive_fluid_nodes.add(key)
+                    if self.passive_fluids.api is not None:
+                        self.passive_fluids.load(key)
+                elif change.kind == ChangeKind.UNLOADED:
+                    self._passive_fluid_nodes.discard(key)
+                    self.passive_fluids.unload(key, flush=True)
+                elif change.kind == ChangeKind.REMOVED:
+                    self._passive_fluid_nodes.discard(key)
+                    self.passive_fluids.unload(key, flush=False)
             if self.production is not None and change.kind == ChangeKind.REMOVED:
                 key = change.node_key
                 self.production.on_removed(key.dimension, key.x, key.y, key.z)
@@ -4805,6 +4874,8 @@ class ServerBootstrap(object):
         report["fluids"] = self.fluids.diagnostics()
         if self.template_fluids is not None:
             report["template_fluids"] = self.template_fluids.diagnostics()
+        if self.passive_fluids is not None:
+            report["passive_fluids"] = self.passive_fluids.diagnostics()
         report["inventories"] = self.inventories.diagnostics()
         report["transfer_policy"] = self.transfer_policy.describe()
         report["transfer_unresolved"] = self.transfer_policy.unresolved_report()

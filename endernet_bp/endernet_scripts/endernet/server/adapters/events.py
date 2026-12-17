@@ -22,6 +22,7 @@ from ...common.definitions import (
     CONTAINER_SCREENS,
     ENERGY_INPUT_ID,
     INFO_SCREENS,
+    PASSIVE_FLUID_PORT_ID,
     REMOTE_MODEM_IDS,
     SIX_WAY_ITEM_PORTS,
     TEMPLATE_PORT_ID,
@@ -254,6 +255,7 @@ class ServerEventBinder(object):
         ports=None,
         energy_inputs=None,
         template_fluids=None,
+        passive_fluids=None,
         production=None,
         multiblocks=None,
         open_multiblock_ui=None,
@@ -293,6 +295,7 @@ class ServerEventBinder(object):
         self.ports = ports
         self.energy_inputs = energy_inputs
         self.template_fluids = template_fluids
+        self.passive_fluids = passive_fluids
         #: 生产机器（`adapters/production.ProductionService`）。方块实体 tick、容器四事件、拆除、
         #: 尝试拆除、区块卸载各转一行给它；为 None 时什么都不转。
         self.production = production
@@ -626,6 +629,8 @@ class ServerEventBinder(object):
             self.energy_inputs.unload(NodeKey(dimension, x, y, z))
         if block_name == TEMPLATE_PORT_ID and self.template_fluids is not None:
             self.template_fluids.unload(NodeKey(dimension, x, y, z))
+        if block_name == PASSIVE_FLUID_PORT_ID and self.passive_fluids is not None:
+            self.passive_fluids.unload(NodeKey(dimension, x, y, z))
         if self.production is not None:
             self.production.on_removed(dimension, x, y, z)
         if not self._is_ours(block_name):
@@ -700,6 +705,8 @@ class ServerEventBinder(object):
             self.energy_inputs.unload_chunk(chunk_key)
         if self.template_fluids is not None:
             self.template_fluids.unload_chunk(chunk_key)
+        if self.passive_fluids is not None:
+            self.passive_fluids.unload_chunk(chunk_key)
         if self.production is not None:
             self.production.on_chunk_unloaded(dimension, chunk_x, chunk_z)
         self.world.note_chunk_unloaded(chunk_key)

@@ -20,6 +20,10 @@
 物品与流体共用库存索引、脏键集合及终端发布版本。
 """
 
+from ...common.definitions import (
+    PASSIVE_FLUID_PORT_ID,
+    PASSIVE_FLUID_PORT_SLOT_COUNT,
+)
 from ...common.protocol import (
     BlockReason,
     CommandResult,
@@ -2043,6 +2047,8 @@ class StorageService(NetworkService):
         merged = state.config.to_dict()
         if "slot_items" in raw and (state.config.slot_items is not None or raw["slot_items"] is not None):
             return self._reject(command, Reason.BAD_PARAMETER, "请按槽提交配置")
+        if "slot_fluids" in raw and (state.config.slot_fluids is not None or raw["slot_fluids"] is not None):
+            return self._reject(command, Reason.BAD_PARAMETER, "请按槽提交配置")
         if "slot_item" in raw:
             edit = raw["slot_item"]
             if (state.config.slot_items is None or len(raw) != 1 or not isinstance(edit, dict)
@@ -2054,9 +2060,21 @@ class StorageService(NetworkService):
                 return self._reject(command, Reason.SUPPLY_SLOTS_INVALID, "供货位越界")
             items[slot] = edit["item_id"]
             raw = {}
+        elif "slot_fluid" in raw:
+            edit = raw["slot_fluid"]
+            if (state.config.slot_fluids is None or len(raw) != 1 or not isinstance(edit, dict)
+                    or set(edit) != set(("slot", "fluid_id"))):
+                return self._reject(command, Reason.BAD_PARAMETER, "逐槽流体配置格式错误")
+            slot = edit["slot"]
+            fluids = merged["slot_fluids"]
+            if isinstance(slot, bool) or not isinstance(slot, INTEGER_TYPES) or not 0 <= slot < len(fluids):
+                return self._reject(command, Reason.SUPPLY_SLOTS_INVALID, "供货位越界")
+            fluids[slot] = edit["fluid_id"]
+            raw = {}
         elif "supply_slots" in raw or "filter" in raw:
             # Older clients submit a shared filter and supply-slot indices.
             merged["slot_items"] = None
+            merged["slot_fluids"] = None
         if state.device_id == "endernet:bus_item_input" and "filter_mode" in raw:
             if raw["filter_mode"] not in tuple(FILTER_MODES):
                 return self._reject(command, Reason.BAD_PARAMETER, "未知的过滤模式")
@@ -2071,7 +2089,7 @@ class StorageService(NetworkService):
                 )
         try:
             config = PortConfig.from_dict(merged, self.ports.policy)
-            if state.device_id != "endernet:bus_item_io":
+            if state.device_id not in ("endernet:bus_item_io", PASSIVE_FLUID_PORT_ID):
                 normalize_item_config(config, state.device_id, validate=False)
         except (KeyError, TypeError, ValueError) as error:
             return self._reject(
@@ -2118,6 +2136,8 @@ class StorageService(NetworkService):
         if state.device_id == "endernet:bus_item_input":
             limit = 16
             count = max([count] + [len(entries) for entries in config.item_filters.values()])
+        elif state.device_id == PASSIVE_FLUID_PORT_ID:
+            limit = int(PASSIVE_FLUID_PORT_SLOT_COUNT.value)
         if count > limit:
             return CommandResult.rejected(
                 prefix,
