@@ -152,10 +152,6 @@ ROLE_FILTER_MODES = {
     TEMPLATE: frozenset([MODE_WHITELIST]),
 }
 
-#: 空名单在替身口径下的含义（**未定案**，见 `PortPolicy.empty_filter_means`）。
-EMPTY_MEANS_NOTHING = "nothing"
-EMPTY_MEANS_EVERYTHING = "everything"
-
 #: 默认的堆叠上限。**只在**适配器答不出 `stack_limit_of` 时兜底——
 #: 真实上限由容器的 `maxStackSize` 决定，不能拿它当「每格 64 件」的策略。
 DEFAULT_STACK_LIMIT = 64
@@ -262,7 +258,6 @@ class PortPolicy(object):
         "intake_buffer_capacity",
         "intake_filter_limit",
         "default_filter_mode",
-        "empty_filter_means",
         "max_batch",
         "probe_unit",
         "cached_items_on_disable",
@@ -274,7 +269,6 @@ class PortPolicy(object):
         template_buffer_capacity=None,
         intake_filter_limit=16,
         default_filter_mode=MODE_WHITELIST,
-        empty_filter_means=EMPTY_MEANS_NOTHING,
         max_batch=64,
         probe_unit=1,
         output_cache_capacity=None,
@@ -283,7 +277,7 @@ class PortPolicy(object):
         output_cache_strategy="demand_round_robin",
         template_fluid_buffer_capacity=None,
     ):
-        # type: (int, int, str, str, int, int, int, int, str, str, int) -> None
+        # type: (int, int, str, int, int, int, int, str, str, int) -> None
         #: **R05**：样板接口的**原料缓冲**能装多少件。
         #: 与它那 9 个样板槽无关——规格明写「不能用 9 个样板槽推算」。
         #: 替身按「若干格 × 一个通用堆叠上限」估；真实值定案前不落进交付。
@@ -334,11 +328,8 @@ class PortPolicy(object):
         )
         #: 其他角色的兼容策略；主动物品存货口固定16项，不读取此上限。
         self.intake_filter_limit = int(intake_filter_limit)
-        #: 其他角色和旧配置的默认模式；新物品存货口显式初始化为黑名单。
+        #: 旧配置缺少模式时的兼容值；新物品和流体存货口均初始化为黑名单。
         self.default_filter_mode = default_filter_mode
-        #: **待确认**：空名单是什么意思。替身取「什么都不搬」，
-        #: 因为它是唯一不会让一台刚放下的接口立刻动手的解释。
-        self.empty_filter_means = empty_filter_means
         #: R05：单次尝试最多搬多少。**这是唯一真正的吞吐旋钮**——
         #: 一轮轮询只发一条命令、只搬一次，因此每轮的搬运量上界就是它
         #: （真实落地的量还要过介质额度那一关）。
@@ -370,8 +361,6 @@ class PortPolicy(object):
             )
         if self.default_filter_mode not in FILTER_MODES:
             raise ValueError("未知默认过滤模式: %r" % (self.default_filter_mode,))
-        if self.empty_filter_means not in (EMPTY_MEANS_NOTHING, EMPTY_MEANS_EVERYTHING):
-            raise ValueError("未知空名单口径: %r" % (self.empty_filter_means,))
         if self.max_batch <= 0:
             raise ValueError("max_batch 必须为正，得到 %r" % (self.max_batch,))
         if self.probe_unit <= 0:
@@ -426,13 +415,7 @@ class PortPolicy(object):
                 "field": "port.default_filter_mode",
                 "rule": "R05",
                 "value": self.default_filter_mode,
-                "note": "其他接口默认模式的兼容策略；主动物品存货口新设备固定黑名单",
-            },
-            {
-                "field": "port.empty_filter_means",
-                "rule": "R05",
-                "value": self.empty_filter_means,
-                "note": "其他接口的空名单兼容策略；两种主动物品口不使用此替身",
+                "note": "旧配置缺少模式时的兼容策略；新存货口固定黑名单",
             },
             {
                 "field": "port.max_batch",
@@ -473,7 +456,6 @@ class PortPolicy(object):
             "intake_buffer_capacity": self.intake_buffer_capacity,
             "intake_filter_limit": self.intake_filter_limit,
             "default_filter_mode": self.default_filter_mode,
-            "empty_filter_means": self.empty_filter_means,
             "cached_items_on_disable": self.cached_items_on_disable,
             "max_batch": self.max_batch,
             "probe_unit": self.probe_unit,
@@ -496,9 +478,7 @@ class PortConfig(object):
     | 取货（被动取货 / 主动取货口） | **只白名单** | `blocks.md`：「允许设定 9 种」是个显式集合 |
     | 存货口 | 白名单 / 黑名单 | `blocks.md`：「有黑名单/白名单模式」 |
 
-    **空名单的含义尚未定案**（文档明写：空名单行为、默认模式、存货过滤上限
-    都待确认），因此它走 `PortPolicy.empty_filter_means` 的替身口径——
-    替身取「什么都不搬」，因为那是唯一不会让一台刚放下的接口立刻动手的解释。
+    空黑名单允许全部资源，空白名单拒绝全部资源。物品存货口已有的缓冲仍可入网。
 
     ## 供货位（2026-09-25 接口规格）
 
@@ -537,10 +517,10 @@ class PortConfig(object):
         cache_enabled=True,
         item_filters=None,
         slot_items=None,
-        stock_rules=(),
         slot_fluids=None,
+        stock_rules=(),
     ):
-        # type: (bool, str, tuple, int, str, tuple, bool, object, object, object) -> None
+        # type: (bool, str, tuple, int, str, tuple, bool, object, object, object, object) -> None
         if direction not in DIRECTIONS:
             raise ValueError("未知方向: %r" % (direction,))
         if filter_mode not in FILTER_MODES:
@@ -579,7 +559,7 @@ class PortConfig(object):
 
     def is_ready_for(self, role, policy=None):
         # type: (str, PortPolicy) -> bool
-        """能不能开工。**「空名单」在这里是唯一依赖未定案口径的分支。**"""
+        """空黑名单允许存货口吸取任意资源，空白名单不主动搬运。"""
         if not self.enabled:
             return False
         if role == TEMPLATE or (
@@ -587,27 +567,13 @@ class PortConfig(object):
         ):
             # 样板按订单投料，逐槽物品/流体接口默认全部空槽均可存货。
             return True
-        if self.filter:
-            return True
-        if role in (PASSIVE, OUTPUT):
-            # 取货类：空名单就是没配置。与 `blocks.md` 的「设定 N 种」一致。
-            return False
-        means = (
-            policy.empty_filter_means if policy is not None else EMPTY_MEANS_NOTHING
-        )
-        return means == EMPTY_MEANS_EVERYTHING
+        return bool(self.filter) or (role == INTAKE and self.filter_mode == MODE_BLACKLIST)
 
     def matches(self, key, policy=None):
         # type: (ResourceKey, PortPolicy) -> bool
         """这种资源是否在过滤范围内。"""
         if self.filter_mode == MODE_BLACKLIST:
             return key not in self.filter
-        if not self.filter:
-            means = (
-                policy.empty_filter_means if policy is not None
-                else EMPTY_MEANS_NOTHING
-            )
-            return means == EMPTY_MEANS_EVERYTHING
         return key in self.filter
 
     def allows(self, direction):
@@ -670,8 +636,8 @@ class PortConfig(object):
             data.get("cache_enabled", True),
             data.get("item_filters"),
             data.get("slot_items"),
-            data.get("stock_rules", ()),
             data.get("slot_fluids"),
+            data.get("stock_rules", ()),
         )
 
     def __repr__(self):
@@ -1298,7 +1264,7 @@ class PortStore(object):
         if facing is None and record is not None:
             facing = record.facing
         state = PortState(ref, device_id, role, PortConfig(), None, facing)
-        if device_id == "endernet:bus_item_input":
+        if role == INTAKE:
             state.config.filter_mode = MODE_BLACKLIST
         normalize_item_config(state.config, device_id)
         if role == PASSIVE:
@@ -2452,11 +2418,7 @@ class PortRunner(object):
 #: 但接口就是不动。
 def port_blocker(state, policy=None):
     # type: (PortState, PortPolicy) -> object
-    """一台接口当前为什么不工作。诊断、轮询与命令处理共用这一份措辞。
-
-    `policy` 只在「空名单是什么意思」这一条上用到——那一条尚未定案，
-    必须由策略回答，不能在这里写死。
-    """
+    """诊断、轮询与命令处理共用的接口阻塞原因。"""
     if state is None:
         return BlockReason(Reason.DEVICE_GONE, "目标位置上没有接口实例")
     if not state.loaded:
@@ -2561,6 +2523,7 @@ def config_view(state, policy, ports=None):
     ):
         endpoint, reason, detail = ports.facing_endpoint(state)
         facing_status = "外部容器：已接入" if endpoint is not None else "外部容器：未接入"
+    fluid_buffer = _fluid_buffer_view(state)
     fluid_slots = None
     if state.device_id == PASSIVE_FLUID_PORT:
         fluid_slots = (
@@ -2594,7 +2557,33 @@ def config_view(state, policy, ports=None):
         "filter_modes": sorted(ROLE_FILTER_MODES.get(state.role, FILTER_MODES)),
         "blocker": blocker.to_dict() if blocker is not None else None,
         "buffer_summary": summary,
+        "fluid_buffer": fluid_buffer,
         "fluid_slots": fluid_slots,
+    }
+
+
+def _fluid_buffer_view(state):
+    # type: (PortState) -> object
+    """流体接口的缓冲液位快照；非流体接口或无缓冲时返回 None。"""
+    if not is_fluid_port(state.device_id) or state.buffer is None:
+        return None
+    capacity = state.buffer.fluid_capacity
+    if capacity is None:
+        capacity = state.buffer.capacity
+    fluid_id = ""
+    amount = 0
+    for lot in state.buffer.lots():
+        key_dict = lot.get("resource_key") or {}
+        if key_dict.get("kind") == "fluid" and lot.get("count", 0) > 0:
+            name = key_dict.get("name") or ""
+            if not fluid_id:
+                fluid_id = name
+            if name == fluid_id:
+                amount += int(lot.get("count", 0))
+    return {
+        "fluid_id": fluid_id,
+        "amount": amount,
+        "capacity": int(capacity),
     }
 
 
@@ -2788,9 +2777,7 @@ class PortDispatcher(object):
         # type: (PortState, str, object) -> CommandResult
         """读朝向容器的可提取内容，向主控请求存入网络。
 
-        过滤为空时**取全部**——blocks.md 对存货口的原话是「可以存入**任意**
-        物品/流体」，因此空过滤在这里是有意义的配置，而不是缺省
-        （`PortConfig.is_ready_for` 按角色区分这件事）。
+        空黑名单允许吸取全部资源，空白名单禁止吸取新资源。
         """
         if state.device_id == "endernet:bus_item_input":
             return self._item_intake(state, request_id, topology_version)

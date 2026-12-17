@@ -30,6 +30,7 @@ from .....tooldelta.ui import Binder, RegistToolDeltaScreen
 
 from ....common.definitions import PASSIVE_FLUID_PORT_ID, PASSIVE_FLUID_PORT_SLOT_COUNT
 from .port_panel import (
+    FLUID_FILTER_EMBLEM_ICON,
     MAIN as PORT_MAIN,
     SETTINGS_CACHE_SWITCH,
     SETTINGS_FILTER_BUTTON,
@@ -348,6 +349,12 @@ class BusFluidInputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
     MODE_TEXT = SETTINGS_MODE_TEXT
     FILTER_BUTTON_SETTINGS = SETTINGS_FILTER_BUTTON
     FILTER_TITLE_FROM_MODE = True
+    MAIN_MODE_ICON_PATH = FLUID_FILTER_EMBLEM_ICON
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.facing")
+    def port_facing(self):
+        model = getattr(self, "port_config", None)
+        return model.facing_status if model is not None else "外部容器：未接入"
 
     @Binder.binding(Binder.BF_BindString, "#EnderNetPort.filter_detail")
     def port_filter_detail(self):
@@ -355,6 +362,18 @@ class BusFluidInputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
         if model is None or not model.ready():
             return "设置过滤流体名单"
         return "当前 %s 项" % (model.filter_count_text(),)
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.ctrl_sub")
+    def port_ctrl_sub(self):
+        model = getattr(self, "port_config", None)
+        if model is None or not model.ready():
+            return "过滤/名单配置"
+        return "%s · %s" % (model.mode_visual()[2], model.filter_count_text())
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.fluid_footer")
+    def port_fluid_footer(self):
+        model = getattr(self, "port_config", None)
+        return model.fluid_footer_text() if model is not None else "流体缓存"
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_io.main", is_proxy=True)
@@ -523,7 +542,6 @@ class BusFluidPanel(FluidPortPanelBase):
                 except Exception:
                     self.failures["errors"] += 1
         return changed
-
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_output.main", is_proxy=True)

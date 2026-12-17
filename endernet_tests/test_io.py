@@ -53,7 +53,6 @@ from endernet.server.devices.bus_io import (
     CACHE_ON_DISABLE,
     CACHE_RETURN_TO_NETWORK,
     DEFAULT_STACK_LIMIT,
-    EMPTY_MEANS_EVERYTHING,
     MODE_BLACKLIST,
     MODE_WHITELIST,
     ROLE_FILTER_MODES,
@@ -331,13 +330,14 @@ class TestPortConfig(unittest.TestCase):
         self.assertTrue(PortConfig().is_ready_for(TEMPLATE, PortPolicy()))
         self.assertFalse(PortConfig(enabled=False).is_ready_for(TEMPLATE, PortPolicy()))
 
-    def test_the_empty_filter_knob_changes_it(self):
-        """口径可注入：把空名单解释成「全部」时，存货口就开工了。"""
-        policy = PortPolicy(empty_filter_means=EMPTY_MEANS_EVERYTHING)
-        self.assertTrue(PortConfig().is_ready_for(INTAKE, policy))
-        self.assertTrue(PortConfig().matches(STONE, policy))
-        # 取货类**不**受这个口径影响：它的空名单永远是「没配置」。
-        self.assertFalse(PortConfig().is_ready_for(OUTPUT, policy))
+    def test_empty_intake_filter_depends_only_on_mode(self):
+        for mode, allowed in ((MODE_BLACKLIST, True), (MODE_WHITELIST, False)):
+            config = PortConfig(filter_mode=mode)
+            for policy in (None, PortPolicy()):
+                self.assertEqual(config.is_ready_for(INTAKE, policy), allowed)
+                self.assertEqual(config.matches(STONE, policy), allowed)
+                self.assertEqual(config.matches(WATER, policy), allowed)
+        self.assertFalse(PortConfig(enabled=False, filter_mode=MODE_BLACKLIST).is_ready_for(INTAKE))
 
     def test_supply_slots_are_sorted_and_deduplicated(self):
         config = PortConfig(supply_slots=(3, 0, 3, 1))
@@ -862,6 +862,7 @@ class TestPortPolicy(unittest.TestCase):
     def test_unresolved_fields_carry_their_rule_numbers(self):
         report = PortPolicy().unresolved_report()
         self.assertTrue(report)
+        self.assertNotIn("port.empty_filter_means", [item["field"] for item in report])
         for item in report:
             self.assertTrue(item["field"].startswith("port."))
             self.assertEqual(item["rule"], "R05")
@@ -874,8 +875,7 @@ class TestPortPolicy(unittest.TestCase):
         for kwargs in ({"template_buffer_capacity": 0},
                        {"intake_filter_limit": 0},
                        {"max_batch": 0}, {"probe_unit": 0},
-                       {"default_filter_mode": "whatever"},
-                       {"empty_filter_means": "whatever"}):
+                       {"default_filter_mode": "whatever"}):
             with self.assertRaises(ValueError):
                 PortPolicy(**kwargs)
 
@@ -1368,17 +1368,10 @@ class TestIntakePort(PortFixture):
         self.assertEqual(self.coordinator.pending_reconcile()[0]["unresolved"], 5)
 
     def test_an_empty_whitelist_does_not_absorb_new_stock(self):
-        """**空名单的含义尚未定案**，替身口径取「什么都不搬」。
-
-        旧实现把存货口的空过滤当成「接收任意物品」——那是一次**推断**，
-        而 2026-09-25 的规格把「空名单行为」明确列为待确认。现在它走
-        `PortPolicy.empty_filter_means`，替身取最保守的那一侧。
-        """
+        """空白名单拒绝新物品，已有缓冲仍可入网。"""
         self.box.set_slot(0, ContainerEntry(STONE, 9))
         self.configure(filter=())
         self.assertFalse(self.state.config.is_ready_for(INTAKE, self.ports.policy))
-        # **门在 `port_blocker`**：轮询、命令处理与只读诊断共用它。
-        # 命令处理器本身不重复判定（那正是「一份门」的意思）。
         blocker = port_blocker(self.state, self.ports.policy)
         self.assertIsNone(blocker)  # 空白名单不阻塞已有缓冲入网
         self.result()

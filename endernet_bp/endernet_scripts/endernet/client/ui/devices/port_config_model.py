@@ -72,6 +72,7 @@ class PortConfigModel(object):
         "blocker",
         "buffer_summary",
         "facing_status",
+        "fluid_buffer",
         "fluid_slots",
         "notice",
         "pending",
@@ -92,6 +93,7 @@ class PortConfigModel(object):
         self.blocker = None
         self.buffer_summary = None
         self.facing_status = "外部容器：未知"
+        self.fluid_buffer = None
         self.fluid_slots = None
         #: 上一条失败的文案。**目前没有显示位置**（缺项，见交付说明），
         #: 因此它先落在 `diagnostics()` 里。
@@ -126,6 +128,8 @@ class PortConfigModel(object):
         self.blocker = dict(message.blocker) if message.blocker is not None else None
         self.buffer_summary = message.buffer_summary
         self.facing_status = message.facing_status
+        fluid_buffer = getattr(message, "fluid_buffer", None)
+        self.fluid_buffer = dict(fluid_buffer) if fluid_buffer is not None else None
         fluid_slots = getattr(message, "fluid_slots", None)
         self.fluid_slots = (
             [dict(slot) for slot in fluid_slots] if fluid_slots is not None else None
@@ -334,6 +338,32 @@ class PortConfigModel(object):
         # type: () -> str
         """供主界面过滤状态卡展示的模式标题。"""
         return "过滤：%s" % (self.mode_visual()[2],)
+
+    def fluid_level(self):
+        # type: () -> tuple
+        """`(fluid_id, amount, capacity, ratio)`；无流体或未就绪时返回 `("", 0, 0, 0.0)`。"""
+        buf = self.fluid_buffer
+        if not isinstance(buf, dict):
+            return ("", 0, 0, 0.0)
+        fluid_id = buf.get("fluid_id") or ""
+        amount = int(buf.get("amount") or 0)
+        capacity = int(buf.get("capacity") or 0)
+        if not fluid_id or amount <= 0 or capacity <= 0:
+            return ("", 0, capacity, 0.0)
+        ratio = max(0.0, min(1.0, float(amount) / float(capacity)))
+        return (fluid_id, amount, capacity, ratio)
+
+    def fluid_footer_text(self):
+        # type: () -> str
+        """流体缓存槽底部文案：空槽显示「流体缓存」，有液时显示当前量。"""
+        fluid_id, amount, _capacity, _ratio = self.fluid_level()
+        if not fluid_id or amount <= 0:
+            return "流体缓存"
+        if amount >= 1000 and amount % 1000 == 0:
+            return "%d B" % (amount // 1000,)
+        if amount >= 1000:
+            return "%.1f B" % (float(amount) / 1000.0,)
+        return "%d mB" % (amount,)
 
     # -- 在途与回执 ----------------------------------------------------
 

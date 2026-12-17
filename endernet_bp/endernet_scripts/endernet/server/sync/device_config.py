@@ -54,6 +54,7 @@ def build_config_message(view):
         blocker=view["blocker"],
         buffer_summary=view["buffer_summary"],
         facing_status=view.get("facing_status", "外部容器：未知"),
+        fluid_buffer=view.get("fluid_buffer"),
         fluid_slots=view.get("fluid_slots"),
     )
 

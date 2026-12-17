@@ -3316,6 +3316,7 @@ class PortConfigMessage(SyncMessage):
         "blocker",
         "buffer_summary",
         "facing_status",
+        "fluid_buffer",
         "fluid_slots",
     )
 
@@ -3331,6 +3332,7 @@ class PortConfigMessage(SyncMessage):
         "blocker",
         "buffer_summary",
         "facing_status",
+        "fluid_buffer",
         "fluid_slots",
     )
 
@@ -3345,6 +3347,7 @@ class PortConfigMessage(SyncMessage):
         blocker=None,
         buffer_summary=None,
         facing_status="外部容器：未知",
+        fluid_buffer=None,
         fluid_slots=None,
     ):
         self.device_id = device_id
@@ -3360,6 +3363,7 @@ class PortConfigMessage(SyncMessage):
         self.blocker = dict(blocker) if blocker is not None else None
         self.buffer_summary = buffer_summary
         self.facing_status = facing_status
+        self.fluid_buffer = dict(fluid_buffer) if fluid_buffer is not None else None
         self.fluid_slots = (
             [dict(slot) for slot in fluid_slots] if fluid_slots is not None else None
         )
@@ -3422,6 +3426,15 @@ class PortConfigMessage(SyncMessage):
         summary = data["buffer_summary"]
         if summary is not None and not isinstance(summary, _TEXT_TYPES):
             raise TypeError("port_config.buffer_summary 必须是文本或 None")
+        fluid_buffer = data["fluid_buffer"]
+        if fluid_buffer is not None:
+            if not isinstance(fluid_buffer, dict):
+                raise TypeError("port_config.fluid_buffer 必须是字典或 None")
+            _require_fields(fluid_buffer, ("fluid_id", "amount", "capacity"), "port_config.fluid_buffer")
+            if not isinstance(fluid_buffer["fluid_id"], _TEXT_TYPES):
+                raise TypeError("port_config.fluid_buffer.fluid_id 必须是文本")
+            _require_count(fluid_buffer["amount"], "port_config.fluid_buffer.amount")
+            _require_count(fluid_buffer["capacity"], "port_config.fluid_buffer.capacity")
         fluid_slots = data["fluid_slots"]
         if fluid_slots is not None:
             if not isinstance(fluid_slots, (list, tuple)):
@@ -3453,6 +3466,7 @@ class PortConfigMessage(SyncMessage):
             "blocker": dict(self.blocker) if self.blocker is not None else None,
             "buffer_summary": self.buffer_summary,
             "facing_status": self.facing_status,
+            "fluid_buffer": dict(self.fluid_buffer) if self.fluid_buffer is not None else None,
             "fluid_slots": (
                 [dict(slot) for slot in self.fluid_slots]
                 if self.fluid_slots is not None
@@ -3477,6 +3491,7 @@ class PortConfigMessage(SyncMessage):
             blocker=data["blocker"],
             buffer_summary=data["buffer_summary"],
             facing_status=data["facing_status"],
+            fluid_buffer=data["fluid_buffer"],
             fluid_slots=data["fluid_slots"],
         )
 

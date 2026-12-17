@@ -161,6 +161,7 @@ _VIEW_ITEM_ACTIONS = frozenset((
     "template_encode", "template_input_put", "template_input_take",
     "template_output_take",
     "order_submit", "preview_request", "preview_cancel",
+    "port_configure",
 ))
 _VIEW_ORDER_ACTIONS = frozenset((
     "order_cancel", "order_submit", "preview_request", "preview_cancel",

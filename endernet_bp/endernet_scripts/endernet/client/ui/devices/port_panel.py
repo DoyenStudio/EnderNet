@@ -34,7 +34,15 @@
    只涨不落，而症状是「改过一次之后再也发不出命令」。
 """
 
-from ..shared import window_control
+from ..shared import (
+    on_click,
+    resolve_fluid_texture,
+    set_image_sprite,
+    set_image_uv,
+    set_relative_height,
+    show_item,
+    window_control,
+)
 from ....common.protocol import MSG_PORT_CONFIG, VIEW_ITEM
 from . import port_config_model
 from ..shared import slot_layout, stack_size
@@ -45,7 +53,6 @@ from ..windows.item_list import show_item_list_window
 from ..windows.select_fluid import WINDOW_ATTRIBUTE as SELECT_FLUID_WINDOW_ATTRIBUTE
 from ..windows.select_item import WINDOW_ATTRIBUTE as SELECT_WINDOW_ATTRIBUTE
 from .proxy_panel import ProxyPanelBase
-from ..shared import on_click, show_item
 from ..shared.button_utils import button_content_paths
 from ..terminal import TerminalCache
 from ..windows.list_bindings import (
@@ -68,6 +75,8 @@ SETTINGS_BTN = MAIN + "/settings_btn"
 SUMMARY_ICON = MAIN + "/item_set_panel/selected_item_renderer"
 SUMMARY_TEXT = MAIN + "/item_set_panel/item_set_tip_text"
 SUMMARY_BUTTON = MAIN + "/item_set_panel/interact_btn"
+FLUID_FILL = MAIN + "/fluid_slot/clip_panel/fluid_fill"
+FLUID_FILTER_EMBLEM_ICON = MAIN + "/right_deck_cards/ctrl_card/filter_emblem/filter_icon"
 
 #: 设置窗内部的控件名（相对于窗口根）。
 SETTINGS_CLOSE = "close"
@@ -145,7 +154,7 @@ class PortConfigPanelBase(ProxyPanelBase):
 class _ConfigurablePortPanelBase(PortConfigPanelBase):
     """物品／流体接口屏的配置半边。子类用类属性描述差异。"""
 
-    #: 名单与逐槽选物品要看网络库存，因此仍开物品视图。
+    #: 名单与逐槽选择要看网络库存，因此仍开物品视图（内含物品与流体行）。
     VIEW_KIND = VIEW_ITEM
     #: 资源种类（`"item"` 或 `"fluid"`）。
     RESOURCE_KIND = "item"
@@ -168,6 +177,10 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
     MODE_BUTTON = None
     MODE_ICON = None
     MODE_TEXT = None
+    #: 主面板上随过滤模式变图标的徽章路径；`None` = 无此控件。
+    MAIN_MODE_ICON_PATH = None
+    #: 流体缓存槽填充图像路径；`None` = 非流体槽。
+    FLUID_FILL_PATH = None
     #: 打开名单窗口的按钮。两处**分开写**而不是「一个名字 + 一个布尔」：
     #: 一个名字在两种宿主里的解析方式不同（主面板走内容区相对路径、设置窗
     #: 走窗口内相对名），共用一个字段会让「它在哪一层」变成猜。
@@ -284,6 +297,18 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
                 self._missing("filter_button")
             else:
                 self.controls["filter_button"] = summary_button
+        if self.FLUID_FILL_PATH is not None:
+            fluid_fill = slot_layout.control(self, self.FLUID_FILL_PATH)
+            if fluid_fill is None:
+                self._missing("fluid_fill")
+            else:
+                self.controls["fluid_fill"] = fluid_fill
+        if self.MAIN_MODE_ICON_PATH is not None:
+            main_mode_icon = slot_layout.control(self, self.MAIN_MODE_ICON_PATH)
+            if main_mode_icon is None:
+                self._missing("main_mode_icon")
+            else:
+                self.controls["main_mode_icon"] = main_mode_icon
         # **必须走 `on_click`**：`slot_layout` 那条路拿到的是**引擎自己的**
         # `BaseUIControl`，它的 `asButton()` 给的是引擎的 `ButtonUIControl`,
         # 而那个类**没有 `SetCallback`**——直接写 `.asButton().SetCallback(...)`
@@ -518,6 +543,7 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
         self._refresh_summary(model)
         self._refresh_mode(model)
         self._refresh_switch(model)
+        self._refresh_fluid_display(model)
         self._flush_port_screen()
 
     def _refresh_summary(self, model):
@@ -543,7 +569,8 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
             return
         icons = self.controls.get("mode_icons")
         label = self.controls.get("mode_text")
-        if icons is None and label is None:
+        main_icon = self.controls.get("main_mode_icon")
+        if icons is None and label is None and main_icon is None:
             return
         uv, size, text = model.mode_visual()
         uv_tuple = (float(uv[0]), float(uv[1]))
@@ -562,11 +589,18 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
                 if written.get(path) == (uv_tuple, size_tuple):
                     continue
                 try:
-                    icon.asImage().SetUV(uv_tuple, size_tuple)
+                    set_image_uv(icon, uv_tuple, size_tuple)
                     written[path] = (uv_tuple, size_tuple)
                     changed = True
                 except Exception:
                     self.failures["errors"] += 1
+        if main_icon is not None and self.controls.get("main_mode_icon_uv") != (uv_tuple, size_tuple):
+            try:
+                set_image_uv(main_icon, uv_tuple, size_tuple)
+                self.controls["main_mode_icon_uv"] = (uv_tuple, size_tuple)
+                changed = True
+            except Exception:
+                self.failures["errors"] += 1
         if label is not None and self.controls.get("mode_text_value") != text:
             try:
                 label.asLabel().SetText(text)
@@ -587,6 +621,32 @@ class _ConfigurablePortPanelBase(PortConfigPanelBase):
         try:
             switch.asSwitch().SetState(model.cache_enabled())
             self._flush_port_screen()
+        except Exception:
+            self.failures["errors"] += 1
+
+    def _refresh_fluid_display(self, model):
+        fluid_fill = self.controls.get("fluid_fill")
+        if fluid_fill is None:
+            return
+        fluid_id, amount, _capacity, ratio = model.fluid_level()
+        if not fluid_id or amount <= 0 or ratio <= 0.0:
+            if self.controls.get("fluid_display_state") != ("", 0.0):
+                try:
+                    fluid_fill.SetVisible(False)
+                    self.controls["fluid_display_state"] = ("", 0.0)
+                except Exception:
+                    self.failures["errors"] += 1
+            return
+        shown = max(0.04, min(1.0, float(ratio)))
+        state = (fluid_id, round(shown, 4))
+        if self.controls.get("fluid_display_state") == state:
+            return
+        texture_path, color = resolve_fluid_texture(fluid_id)
+        try:
+            set_image_sprite(fluid_fill, texture_path, color)
+            set_relative_height(fluid_fill, shown)
+            fluid_fill.SetVisible(True)
+            self.controls["fluid_display_state"] = state
         except Exception:
             self.failures["errors"] += 1
 
@@ -613,6 +673,7 @@ class FluidPortPanelBase(FluidListWindowBindingsMixin, SelectFluidWindowBindings
     LIST_WINDOW_ATTRIBUTE = FLUID_LIST_WINDOW_ATTRIBUTE
     SELECT_WINDOW_ATTRIBUTE = SELECT_FLUID_WINDOW_ATTRIBUTE
     FILTER_TITLE = "流体列表"
+    FLUID_FILL_PATH = FLUID_FILL
 
     def _open_list_window(self, names, limit, title):
         return show_fluid_list_window(

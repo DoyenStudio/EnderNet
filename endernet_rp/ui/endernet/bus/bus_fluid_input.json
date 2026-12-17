@@ -355,9 +355,20 @@
                                                                         0.2588235294117647
                                                                     ],
                                                                     "font_type": "default",
-                                                                    "text": "外部容器： 未接入",
+                                                                    "text": "#text",
                                                                     "text_alignment": "center",
-                                                                    "font_scale_factor": 0.85
+                                                                    "font_scale_factor": 0.85,
+                                                                    "property_bag": {
+                                                                        "#text": "外部容器：未接入"
+                                                                    },
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.facing",
+                                                                            "binding_name_override": "#text",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
                                                                 }
                                                             }
                                                         ]
@@ -679,9 +690,20 @@
                                                                         0,
                                                                         -2
                                                                     ],
-                                                                    "text": "流体缓存",
+                                                                    "text": "#text",
                                                                     "text_alignment": "center",
-                                                                    "type": "label"
+                                                                    "type": "label",
+                                                                    "property_bag": {
+                                                                        "#text": "流体缓存"
+                                                                    },
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_type": "global",
+                                                                            "binding_name": "#EnderNetPort.fluid_footer",
+                                                                            "binding_name_override": "#text",
+                                                                            "binding_condition": "always"
+                                                                        }
+                                                                    ]
                                                                 }
                                                             }
                                                         ],
@@ -937,9 +959,20 @@
                                                                                     24,
                                                                                     13
                                                                                 ],
-                                                                                "text": "过滤/名单配置",
+                                                                                "text": "#text",
                                                                                 "text_alignment": "left",
-                                                                                "type": "label"
+                                                                                "type": "label",
+                                                                                "property_bag": {
+                                                                                    "#text": "过滤/名单配置"
+                                                                                },
+                                                                                "bindings": [
+                                                                                    {
+                                                                                        "binding_type": "global",
+                                                                                        "binding_name": "#EnderNetPort.ctrl_sub",
+                                                                                        "binding_name_override": "#text",
+                                                                                        "binding_condition": "always"
+                                                                                    }
+                                                                                ]
                                                                             }
                                                                         },
                                                                         {

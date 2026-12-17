@@ -324,18 +324,39 @@ class TestTemplateFluidInputs(PortFixture):
 
 
 class TestFluidPortsThroughMaster(BootstrapFixture):
-    def prepare_fluid_network(self, device_id):
+    def prepare_fluid_network(self, device_id, configure_water=True):
         self.world.facing[key(3).as_key()] = "east"
         self.build_network(port_device=device_id)
         self.mount_a_disk()
         self.tank = FakeContainer(slots=1, max_stack=1000)
         self.server.ports.fluids = FluidProviderStub(key(4), self.tank)
         ref = self.ref_at(key(3))
-        configured = self.submit("config", ref, "port_configure", config={
-            "enabled": True, "filter": [WATER.to_dict()]})
-        self.assertEqual(configured.status, STATUS_OK)
+        if configure_water:
+            configured = self.submit("config", ref, "port_configure", config={
+                "enabled": True, "filter_mode": "whitelist", "filter": [WATER.to_dict()]})
+            self.assertEqual(configured.status, STATUS_OK)
         self.accrue_quota()
         return ref
+
+    def test_empty_fluid_filter_follows_mode_when_switched(self):
+        ref = self.prepare_fluid_network("endernet:bus_fluid_input", configure_water=False)
+        vapor = ResourceKey.fluid("skybluetech:water_vapor")
+        self.tank.set_slot(0, ContainerEntry(vapor, 50))
+        state = self.server.ports.get_by_ref(ref)
+        self.assertEqual(state.config.filter_mode, "blacklist")
+        self.assertIsNone(port_blocker(state, self.server.ports.policy))
+        result = self.submit("draw", ref, "port_dispatch", intent="intake")
+        self.assertEqual(result.status, STATUS_OK)
+        moved = result.payload["receipt"]["moved"]
+        self.assertGreater(moved, 0)
+        self.assertEqual(self.tank.count_of(vapor), 50 - moved)
+
+        self.tank.set_slot(0, ContainerEntry(vapor, 50))
+        configured = self.submit("switch", ref, "port_configure", config={"filter_mode": "whitelist"})
+        self.assertEqual(configured.status, STATUS_OK)
+        blocked = self.submit("draw-again", ref, "port_dispatch", intent="intake")
+        self.assertIn(Reason.PORT_UNCONFIGURED, blocked.reason_codes())
+        self.assertEqual(self.tank.count_of(vapor), 50)
 
     def test_output_passes_controller_admission_and_deduplicates(self):
         ref = self.prepare_fluid_network("endernet:bus_fluid_output")
