@@ -1161,7 +1161,7 @@
             },
             {
                 "endernet_select_fluid_window@endernet_windows.select_fluid_window": {
-                    "layer": 65,
+                    "layer": 70,
                     "visible": false
                 }
             },
@@ -1169,6 +1169,18 @@
                 "endernet_port_settings@endernet_bus_fluid_input.settings_window": {
                     "layer": 45,
                     "visible": false
+                }
+            },
+            {
+                "endernet_stock_rule_window@endernet_windows.stock_rule_window": {
+                    "visible": false,
+                    "layer": 55
+                }
+            },
+            {
+                "endernet_number_set_window@endernet_windows.number_set_window": {
+                    "visible": false,
+                    "layer": 75
                 }
             }
         ]
@@ -1183,10 +1195,13 @@
     "settings_window": {
         "type": "panel",
         "size": [
-            140.0,
-            100
+            164.0,
+            118.0
         ],
         "controls": [
+            {
+                "modal_backdrop@endernet_windows.modal_backdrop": {}
+            },
             {
                 "bg": {
                     "type": "image",
@@ -1210,7 +1225,7 @@
                                 "type": "label",
                                 "font_type": "default",
                                 "shadow": true,
-                                "text": "存货口设置",
+                                "text": "流体存货口设置",
                                 "text_alignment": "center"
                             }
                         }
@@ -1228,31 +1243,49 @@
                 }
             },
             {
+                "settings_card": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0.0,
+                        21.0
+                    ],
+                    "size": [
+                        152.0,
+                        68.0
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/bus/card_panel"
+                }
+            },
+            {
                 "filter_mode_tip_text": {
                     "type": "label",
                     "anchor_from": "top_left",
                     "anchor_to": "top_left",
                     "offset": [
-                        8.0,
-                        24.0
+                        13.0,
+                        31.0
                     ],
+                    "layer": 2,
                     "color": [
-                        1.0,
-                        1.0,
-                        1.0
+                        0.2,
+                        0.19,
+                        0.28
                     ],
+                    "font_scale_factor": 0.9,
                     "font_type": "default",
-                    "shadow": true,
                     "text": "过滤模式",
-                    "text_alignment": "center"
+                    "text_alignment": "left"
                 }
             },
             {
                 "filter_mode_btn@endernet_ui_common.endernet_button": {
                     "type": "button",
                     "$control_alpha": 1.0,
-                    "$default_texture": "textures/endernet/ui/frame_rise_dark",
-                    "$hover_texture": "textures/endernet/ui/frame_rise_dark",
+                    "$default_texture": "textures/endernet/ui/button_light_default",
+                    "$hover_texture": "textures/endernet/ui/button_hovered",
                     "$is_new_nine_slice": false,
                     "$label_color": [
                         1,
@@ -1278,17 +1311,17 @@
                         0
                     ],
                     "$pressed_button_name": "%netease_editor_template_namespace.click",
-                    "$pressed_texture": "textures/endernet/ui/frame_rise_dark",
+                    "$pressed_texture": "textures/endernet/ui/button_pressed",
                     "$texture_layer": 2,
                     "anchor_from": "top_left",
                     "anchor_to": "top_left",
                     "offset": [
-                        52.0,
-                        22.0
+                        100.0,
+                        26.0
                     ],
                     "size": [
-                        16.0,
-                        16.0
+                        18.0,
+                        18.0
                     ],
                     "layer": 2,
                     "button_mappings": [],
@@ -1312,17 +1345,93 @@
                     "anchor_from": "top_left",
                     "anchor_to": "top_left",
                     "offset": [
-                        72.0,
-                        24.0
+                        122.0,
+                        31.0
                     ],
+                    "layer": 2,
                     "color": [
-                        0.2588235294117647,
-                        0.2588235294117647,
-                        0.2588235294117647
+                        0.2,
+                        0.19,
+                        0.28
                     ],
+                    "font_scale_factor": 0.9,
                     "font_type": "default",
                     "text": "黑名单",
-                    "text_alignment": "center"
+                    "text_alignment": "left"
+                }
+            },
+            {
+                "row_divider": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0.0,
+                        50.0
+                    ],
+                    "size": [
+                        140.0,
+                        2.0
+                    ],
+                    "layer": 2,
+                    "texture": "textures/endernet/ui/bus/divider_h"
+                }
+            },
+            {
+                "filter_list_tip_text": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        13.0,
+                        57.0
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.2,
+                        0.19,
+                        0.28
+                    ],
+                    "font_scale_factor": 0.9,
+                    "font_type": "default",
+                    "text": "流体名单",
+                    "text_alignment": "left"
+                }
+            },
+            {
+                "filter_list_sub_text": {
+                    "type": "label",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        13.0,
+                        72.0
+                    ],
+                    "size": [
+                        82.0,
+                        14.0
+                    ],
+                    "layer": 2,
+                    "color": [
+                        0.38,
+                        0.39,
+                        0.48
+                    ],
+                    "font_scale_factor": 0.7,
+                    "font_type": "default",
+                    "text": "#text",
+                    "text_alignment": "left",
+                    "property_bag": {
+                        "#text": "设置过滤流体名单"
+                    },
+                    "bindings": [
+                        {
+                            "binding_type": "global",
+                            "binding_name": "#EnderNetPort.filter_detail",
+                            "binding_name_override": "#text",
+                            "binding_condition": "always"
+                        }
+                    ]
                 }
             },
             {
@@ -1333,14 +1442,14 @@
                     "$hover_texture": "textures/endernet/ui/button_hovered",
                     "$is_new_nine_slice": false,
                     "$label_color": [
-                        1,
-                        1,
-                        1
+                        0.2,
+                        0.2,
+                        0.28
                     ],
-                    "$label_font_scale_factor": 1.0,
+                    "$label_font_scale_factor": 0.85,
                     "$label_font_size": "normal",
                     "$label_layer": 3,
-                    "$label_text": "修改",
+                    "$label_text": "编辑名单",
                     "$nine_slice_buttom": 0,
                     "$nine_slice_left": 0,
                     "$nine_slice_right": 0,
@@ -1354,15 +1463,15 @@
                     "$pressed_button_name": "%netease_editor_template_namespace.click",
                     "$pressed_texture": "textures/endernet/ui/button_pressed",
                     "$texture_layer": 2,
-                    "anchor_from": "top_right",
-                    "anchor_to": "top_right",
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
                     "offset": [
-                        -4.0,
-                        22.0
+                        100.0,
+                        60.0
                     ],
                     "size": [
-                        36.0,
-                        16.0
+                        52.0,
+                        18.0
                     ],
                     "layer": 2,
                     "button_mappings": [],
@@ -1377,8 +1486,35 @@
                             "binding_condition": "always_when_visible"
                         }
                     ],
-                    "$label_shadow": true,
+                    "$label_shadow": false,
                     "$button_content_control": "endernet_ui_common.button_label_content"
+                }
+            },
+            {
+                "stock_rules_btn@endernet_ui_common.endernet_button": {
+                    "anchor_from": "bottom_middle",
+                    "anchor_to": "bottom_middle",
+                    "offset": [
+                        0,
+                        -6
+                    ],
+                    "size": [
+                        148,
+                        18
+                    ],
+                    "$label_text": "规则设置",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "$pressed_button_name": "#EnderNetStockRules.open",
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ],
+                    "bindings": []
                 }
             }
         ]

@@ -716,6 +716,41 @@
             }
         ]
     },
+    "fluid_icon": {
+        "type": "image",
+        "size": [16, 16],
+        "keep_ratio": false,
+        "fill": true,
+        "tiled": true,
+        "uv": [0, 0],
+        "uv_size": [16, 16],
+        "texture": "#texture",
+        "property_bag": {
+            "#texture": "textures/ui/white_background"
+        },
+        "bindings": [
+            {
+                "binding_name_override": "#visible",
+                "binding_collection_name": "$fluid_collection",
+                "binding_type": "collection",
+                "binding_name": "$fluid_visible"
+            },
+            {
+                "binding_name_override": "#texture",
+                "binding_collection_name": "$fluid_collection",
+                "binding_type": "collection",
+                "binding_condition": "always_when_visible",
+                "binding_name": "$fluid_texture"
+            },
+            {
+                "binding_name_override": "#color",
+                "binding_collection_name": "$fluid_collection",
+                "binding_type": "collection",
+                "binding_condition": "always_when_visible",
+                "binding_name": "$fluid_color"
+            }
+        ]
+    },
     "item_can_be_selected": {
         "type": "panel",
         "$item_collection_name|default": "endernet_item_list",
@@ -1251,6 +1286,488 @@
         ]
     },
     "namespace": "endernet_windows",
+    "stock_rule_window": {
+        "type": "panel",
+        "size": [
+            232,
+            174
+        ],
+        "layer": 1,
+        "controls": [
+            {
+                "modal_backdrop@endernet_windows.modal_backdrop": {}
+            },
+            {
+                "bg": {
+                    "type": "image",
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/background_panel_opaque"
+                }
+            },
+            {
+                "title": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "size": [
+                        "default",
+                        16.0
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/background_panel_2_flat",
+                    "controls": [
+                        {
+                            "title_tip": {
+                                "type": "label",
+                                "layer": 1,
+                                "font_type": "default",
+                                "shadow": true,
+                                "text": "规则设置",
+                                "text_alignment": "center"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "close@endernet_ui_common.close_btn": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "size": [
+                        16,
+                        16
+                    ]
+                }
+            },
+            {
+                "scroll_view@common.scrolling_panel": {
+                    "$background_nine_slice_buttom": 0,
+                    "$background_nine_slice_left": 0,
+                    "$background_nine_slice_right": 0,
+                    "$background_nine_slice_top": 0,
+                    "$background_nineslice_size": [
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "$box_nine_slice_buttom": 0,
+                    "$box_nine_slice_left": 0,
+                    "$box_nine_slice_right": 0,
+                    "$box_nine_slice_top": 0,
+                    "$box_nineslice_size": [
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "$is_background_nine_slice": false,
+                    "$is_box_nine_slice": false,
+                    "$is_track_nine_slice": false,
+                    "$scroll_background_image_control": "netease_editor_template_namespace.scroll_background_image",
+                    "$scroll_background_texture": "textures/endernet/ui/background_bottom",
+                    "$scroll_box_mouse_image_control": "netease_editor_template_namespace.scroll_box_image",
+                    "$scroll_box_texture": "textures/ui/newTouchScrollBox",
+                    "$scroll_box_touch_image_control": "netease_editor_template_namespace.scroll_box_image",
+                    "$scroll_track_image_control": "netease_editor_template_namespace.scroll_track_image",
+                    "$scroll_track_texture": "textures/ui/ScrollRail",
+                    "$scrolling_content": "endernet_windows.stock_rule_grid",
+                    "$show_background": true,
+                    "$track_nine_slice_buttom": 0,
+                    "$track_nine_slice_left": 0,
+                    "$track_nine_slice_right": 0,
+                    "$track_nine_slice_top": 0,
+                    "$track_nineslice_size": [
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "layer": 2,
+                    "offset": [
+                        0,
+                        34
+                    ],
+                    "size": [
+                        216,
+                        112
+                    ]
+                }
+            },
+            {
+                "add_btn@endernet_ui_common.endernet_button": {
+                    "anchor_from": "bottom_right",
+                    "anchor_to": "bottom_right",
+                    "offset": [
+                        -9,
+                        -6
+                    ],
+                    "size": [
+                        80,
+                        18
+                    ],
+                    "$label_text": "＋ 添加规则",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "bindings": [
+                        {
+                            "binding_type": "global",
+                            "binding_name": "#EnderNetStockRules.can_add",
+                            "binding_name_override": "#enabled",
+                            "binding_condition": "always"
+                        }
+                    ]
+                }
+            },
+            {
+                "summary": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        10,
+                        155
+                    ],
+                    "size": [
+                        42,
+                        12
+                    ],
+                    "type": "label",
+                    "layer": 2,
+                    "text": "#text",
+                    "text_alignment": "left",
+                    "color": [
+                        0.2,
+                        0.2,
+                        0.2
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "global",
+                            "binding_name": "#EnderNetStockRules.summary",
+                            "binding_name_override": "#text",
+                            "binding_condition": "always"
+                        }
+                    ]
+                }
+            },
+            {
+                "hint": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        10,
+                        18
+                    ],
+                    "size": [
+                        212,
+                        14
+                    ],
+                    "type": "label",
+                    "layer": 2,
+                    "text": "#text",
+                    "text_alignment": "left",
+                    "color": [
+                        0.2,
+                        0.2,
+                        0.2
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "global",
+                            "binding_name": "#EnderNetStockRules.hint",
+                            "binding_name_override": "#text",
+                            "binding_condition": "always"
+                        }
+                    ]
+                }
+            },
+            {
+                "tip": {
+                    "type": "label",
+                    "text": "点击图标更换资源",
+                    "color": [
+                        0.29,
+                        0.32,
+                        0.38
+                    ],
+                    "layer": 2,
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        57,
+                        155
+                    ],
+                    "size": [
+                        82,
+                        12
+                    ],
+                    "font_scale_factor": 0.88
+                }
+            }
+        ]
+    },
+    "stock_rule_grid": {
+        "type": "grid",
+        "size": [
+            208,
+            "default"
+        ],
+        "layer": 1,
+        "collection_name": "endernet_stock_rules",
+        "grid_dimensions": [
+            1,
+            1
+        ],
+        "grid_item_template": "endernet_windows.stock_rule_row",
+        "grid_rescaling_type": "horizontal",
+        "maximum_grid_items": 16,
+        "property_bag": {
+            "#maximum_grid_items": 0
+        },
+        "bindings": [
+            {
+                "binding_type": "global",
+                "binding_name": "#EnderNetStockRules.count",
+                "binding_name_override": "#maximum_grid_items",
+                "binding_condition": "always"
+            }
+        ]
+    },
+    "stock_rule_row": {
+        "type": "panel",
+        "size": [
+            208,
+            28
+        ],
+        "layer": 1,
+        "controls": [
+            {
+                "card": {
+                    "type": "image",
+                    "texture": "textures/endernet/ui/bus/card_panel",
+                    "size": [
+                        206,
+                        26
+                    ]
+                }
+            },
+            {
+                "icon": {
+                    "type": "image",
+                    "texture": "textures/endernet/ui/container_item_slot_background",
+                    "layer": 1,
+                    "controls": [
+                        {
+                            "item": {
+                                "type": "custom",
+                                "renderer": "inventory_item_renderer",
+                                "size": [
+                                    16,
+                                    16
+                                ],
+                                "layer": 1,
+                                "property_bag": {
+                                    "#item_id_aux": 0
+                                },
+                                "bindings": [
+                                    {
+                                        "binding_type": "collection",
+                                        "binding_name": "#EnderNetStockRules.item_id_aux",
+                                        "binding_name_override": "#item_id_aux",
+                                        "binding_condition": "always",
+                                        "binding_collection_name": "endernet_stock_rules"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "fluid@endernet_windows.fluid_icon": {
+                                "layer": 2,
+                                "$fluid_collection": "endernet_stock_rules",
+                                "$fluid_visible": "#EnderNetStockRules.fluid_visible",
+                                "$fluid_texture": "#EnderNetStockRules.fluid_texture",
+                                "$fluid_color": "#EnderNetStockRules.fluid_color"
+                            }
+                        }
+                    ],
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        4,
+                        0
+                    ],
+                    "size": [
+                        18,
+                        18
+                    ]
+                }
+            },
+            {
+                "name": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        26,
+                        4
+                    ],
+                    "size": [
+                        116,
+                        12
+                    ],
+                    "type": "label",
+                    "layer": 2,
+                    "text": "#text",
+                    "text_alignment": "left",
+                    "color": [
+                        0.2,
+                        0.2,
+                        0.2
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "collection",
+                            "binding_name": "#EnderNetStockRules.name",
+                            "binding_name_override": "#text",
+                            "binding_condition": "always",
+                            "binding_collection_name": "endernet_stock_rules"
+                        }
+                    ]
+                }
+            },
+            {
+                "threshold": {
+                    "anchor_from": "top_left",
+                    "anchor_to": "top_left",
+                    "offset": [
+                        26,
+                        15
+                    ],
+                    "size": [
+                        116,
+                        12
+                    ],
+                    "type": "label",
+                    "layer": 2,
+                    "text": "#text",
+                    "text_alignment": "left",
+                    "color": [
+                        0.12,
+                        0.32,
+                        0.34
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "collection",
+                            "binding_name": "#EnderNetStockRules.threshold",
+                            "binding_name_override": "#text",
+                            "binding_condition": "always",
+                            "binding_collection_name": "endernet_stock_rules"
+                        }
+                    ],
+                    "font_scale_factor": 0.85
+                }
+            },
+            {
+                "replace@common.button": {
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        2,
+                        0
+                    ],
+                    "size": [
+                        136,
+                        26
+                    ],
+                    "layer": 3,
+                    "$pressed_button_name": "#EnderNetStockRules.replace",
+                    "bindings": [
+                        {
+                            "binding_type": "collection_details",
+                            "binding_collection_name": "endernet_stock_rules",
+                            "binding_condition": "always_when_visible"
+                        }
+                    ],
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ]
+                }
+            },
+            {
+                "edit@endernet_ui_common.endernet_button": {
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        140,
+                        0
+                    ],
+                    "size": [
+                        31,
+                        18
+                    ],
+                    "$label_text": "编辑",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "$pressed_button_name": "#EnderNetStockRules.edit",
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "collection_details",
+                            "binding_collection_name": "endernet_stock_rules",
+                            "binding_condition": "always_when_visible"
+                        }
+                    ]
+                }
+            },
+            {
+                "delete@endernet_ui_common.endernet_button": {
+                    "anchor_from": "left_middle",
+                    "anchor_to": "left_middle",
+                    "offset": [
+                        173,
+                        0
+                    ],
+                    "size": [
+                        31,
+                        18
+                    ],
+                    "$label_text": "删除",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "$pressed_button_name": "#EnderNetStockRules.delete",
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ],
+                    "bindings": [
+                        {
+                            "binding_type": "collection_details",
+                            "binding_collection_name": "endernet_stock_rules",
+                            "binding_condition": "always_when_visible"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
     "number_set_window": {
         "type": "panel",
         "size": [

@@ -3243,6 +3243,7 @@ PORT_CONFIG_FIELDS = (
     "limit",
     "cache_enabled",
     "item_filters",
+    "stock_rules",
 )
 
 #: 过滤模式的**线上词汇**。同样是镜像：真身是 `server/devices/bus_io.py` 的
@@ -3250,6 +3251,29 @@ PORT_CONFIG_FIELDS = (
 #: 允许这两个词——写错了要当场拒收，而不是让服务端在 `PortConfig` 的
 #: 构造器里抛一个「未知过滤模式」。
 PORT_FILTER_MODES = ("whitelist", "blacklist")
+
+
+STOCK_RULE_LIMIT = 16
+
+
+def validate_stock_rules(rules):
+    # type: (object) -> None
+    """资源种类由货口决定。规则只携带资源 ID，禁止同名条目覆盖。"""
+    if not isinstance(rules, (tuple, list)) or len(rules) > STOCK_RULE_LIMIT:
+        raise ValueError("库存规则必须是最多 16 项的列表")
+    seen = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or set(rule) != set(("id", "threshold")):
+            raise ValueError("库存规则需要资源 ID 和阈值")
+        name = rule["id"]
+        require_text(name, "stock_rules.id")
+        parts = name.split(":")
+        if len(parts) != 2 or not all(parts) or any(c.isspace() for c in name):
+            raise ValueError("无效的资源 ID")
+        if name in seen:
+            raise ValueError("同一资源只能设置一条规则")
+        seen.add(name)
+        require_count(rule["threshold"], "stock_rules.threshold")
 
 
 class PortConfigMessage(SyncMessage):
@@ -3314,6 +3338,7 @@ class PortConfigMessage(SyncMessage):
         self.role = role
         self.config = dict(config)
         self.config.setdefault("item_filters", None)
+        self.config.setdefault("stock_rules", [])
         self.config.setdefault("slot_items", None)
         self.filter_limit = filter_limit
         self.filter_modes = tuple(filter_modes)
@@ -3342,6 +3367,7 @@ class PortConfigMessage(SyncMessage):
         if not isinstance(config, dict):
             raise TypeError("port_config.config 必须是字典")
         _require_fields(config, PORT_CONFIG_FIELDS, "port_config.config")
+        validate_stock_rules(config["stock_rules"])
         lists = config["item_filters"]
         if lists is not None:
             if not isinstance(lists, dict) or set(lists) != set(PORT_FILTER_MODES):

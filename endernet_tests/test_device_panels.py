@@ -566,6 +566,110 @@ class TestPortConfigPanelLifecycle(unittest.TestCase):
         # FakeScreen 没有控件树，因此取不到主面板那几个。
         self.assertTrue(panel.diagnostics()["port_missing"])
 
+    def test_stock_rule_window_on_all_four_active_ports(self):
+        from test_number_set_window import NumberScreen
+        from endernet_bp.endernet_scripts.endernet.client.ui.devices import stock_rules
+
+        for cls, role in ((device_panels.BusItemOutputPanel, "output"),
+                          (device_panels.BusItemInputPanel, "intake"),
+                          (device_panels.BusFluidInputPanel, "intake"),
+                          (device_panels.BusFluidOutputPanel, "output")):
+            with self.subTest(device=cls.DEVICE_ID):
+                panel = self.panel(cls)
+                controls = NumberScreen()
+                panel._vars = controls._vars
+                panel._activated = True
+                panel.GetElement = controls.GetElement
+                panel.GetBaseUIControl = controls.GetBaseUIControl
+                panel.client = client = _FakeClient()
+                panel._attach_models(self.ref, client)
+                client.establish()
+                config = dict(enabled=True, direction="both", filter_mode="whitelist",
+                              filter=[], supply_slots=[], limit=0, cache_enabled=False)
+                client.deliver(client.session_id, protocol.PortConfigMessage(
+                    cls.DEVICE_ID, self.ref.generation, role, config, 9, filter_modes=["whitelist"]))
+                callbacks = {name: cb for (flag, name), cb in panel.screen.bindings.items()}
+                prefix = stock_rules.PREFIX
+                callbacks[prefix + "open"]()
+                window = panel._rule_window()
+                self.assertTrue(window.root.visible)
+                self.assertEqual(panel.stock_rule_summary(), "0 / 16")
+                is_fluid = cls.RESOURCE_KIND == "fluid"
+                picker = "show_select_fluid_window" if is_fluid else "show_select_item_window"
+                name = "minecraft:water" if is_fluid else "minecraft:stone"
+                other = "minecraft:lava" if is_fluid else "minecraft:dirt"
+                click = {"#collection_index": 0}
+
+                def accept():
+                    action, args, rid = client.commands[-1]
+                    self.assertEqual(action, "port_configure")
+                    self.assertEqual(list(args["config"]), ["stock_rules"])
+                    config.update(args["config"])
+                    client.results.append(mock.Mock(result=dict(request_id=rid, payload=dict(config=config))))
+                    panel._drain_receipts()
+
+                with mock.patch.object(stock_rules, picker) as show:
+                    window.add()
+                    show.call_args[0][2](name)
+                    panel._number_set_window().close()
+                    self.assertEqual(client.commands, [])
+                    window.add()
+                    show.call_args[0][2](name)
+                    number = panel._number_set_window()
+                    number.editor.SetText("100")
+                    number._confirm()
+                    self.assertFalse(panel.stock_rule_can_add())
+                    callbacks[prefix + "delete"](click)
+                    self.assertEqual(len(client.commands), 1)
+                    accept()
+                    self.assertEqual(panel.stock_rule_threshold(0),
+                                     ("%s 100 %s" % ("<" if role == "output" else ">",
+                                                     "mB" if is_fluid else "个")))
+                    window.add()
+                    show.call_args[0][2](name)
+                    self.assertIn("已有", panel.stock_rule_hint())
+                    self.assertIsNone(panel._number_set_window())
+                    callbacks[prefix + "replace"](click)
+                    show.call_args[0][2](other)
+                    accept()
+                    self.assertEqual(config["stock_rules"], [{"id": other, "threshold": 100}])
+                    callbacks[prefix + "edit"](click)
+                    number = panel._number_set_window()
+                    number.editor.SetText("0")
+                    number._confirm()
+                    accept()
+                    self.assertEqual(config["stock_rules"][0]["threshold"], 0)
+                    callbacks[prefix + "delete"](click)
+                    accept()
+                    self.assertEqual(config["stock_rules"], [])
+                panel.OnDestroy()
+                self.assertFalse(window.root.visible)
+                self.assertIsNone(panel._rule_window())
+
+    def test_stock_rules_prefabs_and_bindings(self):
+        for cls in (device_panels.BusItemOutputPanel, device_panels.BusItemInputPanel,
+                    device_panels.BusFluidInputPanel, device_panels.BusFluidOutputPanel):
+            document = _load_ui(ui_file_of(cls.DEVICE_ID))
+            settings = _settings_controls(cls.DEVICE_ID)
+            self.assertIn("stock_rules_btn", settings)
+            if cls is device_panels.BusFluidOutputPanel:
+                self.assertIn(cls.FILTER_BUTTON_SETTINGS, settings)
+            windows = {name.split("@")[0]: control for entry in document["content"]["controls"]
+                       for name, control in entry.items() if name.startswith("endernet_")}
+            for name in ("stock_rule_window", "number_set_window", "select_%s_window" % cls.RESOURCE_KIND):
+                self.assertFalse(windows["endernet_" + name]["visible"])
+            rule_layer = windows["endernet_stock_rule_window"]["layer"]
+            self.assertGreater(rule_layer, 45)
+            for name in ("number_set_window", "select_%s_window" % cls.RESOURCE_KIND):
+                self.assertGreater(windows["endernet_" + name]["layer"], rule_layer + 10)
+            panel = self.panel(cls)
+            names = {name for _, name in panel.screen.bindings}
+            names.update(name for _, collection, name in panel.screen.collection_bindings
+                         if collection == "endernet_stock_rules")
+            for name in ("open", "count", "summary", "can_add", "hint", "name", "threshold",
+                         "replace", "edit", "delete", "item_id_aux", "fluid_visible", "fluid_texture"):
+                self.assertIn("#EnderNetStockRules." + name, names)
+
     def test_destroy_hides_settings_and_closes_registered_windows(self):
         panel = self.panel()
         settings = mock.Mock()
@@ -1219,9 +1323,9 @@ class TestSharedStatusHandler(unittest.TestCase):
                     panel.OnCreate()
                     client = panel.client
                     self.assertEqual(client.opens, [(ref, 0)])
-                    # 只有要选网络物品的物品口面板开物品视图，其余只看设备自己。
+                    # 只有要选网络资源的接口面板开物品视图（内含物品与流体行），其余只看设备自己。
                     expected = (protocol.VIEW_ITEM
-                                if issubclass(panel_cls, port_panel.ItemPortPanelBase)
+                                if issubclass(panel_cls, (port_panel.ItemPortPanelBase, port_panel.FluidPortPanelBase))
                                 else protocol.VIEW_DEVICE)
                     self.assertEqual(client.view_kind, expected)
                     client.establish()

@@ -1023,13 +1023,25 @@
             },
             {
                 "endernet_select_item_window@endernet_windows.select_item_window": {
-                    "layer": 65,
+                    "layer": 70,
                     "visible": false
                 }
             },
             {
                 "endernet_importer_overlay@endernet_universal_importer.overlay_panel": {
                     "visible": false
+                }
+            },
+            {
+                "endernet_stock_rule_window@endernet_windows.stock_rule_window": {
+                    "visible": false,
+                    "layer": 55
+                }
+            },
+            {
+                "endernet_number_set_window@endernet_windows.number_set_window": {
+                    "visible": false,
+                    "layer": 75
                 }
             }
         ]
@@ -1045,7 +1057,7 @@
         "type": "panel",
         "size": [
             164.0,
-            78.0
+            100.0
         ],
         "controls": [
             {
@@ -1199,6 +1211,33 @@
                     "font_type": "default",
                     "text": "开启：经缓存中转，可手动存取\n关闭：网络直输，缓存仅可取出",
                     "text_alignment": "left"
+                }
+            },
+            {
+                "stock_rules_btn@endernet_ui_common.endernet_button": {
+                    "anchor_from": "bottom_middle",
+                    "anchor_to": "bottom_middle",
+                    "offset": [
+                        0,
+                        -6
+                    ],
+                    "size": [
+                        148,
+                        18
+                    ],
+                    "$label_text": "规则设置",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "$pressed_button_name": "#EnderNetStockRules.open",
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ],
+                    "bindings": []
                 }
             }
         ]

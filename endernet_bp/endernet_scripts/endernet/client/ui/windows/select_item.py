@@ -76,6 +76,7 @@ class SelectItemWindow(object):
     BINDING_PREFIX = BINDING_PREFIX
     CONTROL_DEFINITION = "endernet_windows.select_item_window"
     CONTROL_NAME = "endernet_select_item_window"
+    SEARCH_EDITOR_NAME = "item_search_editor"
 
     def __init__(self, screen, network_item_ids, select_callback):
         self.screen = screen
@@ -102,7 +103,7 @@ class SelectItemWindow(object):
         screen = self.screen
         self._bind_grid()
         self.root = window_control(screen, self.CONTROL_NAME)
-        self.root.GetElement("item_search_editor").asTextEditBox().SetText("")
+        self.root.GetElement(self.SEARCH_EDITOR_NAME).asTextEditBox().SetText("")
         self.root.SetVisible(True)
         for source, path in SOURCE_BUTTONS:
             self.root.GetElement(path).asButton().SetCallback(partial(self._set_source, source))

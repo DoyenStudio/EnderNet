@@ -150,6 +150,9 @@ class _NetworkStub(object):
     def keys(self):
         return tuple(self.stored)
 
+    def available_by_id(self, kind, name):
+        return sum(self.query(k)["available"] for k in self.keys() if (k.kind, k.name) == (kind, name))
+
     def query(self, key):
         count = self.stored.get(key, 0)
         return {"stored": count, "reserved": 0, "available": count, "version": 1}

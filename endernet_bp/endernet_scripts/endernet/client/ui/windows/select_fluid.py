@@ -23,6 +23,7 @@ class SelectFluidWindow(SelectItemWindow):
     SEARCH_BINDING = SEARCH_BINDING
     CONTROL_DEFINITION = "endernet_windows.select_fluid_window"
     CONTROL_NAME = "endernet_select_fluid_window"
+    SEARCH_EDITOR_NAME = "fluid_search_editor"
     COLLECTION = "endernet_select_fluids"
     BINDING_PREFIX = "#EnderNetSelectFluid."
 

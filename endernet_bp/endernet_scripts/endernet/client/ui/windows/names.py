@@ -33,3 +33,5 @@ SELECT_FLUID_SEARCH_BINDING = "#EnderNetSelectFluid.search"
 
 NUMBER_SET_WINDOW_ATTRIBUTE = "_endernet_number_set_window"
 NUMBER_SET_EDIT_BINDING = "#EnderNetNumberSet.number"
+
+STOCK_RULE_WINDOW_ATTRIBUTE = "_endernet_stock_rule_window"

@@ -16,8 +16,9 @@ if 0 > 1:
     from .....tooldelta.ui import ToolDeltaScreen  # noqa: F401
 
 
-def show_fluid_list_window(screen, fluid_ids, max_fluids, title="流体列表"):
-    # type: (ToolDeltaScreen, list[str], int, str) -> bool
+def show_fluid_list_window(screen, fluid_ids, max_fluids, title="流体列表",
+                           network_fluid_ids=None):
+    # type: (ToolDeltaScreen, list[str], int, str, object) -> bool
     """Edit fluid_ids in place; refuse a second fluid list on the same screen."""
     if WINDOW_ATTRIBUTE in screen._vars:
         return False
@@ -27,7 +28,7 @@ def show_fluid_list_window(screen, fluid_ids, max_fluids, title="流体列表"):
         raise ValueError("max_fluids must be a non-negative integer")
     if len(fluid_ids) > max_fluids:
         raise ValueError("fluid_ids exceeds max_fluids")
-    FluidListWindow(screen, fluid_ids, max_fluids, title)
+    FluidListWindow(screen, fluid_ids, max_fluids, title, network_item_ids=network_fluid_ids)
     return True
 
 
@@ -41,4 +42,6 @@ class FluidListWindow(ItemListWindow):
 
     def _show_picker(self):
         # The picker returns fluid identifiers, including fluids mapped from buckets.
-        return show_select_fluid_window(self.screen, [], self._on_item_selected)
+        return show_select_fluid_window(
+            self.screen, self.network_item_ids, self._on_item_selected
+        )

@@ -33,8 +33,10 @@ from .port_panel import (
     SETTINGS_MODE_ICON,
     SETTINGS_MODE_TEXT,
     SUMMARY_BUTTON,
+    FluidPortPanelBase,
     ItemPortPanelBase,
 )
+from .stock_rules import StockRuleBindingsMixin
 from .production_panel import (
     ResonanceMediumFabricatorPanel, EnderInfuserPanel, ResonanceChargerPanel, ResonanceHotPressPanel,
     ResonanceGeneratorPanel, ResonanceInscriberPanel,
@@ -46,7 +48,7 @@ from ..shared.pattern_preview import NativePatternPreviewMixin
 
 
 @RegistToolDeltaScreen("endernet_bus_item_output.main", is_proxy=True)
-class BusItemOutputPanel(ItemPortPanelBase):
+class BusItemOutputPanel(StockRuleBindingsMixin, ItemPortPanelBase):
     """总线物品取货口（`endernet:bus_item_output`）。
 
     5 格缓存由**引擎**按方块的 `netease_block_container` 填，脚本不碰那些
@@ -123,7 +125,7 @@ class BusItemOutputPanel(ItemPortPanelBase):
 
 
 @RegistToolDeltaScreen("endernet_bus_item_input.main", is_proxy=True)
-class BusItemInputPanel(ItemPortPanelBase):
+class BusItemInputPanel(StockRuleBindingsMixin, ItemPortPanelBase):
     """总线物品存货口（`endernet:bus_item_input`）。
 
     它的过滤面全在 `settings_window` 里：**模式按钮**（黑白名单）与
@@ -321,17 +323,46 @@ class MemorySlotPanel(ProxyPanelBase):
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_input.main", is_proxy=True)
-class BusFluidInputPanel(ProxyPanelBase):
-    """总线流体存货口：只接入公共状态与详情。"""
+class BusFluidInputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
+    """总线流体存货口（`endernet:bus_fluid_input`）：流体水位渲染、黑白名单模式与流体名单配置。"""
 
-    INFO_POWER = False
+    DEVICE_ID = "endernet:bus_fluid_input"
+    SETTINGS_DEFINITION = "endernet_bus_fluid_input.settings_window"
+    MODE_BUTTON = SETTINGS_MODE_BUTTON
+    MODE_ICON = SETTINGS_MODE_ICON
+    MODE_TEXT = SETTINGS_MODE_TEXT
+    FILTER_BUTTON_SETTINGS = SETTINGS_FILTER_BUTTON
+    FILTER_TITLE_FROM_MODE = True
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.filter_detail")
+    def port_filter_detail(self):
+        model = getattr(self, "port_config", None)
+        if model is None or not model.ready():
+            return "设置过滤流体名单"
+        return "当前 %s 项" % (model.filter_count_text(),)
 
 
 @RegistToolDeltaScreen("endernet_bus_fluid_output.main", is_proxy=True)
-class BusFluidOutputPanel(ProxyPanelBase):
-    """总线流体取货口：只接入公共状态与详情。"""
+class BusFluidOutputPanel(StockRuleBindingsMixin, FluidPortPanelBase):
+    """流体取货口直接供给朝向容器，名单与库存规则分别配置。"""
 
-    INFO_POWER = False
+    DEVICE_ID = "endernet:bus_fluid_output"
+    SETTINGS_DEFINITION = "endernet_bus_fluid_output.settings_window"
+    FILTER_BUTTON_SETTINGS = SETTINGS_FILTER_BUTTON
+    FILTER_TITLE = "自动输出流体"
+    FLUID_FILL_PATH = None
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.fluid_targets")
+    def fluid_targets(self):
+        model = getattr(self, "port_config", None)
+        if model is None or not model.ready():
+            return "待取流体"
+        return "待取流体 %s" % model.filter_count_text()
+
+    @Binder.binding(Binder.BF_BindString, "#EnderNetPort.facing")
+    def port_facing(self):
+        model = getattr(self, "port_config", None)
+        return model.facing_status if model is not None else "外部容器：未知"
 
 
 #: `(方块 id, 屏类)`，顺序即注册顺序。**单一来源**：注册、反向断言、

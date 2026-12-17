@@ -30,6 +30,7 @@
 按到达顺序最后写入生效。这是未实现项，见交付说明，不是这里漏了。
 """
 
+from ....common.protocol import validate_stock_rules
 from ....common.resources import ResourceKey
 
 #: 空配置在界面上画什么。**不是**「没有配置」这个状态本身——那由摘要文案
@@ -48,6 +49,13 @@ MODE_VISUALS = {
     "whitelist": ([0, 0], "白名单"),
 }
 MODE_ICON_SIZE = (16, 16)
+
+#: 走流体过滤的端口设备集合。
+FLUID_PORT_IDS = frozenset([
+    "endernet:bus_fluid_input",
+    "endernet:bus_fluid_output",
+    "endernet:bus_fluid_io",
+])
 
 
 class PortConfigModel(object):
@@ -202,6 +210,25 @@ class PortConfigModel(object):
 
     # -- 意图（线上形状，直接进 `send_command(config=...)`）-------------
 
+    def stock_rules(self):
+        # type: () -> list
+        return self.value("stock_rules", [])
+
+    def intent_rule(self, index, name=None, threshold=None):
+        # type: (object, object, object) -> dict
+        """新增、替换或删除一行。复制列表，保留服务端快照供回滚。"""
+        rules = list(self.stock_rules())
+        if name is None:
+            del rules[index]
+        else:
+            row = {"id": name, "threshold": threshold}
+            if index is None:
+                rules.append(row)
+            else:
+                rules[index] = row
+        validate_stock_rules(rules)
+        return {"stock_rules": rules}
+
     def intent_cache(self, enabled):
         # type: (bool) -> dict
         return {"cache_enabled": bool(enabled)}
@@ -214,8 +241,10 @@ class PortConfigModel(object):
         `PortConfig.to_dict()` 里那一项逐字相同，因此服务端读进来不需要任何
         转换。塞字符串或 `ResourceKey` 对象进去都会在边界上炸。
         """
+        is_fluid = self.device_id in FLUID_PORT_IDS
+        factory = ResourceKey.fluid if is_fluid else ResourceKey.item
         intent = {
-            "filter": [ResourceKey.item(name).to_dict() for name in names]
+            "filter": [factory(name).to_dict() for name in names]
         }
         if self.device_id == "endernet:bus_item_input":
             intent["filter_mode"] = self.filter_mode()

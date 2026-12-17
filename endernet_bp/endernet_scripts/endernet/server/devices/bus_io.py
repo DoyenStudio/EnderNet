@@ -53,6 +53,7 @@ from ...common.protocol import (
     TransferReceipt,
     TransferRequest,
     TransferStatus,
+    validate_stock_rules,
 )
 from ...common.resources import MICRO_UNITS_PER_UNIT, ResourceKey  # noqa: F401 (ResourceKey 仅用于 # type: 注释)
 from ...common.resources.key import _TEXT_TYPES
@@ -515,6 +516,8 @@ class PortConfig(object):
         "limit",
         "cache_enabled",
         "item_filters",
+        "stock_rules",
+        "thresholds",
     )
 
     def __init__(
@@ -528,8 +531,9 @@ class PortConfig(object):
         cache_enabled=True,
         item_filters=None,
         slot_items=None,
+        stock_rules=(),
     ):
-        # type: (bool, str, tuple, int, str, tuple, bool, object, object) -> None
+        # type: (bool, str, tuple, int, str, tuple, bool, object, object, object) -> None
         if direction not in DIRECTIONS:
             raise ValueError("未知方向: %r" % (direction,))
         if filter_mode not in FILTER_MODES:
@@ -559,6 +563,9 @@ class PortConfig(object):
         self.cache_enabled = bool(cache_enabled)
         self.item_filters = item_filters
         self.slot_items = slot_items
+        validate_stock_rules(stock_rules)
+        self.stock_rules = tuple((rule["id"], rule["threshold"]) for rule in stock_rules)
+        self.thresholds = dict(self.stock_rules)
 
     # -- 判定 ----------------------------------------------------------
 
@@ -626,6 +633,7 @@ class PortConfig(object):
             "limit": self.limit,
             "cache_enabled": self.cache_enabled,
             "item_filters": self.item_filters,
+            "stock_rules": [{"id": name, "threshold": count} for name, count in self.stock_rules],
         }
 
     @classmethod
@@ -651,6 +659,7 @@ class PortConfig(object):
             data.get("cache_enabled", True),
             data.get("item_filters"),
             data.get("slot_items"),
+            data.get("stock_rules", ()),
         )
 
     def __repr__(self):
@@ -691,6 +700,8 @@ def _normalize_passive_slots(config):
 def normalize_item_config(config, device_id, validate=True):
     # type: (PortConfig, str, bool) -> None
     """按设备型号归一化逐槽配置或主动接口的过滤名单。"""
+    if config.stock_rules and role_of(device_id) not in (INTAKE, OUTPUT):
+        raise ValueError("只有主动存货口和取货口支持库存规则")
     if device_id == PASSIVE_ITEM_PORT:
         _normalize_passive_slots(config)
         return
@@ -2380,7 +2391,12 @@ def config_view(state, policy, ports=None):
             summary = "占用 %d/%d 单位物，%d 组" % (
                 described["total"], described["capacity"], described["lots"])
     facing_status = "外部容器：未知"
-    if ports is not None and state.device_id in ("endernet:bus_item_input", "endernet:bus_item_output"):
+    if ports is not None and state.device_id in (
+        "endernet:bus_item_input",
+        "endernet:bus_item_output",
+        "endernet:bus_fluid_input",
+        "endernet:bus_fluid_output",
+    ):
         endpoint, reason, detail = ports.facing_endpoint(state)
         facing_status = "外部容器：已接入" if endpoint is not None else "外部容器：未接入"
     return {
@@ -2545,12 +2561,15 @@ class PortDispatcher(object):
         if not candidates:
             self.stats["no_source"] += 1
             return self._idle(request_id, INTAKE, "朝向容器里没有可提取的内容")
-        key, have = candidates[0]
-        limit = min(have, state.config.effective_limit(self.ports.policy))
-        return self._pump(
-            request_id, key, limit, endpoint, self.network, ORIGIN_EXTERNAL,
-            topology_version,
-        )
+        limit = state.config.effective_limit(self.ports.policy)
+        for key, have in candidates:
+            wanted = self._rule_limit(state, key, min(have, limit))
+            if wanted > 0:
+                return self._pump(
+                    request_id, key, wanted, endpoint, self.network, ORIGIN_EXTERNAL,
+                    topology_version,
+                )
+        return self._idle(request_id, INTAKE, "可吸取的流体均已超过库存阈值")
 
     def _intake_candidates(self, state, endpoint):
         # type: (PortState, object) -> list
@@ -2608,7 +2627,9 @@ class PortDispatcher(object):
             available = self._available_of(key)
             if available <= 0:
                 continue
-            wanted = min(available, limit)
+            wanted = self._rule_limit(state, key, min(available, limit))
+            if wanted <= 0:
+                continue
             space = endpoint.probe_space(key, wanted)
             if space is None:
                 # 目标不支持模拟：**只试探一个**。宁可慢，也不要搬一趟又退回。
@@ -2626,6 +2647,16 @@ class PortDispatcher(object):
             )
         self.stats["no_source"] += 1
         return self._idle(request_id, OUTPUT, "网络里没有配置的过滤资源")
+
+    def _rule_limit(self, state, key, wanted):
+        # type: (PortState, ResourceKey, int) -> int
+        """仅约束自动进出网络的数量。等于阈值时仍允许通过一个单位。"""
+        threshold = state.config.thresholds.get(key.name)
+        if threshold is None or wanted <= 0:
+            return wanted
+        available = self.network.storage.available_by_id(key.kind, key.name)
+        room = available - threshold if state.role == OUTPUT else threshold - available
+        return max(0, min(wanted, room + 1))
 
     def _real_cache(self, state):
         # type: (PortState) -> object
@@ -2676,22 +2707,32 @@ class PortDispatcher(object):
         totals = self._totals(cache)
         limit = state.config.effective_limit(self.ports.policy)
         if totals:
+            all_limited = True
             for key in self._round_robin(state, totals, "drain"):
-                wanted = self._output_space(self.network, key, min(totals[key], limit))
+                allowed = self._rule_limit(state, key, min(totals[key], limit))
+                if allowed <= 0:
+                    continue
+                all_limited = False
+                wanted = self._output_space(self.network, key, allowed)
                 if wanted <= 0:
                     continue
                 result = self._pump(request_id, key, wanted, cache, self.network, ORIGIN_EXTERNAL, topology_version)
                 result.payload["route"] = "cache_to_network"
                 self._advance(state, key, "drain", result)
                 return result
-            return self._idle(request_id, INTAKE, "网络无法接收已有缓冲")
+            if not all_limited:
+                return self._idle(request_id, INTAKE, "网络无法接收已有缓冲")
+            # 只有受限余货时仍可用空槽吸取其他物品，下一轮入网时重新核算。
         source, reason, detail = self.ports.facing_endpoint(state)
+        if source is None and totals:
+            return self._idle(request_id, INTAKE, "已有缓冲超过库存阈值")
         if source is None:
             return CommandResult.blocked(request_id, [BlockReason(reason, detail)])
         totals = self._totals(source)
         keys = [key for key in totals if self._matches_item(state, key)]
         for key in self._round_robin(state, keys, "intake"):
-            wanted = self._output_space(self.network, key, min(totals[key], limit))
+            allowed = self._rule_limit(state, key, min(totals[key], limit))
+            wanted = self._output_space(self.network, key, allowed)
             wanted = self._output_space(cache, key, wanted)
             if wanted <= 0:
                 continue
@@ -2714,7 +2755,10 @@ class PortDispatcher(object):
         limit = state.config.effective_limit(self.ports.policy)
         for key in self._round_robin(state, keys, "output"):
             cached = totals.get(key, 0)
-            wanted = self._output_space(target, key, min(cached if cached else self._available_of(key), limit))
+            wanted = min(cached, limit) if cached else self._rule_limit(
+                state, key, min(self._available_of(key), limit)
+            )
+            wanted = self._output_space(target, key, wanted)
             if wanted <= 0:
                 continue
             if cache is None:

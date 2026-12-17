@@ -275,6 +275,7 @@ class StorageService(NetworkService):
         # -- 派生索引（权威在介质与预留台账）--
         #: `ResourceKey -> [stored, reserved]`
         self.item_totals = {}
+        self._available_by_id = {}
         #: `ResourceKey -> set(medium_id)`
         self.item_sources = {}
         #: 待发布的**物品**键（流体不入表）。同一窗口内去重。
@@ -912,17 +913,32 @@ class StorageService(NetworkService):
         if key.is_item():
             self.dirty_items.add(key)
 
+    @staticmethod
+    def _available(entry):
+        # type: (object) -> int
+        return entry[0] - entry[1] if entry is not None else 0
+
     def _set_stored(self, key, stored, reserved):
         # type: (ResourceKey, int, int) -> None
         """写 `item_totals`，并维护「stored 为 0 且无人预留时才移除条目」。"""
-        if stored <= 0 and reserved <= 0:
-            self.item_totals.pop(key, None)
-            return
         if reserved > stored:
             raise AssertionError(
                 "%s 的可用量为负：stored=%d reserved=%d" % (key.canonical(), stored, reserved)
             )
-        self.item_totals[key] = [stored, reserved]
+        # 在资源索引的唯一写入口合并变体。取货时按 ID 常数时间查询，
+        # 无须为每个候选变体再扫描一次同名资源，更不需要访问订单。
+        before = self._available(self.item_totals.get(key))
+        entry = [stored, reserved]
+        if stored <= 0 and reserved <= 0:
+            self.item_totals.pop(key, None)
+        else:
+            self.item_totals[key] = entry
+        identity = (key.kind, key.name)
+        total = self._available_by_id.get(identity, 0) + self._available(entry) - before
+        if total:
+            self._available_by_id[identity] = total
+        else:
+            self._available_by_id.pop(identity, None)
 
     def _set_reserved(self, key, reserved):
         # type: (ResourceKey, int) -> None
@@ -933,10 +949,7 @@ class StorageService(NetworkService):
                 "%s 的预留超过库存：stored=%d reserved=%d"
                 % (key.canonical(), stored, reserved)
             )
-        if stored <= 0 and reserved <= 0:
-            self.item_totals.pop(key, None)
-            return
-        self.item_totals[key] = [stored, reserved]
+        self._set_stored(key, stored, reserved)
         self._mark_dirty(key)
 
     def rebuild_index(self):
@@ -947,6 +960,7 @@ class StorageService(NetworkService):
         的可能。构建期间不对外发布，重建完成后才推进版本。
         """
         self.item_totals = {}
+        self._available_by_id = {}
         self.item_sources = {}
         self.dirty_items = set()
         for medium_id in sorted(self.mounted):
@@ -967,6 +981,11 @@ class StorageService(NetworkService):
         """稳定排序的物品键。"""
         return tuple(sorted(self.item_totals, key=lambda item: item.canonical()))
 
+    def available_by_id(self, kind, name):
+        # type: (str, str) -> int
+        """同 ID 所有变体的可用量，与 query 共用计算口径。"""
+        return self._available_by_id.get((kind, name), 0)
+
     def query(self, key):
         # type: (ResourceKey) -> dict
         entry = self.item_totals.get(key)
@@ -982,7 +1001,7 @@ class StorageService(NetworkService):
             "key": key.to_dict(),
             "stored": entry[0],
             "reserved": entry[1],
-            "available": entry[0] - entry[1],
+            "available": self._available(entry),
             "version": self.index_version,
         }
 

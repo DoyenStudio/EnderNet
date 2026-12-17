@@ -162,7 +162,8 @@
                                                     }
                                                 },
                                                 {
-                                                    "fluid_slot@endernet_container_common.fluid_displayer": {
+                                                    "fluid_summary": {
+                                                        "type": "panel",
                                                         "anchor_from": "top_middle",
                                                         "anchor_to": "top_middle",
                                                         "offset": [
@@ -172,6 +173,33 @@
                                                         "size": [
                                                             100,
                                                             30
+                                                        ],
+                                                        "controls": [
+                                                            {
+                                                                "bg": {
+                                                                    "type": "image",
+                                                                    "texture": "textures/endernet/ui/bus/card_panel"
+                                                                }
+                                                            },
+                                                            {
+                                                                "summary": {
+                                                                    "type": "label",
+                                                                    "layer": 1,
+                                                                    "text": "#text",
+                                                                    "color": [
+                                                                        0.2,
+                                                                        0.2,
+                                                                        0.2
+                                                                    ],
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_name": "#EnderNetPort.fluid_targets",
+                                                                            "binding_name_override": "#text",
+                                                                            "binding_type": "global"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            }
                                                         ]
                                                     }
                                                 },
@@ -213,8 +241,15 @@
                                                                         0.2588235294117647
                                                                     ],
                                                                     "font_type": "default",
-                                                                    "text": "外部容器： 未接入",
-                                                                    "text_alignment": "center"
+                                                                    "text": "#text",
+                                                                    "text_alignment": "center",
+                                                                    "bindings": [
+                                                                        {
+                                                                            "binding_name": "#EnderNetPort.facing",
+                                                                            "binding_name_override": "#text",
+                                                                            "binding_type": "global"
+                                                                        }
+                                                                    ]
                                                                 }
                                                             }
                                                         ]
@@ -365,7 +400,25 @@
             {
                 "endernet_select_fluid_window@endernet_windows.select_fluid_window": {
                     "visible": false,
-                    "layer": 65
+                    "layer": 70
+                }
+            },
+            {
+                "endernet_port_settings@endernet_bus_fluid_output.settings_window": {
+                    "layer": 45,
+                    "visible": false
+                }
+            },
+            {
+                "endernet_stock_rule_window@endernet_windows.stock_rule_window": {
+                    "visible": false,
+                    "layer": 55
+                }
+            },
+            {
+                "endernet_number_set_window@endernet_windows.number_set_window": {
+                    "visible": false,
+                    "layer": 75
                 }
             }
         ]
@@ -376,5 +429,119 @@
         "$screen_content": "endernet_ui_common.screen_root",
         "$window_content": "endernet_bus_fluid_output.content"
     },
-    "namespace": "endernet_bus_fluid_output"
+    "namespace": "endernet_bus_fluid_output",
+    "settings_window": {
+        "type": "panel",
+        "size": [
+            164,
+            78
+        ],
+        "controls": [
+            {
+                "modal_backdrop@endernet_windows.modal_backdrop": {}
+            },
+            {
+                "bg": {
+                    "type": "image",
+                    "texture": "textures/endernet/ui/background_panel_opaque"
+                }
+            },
+            {
+                "title": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "size": [
+                        "default",
+                        16.0
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/background_panel_2_flat",
+                    "controls": [
+                        {
+                            "device_status_tip": {
+                                "type": "label",
+                                "font_type": "default",
+                                "shadow": true,
+                                "text": "取货口设置",
+                                "text_alignment": "center"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "close@endernet_ui_common.close_btn": {
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "size": [
+                        16,
+                        16
+                    ]
+                }
+            },
+            {
+                "settings_card": {
+                    "type": "image",
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0.0,
+                        21.0
+                    ],
+                    "size": [
+                        152,
+                        28
+                    ],
+                    "layer": 1,
+                    "texture": "textures/endernet/ui/bus/card_panel"
+                }
+            },
+            {
+                "filter_modification_btn@endernet_ui_common.endernet_button": {
+                    "anchor_from": "top_middle",
+                    "anchor_to": "top_middle",
+                    "offset": [
+                        0,
+                        26
+                    ],
+                    "size": [
+                        140,
+                        18
+                    ],
+                    "$label_text": "编辑待取流体",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content"
+                }
+            },
+            {
+                "stock_rules_btn@endernet_ui_common.endernet_button": {
+                    "anchor_from": "bottom_middle",
+                    "anchor_to": "bottom_middle",
+                    "offset": [
+                        0,
+                        -6
+                    ],
+                    "size": [
+                        148,
+                        18
+                    ],
+                    "$label_text": "规则设置",
+                    "$label_font_size": "normal",
+                    "$label_shadow": true,
+                    "$button_content_control": "endernet_ui_common.button_label_content",
+                    "$pressed_button_name": "#EnderNetStockRules.open",
+                    "button_mappings": [
+                        {
+                            "to_button_id": "$pressed_button_name",
+                            "from_button_id": "button.menu_select",
+                            "mapping_type": "pressed"
+                        }
+                    ],
+                    "bindings": []
+                }
+            }
+        ]
+    }
 }

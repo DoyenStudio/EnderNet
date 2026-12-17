@@ -38,15 +38,21 @@ from ..shared import window_control
 from ....common.protocol import MSG_PORT_CONFIG, VIEW_ITEM
 from . import port_config_model
 from ..shared import slot_layout, stack_size
+from ..windows.fluid_list import WINDOW_ATTRIBUTE as FLUID_LIST_WINDOW_ATTRIBUTE
+from ..windows.fluid_list import show_fluid_list_window
 from ..windows.item_list import WINDOW_ATTRIBUTE as ITEM_LIST_WINDOW_ATTRIBUTE
 from ..windows.item_list import show_item_list_window
+from ..windows.select_fluid import WINDOW_ATTRIBUTE as SELECT_FLUID_WINDOW_ATTRIBUTE
 from ..windows.select_item import WINDOW_ATTRIBUTE as SELECT_WINDOW_ATTRIBUTE
 from .proxy_panel import ProxyPanelBase
 from ..shared import on_click, show_item
 from ..shared.button_utils import button_content_paths
 from ..terminal import TerminalCache
 from ..windows.list_bindings import (
-    ItemListWindowBindingsMixin, SelectItemWindowBindingsMixin,
+    FluidListWindowBindingsMixin,
+    ItemListWindowBindingsMixin,
+    SelectFluidWindowBindingsMixin,
+    SelectItemWindowBindingsMixin,
 )
 
 #: 设置窗在宿主里建出来的实例名。**只建一次并复用**（`SetVisible` 控显隐），
@@ -136,12 +142,16 @@ class PortConfigPanelBase(ProxyPanelBase):
         self.port_config = None
 
 
-class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMixin,
-                        PortConfigPanelBase):
-    """物品接口屏的配置半边。子类用类属性描述差异，**不重写方法**。"""
+class _ConfigurablePortPanelBase(PortConfigPanelBase):
+    """物品／流体接口屏的配置半边。子类用类属性描述差异。"""
 
     #: 名单与逐槽选物品要看网络库存，因此仍开物品视图。
     VIEW_KIND = VIEW_ITEM
+    #: 资源种类（`"item"` 或 `"fluid"`）。
+    RESOURCE_KIND = "item"
+    #: 列表与选择器窗口在 `_vars` 中的挂载名。
+    LIST_WINDOW_ATTRIBUTE = ITEM_LIST_WINDOW_ATTRIBUTE
+    SELECT_WINDOW_ATTRIBUTE = SELECT_WINDOW_ATTRIBUTE
     #: 接口类设备不画能量条（2026-11-18 作者定）。
     INFO_POWER = False
     stock = None
@@ -219,10 +229,10 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 self.failures["errors"] += 1
 
     def _tick_stock(self):
-        """库存变了只刷新正显示网络来源的选择窗；物品 id 由选择窗按需取（`_network_item_ids`）。"""
+        """库存变了只刷新正显示网络来源的选择窗；资源 id 由选择窗按需取。"""
         if self.stock is None or self.stock.tick() is None:
             return
-        picker = getattr(self, "_vars", {}).get(SELECT_WINDOW_ATTRIBUTE)
+        picker = getattr(self, "_vars", {}).get(self.SELECT_WINDOW_ATTRIBUTE)
         if picker is not None and not picker.closed and picker.source == "network":
             picker.refresh()
 
@@ -235,7 +245,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         if self._network_ids is None or self._network_ids[0] != version:
             rows = model.query_page(model.query_generation(), 0, model.count())
             self._network_ids = (version, [row.key.name for row in rows
-                                           if row.key.kind == "item" and row.stored > 0])
+                                           if row.key.kind == self.RESOURCE_KIND and row.stored > 0])
         return self._network_ids[1]
 
     def _missing(self, name):
@@ -377,6 +387,11 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
                 button.asButton().SetCallback(self._edit_filter)
         self.controls["settings_wired"] = True
 
+    def _open_list_window(self, names, limit, title):
+        return show_item_list_window(
+            self, names, limit, title, network_item_ids=self._network_item_ids
+        )
+
     def _edit_filter(self, params=None):
         """打开名单窗口编辑过滤名单。
 
@@ -392,17 +407,16 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
             return
         names = list(model.filter_names())
         screen_vars = getattr(self, "_vars", {})
-        if ITEM_LIST_WINDOW_ATTRIBUTE in screen_vars:
+        if self.LIST_WINDOW_ATTRIBUTE in screen_vars:
             return
         title = (
             model.mode_visual()[2] if self.FILTER_TITLE_FROM_MODE
             else self.FILTER_TITLE
         )
-        opened = show_item_list_window(
-            self, names, model.filter_limit, title, network_item_ids=self._network_item_ids)
+        opened = self._open_list_window(names, model.filter_limit, title)
         if not opened:
             return
-        window = screen_vars.get(ITEM_LIST_WINDOW_ATTRIBUTE)
+        window = screen_vars.get(self.LIST_WINDOW_ATTRIBUTE)
         if window is None:
             return
         self.draft = (window, names)
@@ -413,7 +427,7 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
             return
         window, names = draft
         screen_vars = getattr(self, "_vars", {})
-        if screen_vars.get(ITEM_LIST_WINDOW_ATTRIBUTE) is window:
+        if screen_vars.get(self.LIST_WINDOW_ATTRIBUTE) is window:
             return
         # 窗口关了（或被杀掉）：把编辑后的名单提交上去。
         self.draft = None
@@ -584,6 +598,26 @@ class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMix
         report["port_failures"] = dict(self.failures)
         report["port_missing"] = sorted(self.missing)
         return report
+
+
+class ItemPortPanelBase(ItemListWindowBindingsMixin, SelectItemWindowBindingsMixin,
+                        _ConfigurablePortPanelBase):
+    """物品接口屏的配置半边。子类用类属性描述差异，**不重写方法**。"""
+
+
+class FluidPortPanelBase(FluidListWindowBindingsMixin, SelectFluidWindowBindingsMixin,
+                         _ConfigurablePortPanelBase):
+    """流体接口屏的配置半边：使用流体名单与流体选择器，并用图像控件渲染流体水位。"""
+
+    RESOURCE_KIND = "fluid"
+    LIST_WINDOW_ATTRIBUTE = FLUID_LIST_WINDOW_ATTRIBUTE
+    SELECT_WINDOW_ATTRIBUTE = SELECT_FLUID_WINDOW_ATTRIBUTE
+    FILTER_TITLE = "流体列表"
+
+    def _open_list_window(self, names, limit, title):
+        return show_fluid_list_window(
+            self, names, limit, title, network_fluid_ids=self._network_item_ids
+        )
 
 
 def _switch_state(switch):
