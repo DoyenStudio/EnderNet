@@ -29,6 +29,7 @@ from endernet.server.crafting import patterns
 from endernet.server.crafting.terminals.template import (
     BREAK_KEEP,
     DEFAULT_STACK_LIMIT,
+    FACTORY_SOURCE_CELL_COUNT,
     GROUP_OUTPUTS,
     GROUP_SOURCE,
     INPUT_SLOT,
@@ -233,6 +234,40 @@ class TestTemplateConfig(unittest.TestCase):
         config = TemplateConfig()
         with self.assertRaises(ValueError):
             config.cell("inputs", 0)
+
+    def test_factory_mode_has_18_source_cells_and_mode_switch_preserves_first_9(self):
+        config = TemplateConfig(mode=PATTERN_MODE_FACTORY)
+        self.assertEqual(FACTORY_SOURCE_CELL_COUNT, len(config.source))
+        self.assertEqual(18, config.cell_count(GROUP_SOURCE))
+        config.set_cell(GROUP_SOURCE, 2, LOG, 3)
+        config.set_cell(GROUP_SOURCE, 17, PLANKS, 16)
+        self.assertEqual((PLANKS, 16), config.cell(GROUP_SOURCE, 17))
+        with self.assertRaises(ValueError):
+            config.set_cell(GROUP_SOURCE, 18, LOG, 1)
+
+        self.assertTrue(config.set_mode(PATTERN_MODE_CRAFTING))
+        self.assertEqual(SOURCE_CELL_COUNT, len(config.source))
+        self.assertEqual((2,), config.occupied(GROUP_SOURCE))
+        with self.assertRaises(ValueError):
+            config.set_cell(GROUP_SOURCE, 9, LOG, 1)
+
+        self.assertTrue(config.set_mode(PATTERN_MODE_FACTORY))
+        self.assertEqual(FACTORY_SOURCE_CELL_COUNT, len(config.source))
+        self.assertEqual((2,), config.occupied(GROUP_SOURCE))
+        self.assertIsNone(config.cell(GROUP_SOURCE, 17))
+
+    def test_from_dict_migrates_legacy_9_slot_factory_config_to_18(self):
+        legacy = {
+            "schema_version": TEMPLATE_SCHEMA_VERSION,
+            "mode": PATTERN_MODE_FACTORY,
+            "source": [{"key": LOG.to_dict(), "count": 4}] + [None] * 8,
+            "outputs": [{"key": STICK.to_dict(), "count": 2}, None, None],
+        }
+        restored = TemplateConfig.from_dict(legacy)
+        self.assertEqual(PATTERN_MODE_FACTORY, restored.mode)
+        self.assertEqual(FACTORY_SOURCE_CELL_COUNT, len(restored.source))
+        self.assertEqual((LOG, 4), restored.cell(GROUP_SOURCE, 0))
+        self.assertIsNone(restored.cell(GROUP_SOURCE, 17))
 
 
 class TestSharedRevision(unittest.TestCase):
@@ -526,6 +561,16 @@ class TestPatternFromConfig(unittest.TestCase):
         config.set_cell(GROUP_OUTPUTS, 0, STICK, 1)
         definition = pattern_from_config(config, None)
         self.assertEqual((), definition.returns)
+
+    def test_factory_pattern_encodes_all_18_source_cells(self):
+        config = TemplateConfig(mode=PATTERN_MODE_FACTORY)
+        for index in range(FACTORY_SOURCE_CELL_COUNT):
+            config.set_cell(GROUP_SOURCE, index, LOG if index % 2 == 0 else PLANKS, index + 1)
+        config.set_cell(GROUP_OUTPUTS, 0, STICK, 18)
+        definition = pattern_from_config(config, None)
+        self.assertEqual(18, len(definition.inputs))
+        self.assertEqual(18, definition.inputs[-1].count)
+        self.assertEqual(PLANKS, definition.inputs[-1].key)
 
 
 class TestDetectCraftingOutput(unittest.TestCase):

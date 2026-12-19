@@ -1149,7 +1149,7 @@ def template_message(revision=5, mode="crafting"):
     return protocol.TemplateStateMessage(
         revision,
         mode,
-        template_rows(protocol.TEMPLATE_SOURCE_CELLS),
+        template_rows(protocol.template_source_cell_count(mode)),
         template_rows(protocol.TEMPLATE_OUTPUT_CELLS, locked=mode == "crafting"),
         template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
         template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
@@ -1340,17 +1340,24 @@ class TemplateStateTests(unittest.TestCase):
 
     def test_it_pins_the_four_groups_to_their_own_sizes(self):
         self.assertEqual(9, protocol.TEMPLATE_SOURCE_CELLS)
+        self.assertEqual(18, protocol.TEMPLATE_FACTORY_SOURCE_CELLS)
         self.assertEqual(3, protocol.TEMPLATE_OUTPUT_CELLS)
         self.assertEqual(2, protocol.TEMPLATE_REAL_SLOTS)
         self.assertEqual(1, protocol.TEMPLATE_REAL_SLOT_ROWS)
-        with self.assertRaises(ValueError):
-            protocol.TemplateStateMessage(
-                1, "crafting",
-                template_rows(protocol.TEMPLATE_SOURCE_CELLS - 1),
-                template_rows(protocol.TEMPLATE_OUTPUT_CELLS),
-                template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
-                template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
-                {"max_count": 64, "default_count": 1})
+        for mode, bad_count in (
+            ("crafting", protocol.TEMPLATE_SOURCE_CELLS - 1),
+            ("crafting", protocol.TEMPLATE_FACTORY_SOURCE_CELLS),
+            ("factory", protocol.TEMPLATE_SOURCE_CELLS),
+            ("factory", protocol.TEMPLATE_FACTORY_SOURCE_CELLS + 1),
+        ):
+            with self.assertRaises(ValueError):
+                protocol.TemplateStateMessage(
+                    1, mode,
+                    template_rows(bad_count),
+                    template_rows(protocol.TEMPLATE_OUTPUT_CELLS),
+                    template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+                    template_rows(protocol.TEMPLATE_REAL_SLOT_ROWS),
+                    {"max_count": 64, "default_count": 1})
 
     def test_the_slot_indices_must_be_in_order(self):
         rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
@@ -1377,7 +1384,7 @@ class TemplateStateTests(unittest.TestCase):
 
     def test_kind_must_match_empty_item_or_fluid_rows(self):
         water = ResourceKey.fluid("minecraft:water")
-        rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
+        rows = template_rows(protocol.TEMPLATE_FACTORY_SOURCE_CELLS)
         rows[0] = {"slot": 0, "canonical": water.canonical(), "count": 1000,
                    "name": water.name, "aux": 0, "locked": False, "kind": "fluid"}
         message = protocol.TemplateStateMessage(
@@ -1401,7 +1408,7 @@ class TemplateStateTests(unittest.TestCase):
             {"slot": 0, "canonical": water.canonical(), "count": 10,
              "name": water.name, "aux": 0, "locked": False, "kind": 1},
         ):
-            bad_rows = template_rows(protocol.TEMPLATE_SOURCE_CELLS)
+            bad_rows = template_rows(protocol.TEMPLATE_FACTORY_SOURCE_CELLS)
             bad_rows[0] = bad_row
             with self.assertRaises((ValueError, TypeError)):
                 protocol.TemplateStateMessage(
@@ -1448,10 +1455,21 @@ class TemplateStateTests(unittest.TestCase):
         message = restored.message
         self.assertEqual(7, message.revision)
         self.assertEqual("factory", message.mode)
-        self.assertEqual(protocol.TEMPLATE_SOURCE_CELLS, len(message.source))
+        self.assertEqual(protocol.TEMPLATE_FACTORY_SOURCE_CELLS, len(message.source))
         self.assertEqual(protocol.TEMPLATE_OUTPUT_CELLS, len(message.outputs))
         self.assertEqual(protocol.TEMPLATE_REAL_SLOT_ROWS, len(message.result))
         self.assertEqual(65535, message.limits["max_count"])
+
+    def test_slot_batch_allows_factory_source_indices_up_to_17_and_rejects_18(self):
+        protocol.validate_slot_batch({
+            "revision": 1,
+            "placements": [{"target": "source", "cell": 17, "count": 1, "slot_version": 2}],
+        })
+        with self.assertRaises(ValueError):
+            protocol.validate_slot_batch({
+                "revision": 1,
+                "placements": [{"target": "source", "cell": 18, "count": 1, "slot_version": 2}],
+            })
 
     def test_unknown_fields_are_refused_outright(self):
         payload = template_message().to_dict()

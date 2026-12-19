@@ -15,7 +15,7 @@
 
 import json
 
-from .definitions import PATTERN_MODES
+from .definitions import PATTERN_MODE_FACTORY, PATTERN_MODES
 from .resources.key import KIND_FLUID, KIND_ITEM, ResourceKey, _TEXT_TYPES, _require_count
 from . import settings
 
@@ -1742,9 +1742,17 @@ class CraftStateMessage(SyncMessage):
 
 #: 样板终端的两片虚格各有几格。**与 `server/crafting/terminals/template.py` 的同名常量是同一个
 #: 数**，这里再写一份的理由与 `CRAFT_SLOT_COUNT` 相同：同步层必须钉住线上
-#: 格数，不能跟着对面变。
+#: 格数，不能跟着对面变。合成模式 9 格（3×3），工厂模式 18 格（3×6，显示区仍为 9 格可滚动）。
 TEMPLATE_SOURCE_CELLS = 9
+TEMPLATE_FACTORY_SOURCE_CELLS = 18
 TEMPLATE_OUTPUT_CELLS = 3
+
+
+def template_source_cell_count(mode):
+    # type: (str) -> int
+    """按样板模式返回输入虚格数量：工厂模式 18 格，合成模式 9 格。"""
+    return (TEMPLATE_FACTORY_SOURCE_CELLS
+            if mode == PATTERN_MODE_FACTORY else TEMPLATE_SOURCE_CELLS)
 #: 设备一共有几个真实槽。**它不在这条消息的形状里**：两个槽各自成组
 #: （`input` / `result`），每组一行，因此线上每组的行数是下面那个 1。
 #: 两个常量分开写，是因为「设备有几个槽」与「一条消息几行」是两个问题——
@@ -1789,7 +1797,7 @@ class TemplateStateMessage(SyncMessage):
     四组行同形（`{slot, canonical, count, name, aux, locked, kind}`），因此共用
     同一个校验器：
 
-    - `source`：9 格虚拟输入九宫格；
+    - `source`：虚拟输入格（合成模式 9 格，工厂模式 18 格）；
     - `outputs`：3 格虚拟输出格。合成模式下 `locked` 全真——上下两格不显示、
       中间那格是自动检测出来的预览，玩家都不能改；
     - `input` / `result`：两个真实样板槽，各 1 行，恒不锁。
@@ -1837,7 +1845,8 @@ class TemplateStateMessage(SyncMessage):
             result_preview = {"name": result_preview["name"], "aux": result_preview["aux"]}
         self.revision = revision
         self.mode = mode
-        self.source = _template_rows(source, TEMPLATE_SOURCE_CELLS, "source")
+        self.source = _template_rows(
+            source, template_source_cell_count(mode), "source")
         self.outputs = _template_rows(outputs, TEMPLATE_OUTPUT_CELLS, "outputs")
         self.input = _template_rows(input, TEMPLATE_REAL_SLOT_ROWS, "input")
         self.result = _template_rows(result, TEMPLATE_REAL_SLOT_ROWS, "result")
@@ -2651,7 +2660,12 @@ def validate_slot_batch(config):
         _require_fields(entry, fields, "placement")
         for name in ("cell", "count", "slot_version"):
             require_count(entry[name], name)
-        size = 36 if area == "bag" else (3 if area == "outputs" else 9)
+        size = {
+            "bag": 36,
+            "grid": CRAFT_SLOT_COUNT,
+            "source": TEMPLATE_FACTORY_SOURCE_CELLS,
+            "outputs": TEMPLATE_OUTPUT_CELLS,
+        }[area]
         if entry["count"] == 0 or entry["cell"] >= size:
             raise ValueError("placement count or cell out of range")
         if area == "bag" and not isinstance(entry["fingerprint"], _TEXT_TYPES):

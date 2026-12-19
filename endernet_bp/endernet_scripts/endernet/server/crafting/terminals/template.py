@@ -62,9 +62,20 @@ INPUT_SLOT = 0
 RESULT_SLOT = 1
 REAL_SLOT_COUNT = 2
 
-#: 虚拟输入九宫格与虚拟输出格。前者与工作台同形（3×3），后者是界面上的 1×3。
+#: 虚拟输入格与虚拟输出格。合成模式输入与工作台同形（3×3 = 9 格）；
+#: 工厂模式扩增为 18 格（3×6，界面显示区仍保持 9 格并支持向下滚动）。输出格为 1×3。
 SOURCE_CELL_COUNT = SLOT_COUNT
+FACTORY_SOURCE_CELL_COUNT = 18
 OUTPUT_CELL_COUNT = 3
+
+
+def source_cell_count(mode=PATTERN_MODE_CRAFTING):
+    # type: (str) -> int
+    """按样板模式返回输入虚格总数：工厂模式 18 格，合成模式 9 格。"""
+    if mode not in PATTERN_MODES:
+        raise ValueError("未知样板模式: %r" % (mode,))
+    return (FACTORY_SOURCE_CELL_COUNT
+            if mode == PATTERN_MODE_FACTORY else SOURCE_CELL_COUNT)
 
 #: 合成模式下**唯一有内容**的输出格：中间那一格，检测到的产物放在这里。
 #: 上下两格在合成模式下空着且锁定，界面按模式把它们整个藏掉
@@ -233,13 +244,19 @@ class Revision(object):
         return "Revision(%d)" % (self.value,)
 
 
-def _cell_count(group):
-    # type: (str) -> int
-    try:
-        return CELL_COUNT_OF[group]
-    except KeyError:
-        raise ValueError("未知的虚拟格分组 %r（可用：%s）"
-                         % (group, "、".join(GROUPS)))
+def cell_count_for(group, mode=PATTERN_MODE_CRAFTING):
+    # type: (str, str) -> int
+    if group == GROUP_SOURCE:
+        return source_cell_count(mode)
+    if group == GROUP_OUTPUTS:
+        return OUTPUT_CELL_COUNT
+    raise ValueError("未知的虚拟格分组 %r（可用：%s）"
+                     % (group, "、".join(GROUPS)))
+
+
+def _cell_count(group, mode=PATTERN_MODE_CRAFTING):
+    # type: (str, str) -> int
+    return cell_count_for(group, mode)
 
 
 def _check_index(index, count, label):
@@ -406,19 +423,28 @@ class TemplateConfig(object):
         if mode not in PATTERN_MODES:
             raise ValueError("未知样板模式: %r" % (mode,))
         self.mode = mode
-        self.source = _cells_from(source, SOURCE_CELL_COUNT, "输入九宫格")
+        self.source = _cells_from(source, source_cell_count(mode), "输入格")
         self.outputs = _cells_from(outputs, OUTPUT_CELL_COUNT, "输出格")
         self.revision = revision if revision is not None else Revision()
 
     # -- 读 ------------------------------------------------------------
 
+    def cell_count(self, group):
+        # type: (str) -> int
+        return cell_count_for(group, self.mode)
+
     def cells_of(self, group):
         # type: (str) -> list
-        return self.source if group == GROUP_SOURCE else self.outputs
+        if group == GROUP_SOURCE:
+            return self.source
+        if group == GROUP_OUTPUTS:
+            return self.outputs
+        raise ValueError("未知的虚拟格分组 %r（可用：%s）"
+                         % (group, "、".join(GROUPS)))
 
     def cell(self, group, index):
         # type: (str, int) -> object
-        _check_index(index, _cell_count(group), "虚拟格")
+        _check_index(index, self.cell_count(group), "虚拟格")
         return self.cells_of(group)[index]
 
     def count_of(self, group, index):
@@ -467,7 +493,7 @@ class TemplateConfig(object):
         自动检测出来的预览，玩家都不能改（交接第 4 节）。工厂模式的输出格与
         输入九宫格一样可编辑，因此不锁。
         """
-        _check_index(index, _cell_count(group), "虚拟格")
+        _check_index(index, self.cell_count(group), "虚拟格")
         if group == GROUP_OUTPUTS:
             return self.mode == PATTERN_MODE_CRAFTING
         return False
@@ -476,8 +502,10 @@ class TemplateConfig(object):
 
     def set_mode(self, mode, policy=None):
         # type: (str, object) -> bool
-        """切模式。**保留输入九宫格，只清输出格**（User 2026-10-02 定）。
+        """切模式。**保留输入格（前 9 格），只清输出格**（User 2026-10-02 定）。
 
+        合成 → 工厂时保留前 9 格并在后方补空至 18 格；工厂 → 合成时保留前 9 格、
+        裁去仅工厂模式拥有的后 9 格。
         返回是否真的变了——没变就不加修订号，免得客户端白收一条推送。
         """
         if mode not in PATTERN_MODES:
@@ -485,9 +513,15 @@ class TemplateConfig(object):
         if mode == self.mode:
             return False
         policy = policy if policy is not None else TemplatePolicy()
+        target_count = source_cell_count(mode)
         self.mode = mode
         if not policy.mode_switch_keeps_source:
-            self.source = [None] * SOURCE_CELL_COUNT
+            self.source = [None] * target_count
+        else:
+            kept = list(self.source[:target_count])
+            if len(kept) < target_count:
+                kept.extend([None] * (target_count - len(kept)))
+            self.source = kept
         if policy.mode_switch_clears_outputs:
             self.outputs = [None] * OUTPUT_CELL_COUNT
         self.revision.bump()
@@ -496,7 +530,7 @@ class TemplateConfig(object):
     def set_cell(self, group, index, key, count):
         # type: (str, int, object, int) -> None
         """放入或覆盖。**允许覆盖**（User 2026-10-02 定：直接覆盖）。"""
-        _check_index(index, _cell_count(group), "虚拟格")
+        _check_index(index, self.cell_count(group), "虚拟格")
         if key is None or count <= 0:
             self.cells_of(group)[index] = None
         else:
@@ -505,8 +539,8 @@ class TemplateConfig(object):
 
     def replace_source(self, source):
         # type: (list) -> None
-        """一次替换虚拟九宫格，未用槽清空，整份配置只递增一次修订号。"""
-        self.source = _cells_from(source, SOURCE_CELL_COUNT, "输入九宫格")
+        """一次替换虚拟输入格，未用槽清空，整份配置只递增一次修订号。"""
+        self.source = _cells_from(source, source_cell_count(self.mode), "输入格")
         self.revision.bump()
 
     def clear(self):
@@ -514,7 +548,7 @@ class TemplateConfig(object):
         """清空全部虚拟配置；一次修改只推进一次修订号。"""
         if not any(self.source) and not any(self.outputs):
             return False
-        self.source = [None] * SOURCE_CELL_COUNT
+        self.source = [None] * source_cell_count(self.mode)
         self.outputs = [None] * OUTPUT_CELL_COUNT
         self.revision.bump()
         return True
@@ -524,7 +558,7 @@ class TemplateConfig(object):
         """原子替换工厂输入与输出；两组全部合法后才改动现有配置。"""
         if self.mode != PATTERN_MODE_FACTORY:
             raise ValueError("只有工厂模式支持批量导入")
-        source = _cells_from(source, SOURCE_CELL_COUNT, "输入九宫格")
+        source = _cells_from(source, FACTORY_SOURCE_CELL_COUNT, "输入格")
         outputs = _cells_from(outputs, OUTPUT_CELL_COUNT, "输出格")
         self.source = source
         self.outputs = outputs
@@ -535,7 +569,7 @@ class TemplateConfig(object):
         """一次替换模式和虚拟配方；校验失败不改变现有配置。"""
         if mode not in PATTERN_MODES:
             raise ValueError("未知样板模式: %r" % (mode,))
-        source = _cells_from(source, SOURCE_CELL_COUNT, "输入九宫格")
+        source = _cells_from(source, source_cell_count(mode), "输入格")
         outputs = _cells_from(outputs, OUTPUT_CELL_COUNT, "输出格")
         self.mode = mode
         self.source = source
@@ -545,7 +579,7 @@ class TemplateConfig(object):
     def clear_cell(self, group, index):
         # type: (str, int) -> bool
         """清空一格。**空格子返回假**——调用方据此决定要不要发通知。"""
-        _check_index(index, _cell_count(group), "虚拟格")
+        _check_index(index, self.cell_count(group), "虚拟格")
         cells = self.cells_of(group)
         if cells[index] is None:
             return False
@@ -556,7 +590,7 @@ class TemplateConfig(object):
     def set_count(self, group, index, count):
         # type: (str, int, int) -> bool
         """改一格的数量。空格子返回假（没有东西可以改数量）。"""
-        _check_index(index, _cell_count(group), "虚拟格")
+        _check_index(index, self.cell_count(group), "虚拟格")
         cells = self.cells_of(group)
         entry = cells[index]
         if entry is None or count <= 0 or count == entry[1]:
@@ -582,9 +616,15 @@ class TemplateConfig(object):
         if (payload["schema_version"] != TEMPLATE_SCHEMA_VERSION or
                 payload["source"] is None or payload["outputs"] is None):
             raise ValueError("unsupported template configuration")
-        source = _cells_from(payload["source"], SOURCE_CELL_COUNT, "输入九宫格")
+        mode = payload["mode"]
+        raw_source = list(payload["source"])
+        expected_source = source_cell_count(mode)
+        # 兼容旧存档：旧版工厂模式保存为 9 格，读回时向后补空到 18 格。
+        if mode == PATTERN_MODE_FACTORY and len(raw_source) == SOURCE_CELL_COUNT:
+            raw_source.extend([None] * (expected_source - len(raw_source)))
+        source = _cells_from(raw_source, expected_source, "输入格")
         outputs = _cells_from(payload["outputs"], OUTPUT_CELL_COUNT, "输出格")
-        return cls(payload["mode"],
+        return cls(mode,
                    [_entry_from(row) for row in source],
                    [_entry_from(row) for row in outputs],
                    revision=revision)
@@ -990,7 +1030,7 @@ def _factory_pattern(config, preview, policy):
     事的第二个真相源。
     """
     inputs = []
-    for index in range(SOURCE_CELL_COUNT):
+    for index in range(config.cell_count(GROUP_SOURCE)):
         entry = config.cell(GROUP_SOURCE, index)
         if entry is None:
             continue

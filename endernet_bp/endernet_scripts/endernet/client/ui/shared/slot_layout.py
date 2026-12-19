@@ -202,6 +202,10 @@ def scroll_content_at(screen, panel_path):
     return _content_of(scroll_view_at(screen, panel_path))
 
 
+#: 样板终端输入格的滚动面板（工厂模式下 18 格可向下滚动，显示区保持 3×3 = 9 格）。
+SOURCE_SCROLL_PATH = "/template_panel/source_grid"
+
+
 def scroll_content(screen):
     # type: (object) -> object
     """滚动区里的**内容控件**，也就是那张 `terminal_items_grid`。
@@ -237,10 +241,33 @@ def _content_of(view):
     return None
 
 
-def _grid_cell_rect(screen, path, index, columns=COLUMNS):
-    # type: (object, str, int) -> object
-    """某个网格里第 `index` 格（按行优先、每行 `COLUMNS` 格）的矩形。"""
-    found = control(screen, path)
+def source_scroll_view(screen):
+    # type: (object) -> object
+    """样板终端输入格的滚动控件。"""
+    return scroll_view_at(screen, SOURCE_SCROLL_PATH)
+
+
+def source_scroll_content(screen):
+    # type: (object) -> object
+    """样板终端输入格滚动区里的内容网格（`template_source_grid`）。"""
+    return _content_of(source_scroll_view(screen))
+
+
+def source_area_rect(screen):
+    # type: (object) -> object
+    """样板终端输入格 3×3 可见槽区的全局矩形（不含右侧滚动条）。"""
+    area = _rect(control(screen, SOURCE_SCROLL_PATH))
+    if area is None:
+        return None
+    content = _rect(source_scroll_content(screen))
+    if content is not None and content[2] > 0:
+        return (area[0], area[1], min(area[2], content[2]), area[3])
+    return area
+
+
+def _grid_cell_rect_of(found, index, columns=COLUMNS):
+    # type: (object, int, int) -> object
+    """给定网格控件，取第 `index` 格（按行优先、每行 `columns` 格）的矩形。"""
     if found is None:
         return None
     try:
@@ -254,6 +281,12 @@ def _grid_cell_rect(screen, path, index, columns=COLUMNS):
     except Exception:
         return None
     return _rect(cell)
+
+
+def _grid_cell_rect(screen, path, index, columns=COLUMNS):
+    # type: (object, str, int) -> object
+    """某个网格里第 `index` 格（按行优先、每行 `COLUMNS` 格）的矩形。"""
+    return _grid_cell_rect_of(control(screen, path), index, columns)
 
 
 def backpack_slot_rect(screen, ui_index):
@@ -374,7 +407,7 @@ def click_rect(params):
 DEVICE_GRIDS = {
     "grid": ("/crafting_panel/crafting_grid", 3, 9),
     "output": ("/crafting_panel/output_slot", 1, 1),
-    "source": ("/template_panel/source_grid", 3, 9),
+    "source": (SOURCE_SCROLL_PATH, 3, 18),
     "outputs": ("/template_panel/outputs_grid", 1, 3),
     "input": ("/template_panel/template_input_slot", 1, 1),
     "result": ("/template_panel/template_output_slot", 1, 1),
@@ -398,14 +431,47 @@ def device_grids(screen):
             if getattr(screen, DEVICE_OWNERS[name], None) is not None]
 
 
+def _source_cell_count(screen):
+    # type: (object) -> int
+    template = getattr(screen, "template", None)
+    if template is not None and hasattr(template, "cell_count"):
+        return template.cell_count("source")
+    return DEVICE_GRIDS["source"][2]
+
+
+def _source_grid_control(screen, path):
+    # type: (object, str) -> object
+    return source_scroll_content(screen) or control(screen, path)
+
+
 def slot_rect(screen, area, index):
     if area == "bag":
         return backpack_slot_rect(screen, index)
     if area == "network":
         return network_row_rect(screen, index) if index >= 0 else network_area_rect(screen)
     path, columns, count = DEVICE_GRIDS[area]
+    if area == "source":
+        count = _source_cell_count(screen)
     if not 0 <= index < count:
         return None
+    if area == "source":
+        grid_ctrl = _source_grid_control(screen, path)
+        rect = _grid_cell_rect_of(grid_ctrl, index, columns)
+        if rect is None or min(rect[2:]) <= 0:
+            origin = _rect(grid_ctrl)
+            if origin is None or min(origin[2:]) <= 0:
+                return None
+            width = float(origin[2]) / columns
+            rows = (count + columns - 1) // columns
+            height = float(origin[3]) / rows if origin[3] >= width * rows * 0.5 else width
+            rect = (origin[0] + index % columns * width,
+                    origin[1] + index // columns * height, width, height)
+        clip = source_area_rect(screen)
+        if rect and clip:
+            x, y, w, h = rect
+            if y + h <= clip[1] or y >= clip[1] + clip[3]:
+                return (x, clip[1] if y < clip[1] else clip[1] + clip[3], w, 0)
+        return rect
     cell = _grid_cell_rect(screen, path, index, columns)
     if cell is not None and min(cell[2:]) > 0:
         return cell
@@ -461,7 +527,20 @@ def slot_at(screen, point):
     for name, (path, cols, count) in device_grids(screen):
         groups.append((name, path, cols, count, 0))
     for name, path, cols, count, offset in groups:
-        rect = _grid_cell_rect(screen, path, 0, cols)
+        if name == "source":
+            clip = source_area_rect(screen)
+            if clip is not None and not contains(clip, point):
+                continue
+            count = _source_cell_count(screen)
+            grid_ctrl = _source_grid_control(screen, path)
+            rect = _grid_cell_rect_of(grid_ctrl, 0, cols)
+            if not rect or min(rect[2:]) <= 0:
+                origin = _rect(grid_ctrl)
+                if origin and origin[2] > 0:
+                    size = float(origin[2]) / cols
+                    rect = (origin[0], origin[1], size, size)
+        else:
+            rect = _grid_cell_rect(screen, path, 0, cols)
         if not rect or min(rect[2:]) <= 0:
             continue
         x = int((point[0] - rect[0]) // rect[2])

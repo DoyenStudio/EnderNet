@@ -57,6 +57,7 @@ from .template import (
     RESULT_SLOT,
     TemplateConfig,
     TemplatePolicy,
+    cell_count_for,
     detect_crafting_output,
     encode_template_item,
     pattern_from_config,
@@ -762,8 +763,8 @@ class TerminalActions(object):
             )
         return None
 
-    def _template_cell_of(self, command, payload):
-        # type: (object, dict) -> tuple
+    def _template_cell_of(self, command, payload, config=None):
+        # type: (object, dict, object) -> tuple
         """读出一条虚格编辑指向哪一组、哪一格。返回 `(group, index, refusal)`。
 
         分组走 `target` 字段（`source` / `outputs`），下标走 `cell`——
@@ -777,7 +778,7 @@ class TerminalActions(object):
                 "虚格编辑要给出分组（%s）" % ("、".join(GROUPS),),
             )
         cell = payload.get("cell")
-        count = CELL_COUNT_OF[group]
+        count = config.cell_count(group) if config is not None else CELL_COUNT_OF[group]
         if (isinstance(cell, bool) or not isinstance(cell, INTEGER_TYPES)
                 or not 0 <= cell < count):
             return None, None, self._reject(
@@ -929,7 +930,7 @@ class TerminalActions(object):
 
     def _cmd_template_universal_import(self, command, payload):
         # type: (object, dict) -> CommandResult
-        """采集器一次替换最多 9 输入、3 输出，仅修改虚拟配置。"""
+        """采集器一次替换最多 18 输入、3 输出，仅修改虚拟配置。"""
         state, refusal = self._template_state_for(command)
         if refusal is not None:
             return refusal
@@ -947,7 +948,7 @@ class TerminalActions(object):
             items = config.get(field)
             if not isinstance(items, list):
                 return self._reject(command, Reason.BAD_PARAMETER, "采集配置必须是物品列表")
-            cells = [None] * CELL_COUNT_OF[group]
+            cells = [None] * state.config.cell_count(group)
             for index, item in enumerate(items[:len(cells)]):
                 if not isinstance(item, dict):
                     return self._reject(command, Reason.BAD_PARAMETER, "采集物品格式不合法")
@@ -1018,9 +1019,10 @@ class TerminalActions(object):
     def _template_mei_cells(self, command, mode, group, items):
         # type: (object, str, str, object) -> tuple
         """完整验证一组配置，容量不足时拒绝，不截断配方。"""
-        if not isinstance(items, list) or len(items) > CELL_COUNT_OF[group]:
+        limit = cell_count_for(group, mode)
+        if not isinstance(items, list) or len(items) > limit:
             return None, self._reject(command, Reason.BAD_PARAMETER, "MEI 配方槽位数量不合法")
-        cells = [None] * CELL_COUNT_OF[group]
+        cells = [None] * limit
         for index, item in enumerate(items):
             if item is None:
                 continue
@@ -1056,7 +1058,7 @@ class TerminalActions(object):
         state, refusal = self._template_state_for(command)
         if refusal is not None:
             return refusal
-        group, cell, refusal = self._template_cell_of(command, payload)
+        group, cell, refusal = self._template_cell_of(command, payload, state.config)
         if refusal is not None:
             return refusal
         gate = self._template_gate(command, payload, state)
@@ -1128,7 +1130,7 @@ class TerminalActions(object):
         state, refusal = self._template_state_for(command)
         if refusal is not None:
             return refusal
-        group, cell, refusal = self._template_cell_of(command, payload)
+        group, cell, refusal = self._template_cell_of(command, payload, state.config)
         if refusal is not None:
             return refusal
         gate = self._template_gate(command, payload, state)
@@ -1151,7 +1153,7 @@ class TerminalActions(object):
         state, refusal = self._template_state_for(command)
         if refusal is not None:
             return refusal
-        group, cell, refusal = self._template_cell_of(command, payload)
+        group, cell, refusal = self._template_cell_of(command, payload, state.config)
         if refusal is not None:
             return refusal
         gate = self._template_gate(command, payload, state)

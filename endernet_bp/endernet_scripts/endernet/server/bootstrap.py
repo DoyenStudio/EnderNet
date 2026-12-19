@@ -126,7 +126,6 @@ from .crafting.terminals import (
     INPUT_SLOT,
     OUTPUT_CELL_COUNT,
     RESULT_SLOT,
-    SOURCE_CELL_COUNT,
     TEMPLATE_SCHEMA_VERSION,
     TemplatePolicy,
     TemplateStore,
@@ -3918,7 +3917,7 @@ class ServerBootstrap(object):
             "mode": config.mode,
             "source": [
                 _template_slot_row(index, config.cell(GROUP_SOURCE, index))
-                for index in range(SOURCE_CELL_COUNT)
+                for index in range(config.cell_count(GROUP_SOURCE))
             ],
             "outputs": self._template_output_rows(
                 config, self._template_preview(state)),

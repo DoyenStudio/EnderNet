@@ -140,7 +140,7 @@ class TemplateFixture(unittest.TestCase):
               locked_outputs=None, session_id="s1", result_preview=None):
         self.feed(TemplateStateMessage(
             revision, mode,
-            rows(9, source, False),
+            rows(template_panel.source_cell_count(mode), source, False),
             rows(3, outputs,
                  mode == MODE_CRAFTING if locked_outputs is None
                  else locked_outputs),
@@ -266,13 +266,13 @@ class TestTemplateState(TemplateFixture):
     def test_the_same_revision_is_applied_again(self):
         self.state(revision=2)
         self.assertTrue(self.view.apply(TemplateStateMessage(
-            2, MODE_FACTORY, rows(9), rows(3), rows(1), rows(1), LIMITS)))
+            2, MODE_FACTORY, rows(18), rows(3), rows(1), rows(1), LIMITS)))
         self.assertEqual(MODE_FACTORY, self.view.mode)
 
     def test_an_unknown_mode_is_ignored_rather_than_stored(self):
         self.state(mode=MODE_CRAFTING)
         message = TemplateStateMessage(
-            9, MODE_FACTORY, rows(9), rows(3), rows(1), rows(1), LIMITS)
+            9, MODE_FACTORY, rows(18), rows(3), rows(1), rows(1), LIMITS)
         message.mode = "smelting"
         self.view.apply(message)
         self.assertEqual(MODE_CRAFTING, self.view.mode)
@@ -1068,6 +1068,18 @@ class TestSlotFrames(TemplateFixture):
         frame.SetVisible.assert_called_once_with(True)
         self.assertEqual(MODE_CRAFTING, self.panel._slot_frames_mode)
 
+    def test_source_frame_clips_to_inner_grid_width_excluding_scrollbar(self):
+        self.grids["source_grid"].GetPosition.return_value = (25, 0)
+        self.grids["source_grid"].GetSize.return_value = (59, 54)
+        content = Mock()
+        content.GetGlobalPosition.return_value = (100.0, 200.0)
+        content.GetSize.return_value = (54.0, 108.0)
+        self.grids["source_grid"].asScrollView.return_value.GetScrollViewContentControl.return_value = content
+        self.state(mode=MODE_FACTORY, revision=2)
+        self.panel._sync_slot_frames()
+        self.frames["source_grid"].SetPosition.assert_called_with((25, 0))
+        self.frames["source_grid"].SetSize.assert_called_with((54.0, 54))
+
 
 class TestSourceSelectionCleared(TemplateFixture):
     """一次放入 = 一次来源选择用完（User 2026-10-02）。"""
@@ -1428,7 +1440,7 @@ class TestPanelEntry(unittest.TestCase):
                                            "dimension": 0})
         client = self.ready(panel)
         envelope = SyncEnvelope(TemplateStateMessage(
-            3, MODE_FACTORY, rows(9), rows(3), rows(1), rows(1), LIMITS),
+            3, MODE_FACTORY, rows(18), rows(3), rows(1), rows(1), LIMITS),
             client.session_id, client.network_id, client.epoch)
         panel._make_template_handler(client)(envelope, envelope.message)
         self.assertEqual(3, panel.template.revision)
@@ -1553,10 +1565,19 @@ class TestJsonContract(unittest.TestCase):
     def test_the_four_grid_controls_use_those_wrappers(self):
         content = self.content()
         panel = self.controls(content["template_panel"])
-        self.assertEqual(panel["source_grid"]["collection_name"],
+        self.assertEqual(panel["source_grid"]["$scrolling_content"],
+                         "endernet_template_terminal_panel.template_source_grid")
+        self.assertEqual([59.0, 54.0], panel["source_grid"]["size"])
+        source_grid = self.panel["template_source_grid"]
+        self.assertEqual(source_grid["collection_name"],
                          COLLECTION_OF[SURFACE_SOURCE])
-        self.assertEqual(panel["source_grid"]["grid_item_template"],
+        self.assertEqual(source_grid["grid_item_template"],
                          "endernet_template_terminal_panel.template_source_cell")
+        self.assertEqual([54.0, "default"], source_grid["size"])
+        self.assertEqual([{"binding_condition": "always",
+                           "binding_name": "#EnderNetTemplate.source_count",
+                           "binding_name_override": "#maximum_grid_items",
+                           "binding_type": "global"}], source_grid["bindings"])
         self.assertEqual(panel["outputs_grid"]["collection_name"],
                          COLLECTION_OF[SURFACE_OUTPUTS])
         self.assertEqual(panel["outputs_grid"]["grid_item_template"],
@@ -1700,7 +1721,11 @@ class TestJsonContract(unittest.TestCase):
         prefix = "endernet_template_terminal_panel."
         references = []
         missing = []
-        for name, node in self.every_control(self.panel["content"]):
+        nodes = list(self.every_control(self.panel["content"]))
+        for top_name, top_node in self.panel.items():
+            if isinstance(top_node, dict):
+                nodes.append((top_name, top_node))
+        for name, node in nodes:
             for field in fields:
                 value = node.get(field)
                 if not isinstance(value, str) or not value.startswith(prefix):
@@ -1710,7 +1735,8 @@ class TestJsonContract(unittest.TestCase):
                     missing.append((name, field, value))
         self.assertEqual([], missing, "引用了本文件里没有定义的模板")
         # 至少要扫到那几处，否则这条用例是一句空话。
-        for expected in ("endernet_template_terminal_panel.template_source_cell",
+        for expected in ("endernet_template_terminal_panel.template_source_grid",
+                         "endernet_template_terminal_panel.template_source_cell",
                          "endernet_template_terminal_panel.template_outputs_cell",
                          "endernet_template_terminal_panel.template_input_cell",
                          "endernet_template_terminal_panel.template_result_cell",
@@ -1739,18 +1765,17 @@ class TestJsonContract(unittest.TestCase):
         用的键，所以**文档给的名字也要按能不能接上去改**。
         """
         panel = self.controls(self.content()["template_panel"])
-        virtual = (("source_grid", SURFACE_SOURCE, "template_source_cell"),
-                   ("outputs_grid", SURFACE_OUTPUTS, "template_outputs_cell"))
-        for grid_name, surface, wrapper_name in virtual:
-            grid = panel[grid_name]
+        virtual = ((self.panel["template_source_grid"], SURFACE_SOURCE, "template_source_cell"),
+                   (panel["outputs_grid"], SURFACE_OUTPUTS, "template_outputs_cell"))
+        for grid, surface, wrapper_name in virtual:
             wrapper = self.panel[
                 wrapper_name + "@endernet_windows.item_can_be_selected"]
             self.assertEqual(COLLECTION_OF[surface],
-                             grid["collection_name"], grid_name)
+                             grid["collection_name"], surface)
             self.assertEqual(COLLECTION_OF[surface],
-                             wrapper["$item_collection_name"], grid_name)
+                             wrapper["$item_collection_name"], surface)
             self.assertEqual(COLLECTION_OF[surface],
-                             self.python_collection(surface), grid_name)
+                             self.python_collection(surface), surface)
         for grid_name, surface in (("template_input_slot", SURFACE_INPUT),
                                    ("template_output_slot", SURFACE_RESULT)):
             grid = panel[grid_name]
@@ -1940,6 +1965,149 @@ class TestResultPatternPreview(TemplateFixture):
             self.state(result_rows=(), result_preview=None, revision=3)
             self.assertFalse(self.panel.result_pattern_badge(0))
             self.assertEqual(self.panel.result_item_id_aux(0), 0)
+
+
+class TestFactory18SourceScroll(TemplateFixture):
+    """工厂模式 18 格输入与 9 格可滚动显示区的行为契约。"""
+
+    def test_source_count_binding_tracks_mode_and_allows_slots_9_to_17(self):
+        self.state(mode=MODE_CRAFTING, revision=1)
+        self.assertEqual(9, self.panel.source_count())
+        self.state(mode=MODE_FACTORY, revision=2, source=((17, STONE, 24),))
+        self.assertEqual(18, self.panel.source_count())
+        self.assertEqual("24", self.cell(SURFACE_SOURCE, "item_count", 17))
+        self.assertNotEqual(0, self.cell(SURFACE_SOURCE, "item_id_aux", 17))
+
+        # 选中背包后点第 17 格可正常写入配置
+        self.select_backpack(0)
+        self.click_cell(SURFACE_SOURCE, 17)
+        cmd = self.last_command()
+        self.assertEqual("template_cell_put", cmd["action"])
+        self.assertEqual(SURFACE_SOURCE, cmd["target"])
+        self.assertEqual(17, cmd["cell"])
+
+    def test_touch_scroll_cancel_prevents_spurious_long_press_popup(self):
+        self.state(mode=MODE_FACTORY, revision=1, source=((10, STONE, 5),))
+        self.press_cell(SURFACE_SOURCE, 10)
+        self.assertIn(SURFACE_SOURCE, self.view.presses)
+        self.panel.OnSourceCancel({"#collection_index": 10})
+        self.assertNotIn(SURFACE_SOURCE, self.view.presses)
+
+    def test_mode_switch_resets_source_scroll_and_scroll_movement_cancels_press(self):
+        scroll = Mock()
+        scroll.GetScrollViewPercentValue.return_value = 0
+        scroll_host = Mock()
+        scroll_host.asScrollView.return_value = scroll
+        path = slot_layout.full_path("/template_panel/source_grid")
+        self.screen.controls[path] = scroll_host
+
+        self.state(mode=MODE_FACTORY, revision=1, source=((10, STONE, 5),))
+        self.panel._sync_source_scroll()
+        scroll.SetScrollViewPercentValue.assert_called_with(0)
+
+        # 模拟触屏滚动位移：长按记录被取消
+        self.press_cell(SURFACE_SOURCE, 10)
+        scroll.GetScrollViewPercentValue.return_value = 35
+        self.panel._sync_source_scroll()
+        self.assertNotIn(SURFACE_SOURCE, self.view.presses)
+
+        # 切回合成模式后滚动条复位回顶部
+        scroll.SetScrollViewPercentValue.reset_mock()
+        self.state(mode=MODE_CRAFTING, revision=2)
+        self.panel._sync_source_scroll()
+        scroll.SetScrollViewPercentValue.assert_called_once_with(0)
+
+    def test_scrolled_source_grid_hits_visible_bottom_rows_and_clips_offscreen_and_scrollbar(self):
+        class GridItemStub(object):
+            def __init__(self, x, y, w=18.0, h=18.0):
+                self._pos = (x, y)
+                self._size = (w, h)
+
+            def GetGlobalPosition(self):
+                return self._pos
+
+            def GetSize(self):
+                return self._size
+
+        class ScrollableGridStub(object):
+            def __init__(self, x, y, scroll_y, cols=3, count=18):
+                self._pos = (x, y - scroll_y)
+                self._cols = cols
+                self._rows = count // cols
+                self._items = {}
+                for idx in range(count):
+                    col, row = idx % cols, idx // cols
+                    self._items[(col, row)] = GridItemStub(
+                        x + col * 18.0, y - scroll_y + row * 18.0
+                    )
+
+            def asGrid(self):
+                return self
+
+            def GetGridItem(self, col, row):
+                return self._items[(col, row)]
+
+            def GetGlobalPosition(self):
+                return self._pos
+
+            def GetSize(self):
+                return (self._cols * 18.0, self._rows * 18.0)
+
+        class ScrollPanelStub(object):
+            def __init__(self, x, y, w, h, content):
+                self._pos = (x, y)
+                self._size = (w, h)
+                self._content = content
+
+            def asScrollView(self):
+                return self
+
+            def GetScrollViewContentControl(self):
+                return self._content
+
+            def GetGlobalPosition(self):
+                return self._pos
+
+            def GetSize(self):
+                return self._size
+
+        # 向下滚动 54px（3 行），当前视口 [100..154, 200..254] 显示第 9..17 格
+        content = ScrollableGridStub(100.0, 200.0, scroll_y=54.0, cols=3, count=18)
+        scroll_panel = ScrollPanelStub(100.0, 200.0, 59.0, 54.0, content)
+        controls = {
+            slot_layout.full_path("/template_panel/source_grid"): scroll_panel,
+        }
+        self.panel.GetBaseUIControl = lambda p: controls.get(p)
+        self.state(mode=MODE_FACTORY, revision=1)
+
+        # 视口左上角（105, 205）命中第 9 格；右下角（145, 245）命中第 17 格
+        self.assertEqual(9, self.view.cell_at(SURFACE_SOURCE, (105.0, 205.0)))
+        self.assertEqual(17, self.view.cell_at(SURFACE_SOURCE, (145.0, 245.0)))
+        self.assertEqual((SURFACE_SOURCE, 9), slot_layout.slot_at(self.panel, (105.0, 205.0)))
+        self.assertEqual((SURFACE_SOURCE, 17), slot_layout.slot_at(self.panel, (145.0, 245.0)))
+
+        # 滚出视口上方的第 0 格（y=150）不可命中
+        self.assertIsNone(self.view.cell_at(SURFACE_SOURCE, (105.0, 150.0)))
+        self.assertIsNone(slot_layout.slot_at(self.panel, (105.0, 150.0)))
+
+        # 右侧滚动条区域（x=156，超出 54px 槽区）不可命中
+        self.assertIsNone(self.view.cell_at(SURFACE_SOURCE, (156.0, 210.0)))
+        self.assertIsNone(slot_layout.slot_at(self.panel, (156.0, 210.0)))
+
+    def test_universal_import_preserves_up_to_18_inputs_in_factory_mode(self):
+        from endernet_bp.endernet_scripts.endernet.client.ui.universal_importer import config as importer_config
+
+        self.addCleanup(importer_config.clear_saved_config)
+        self.state(mode=MODE_FACTORY, revision=3)
+        importer_config.save_config(
+            [{"itemName": STONE.name, "auxValue": 0} for _ in range(20)],
+            [{"itemName": STICK.name, "auxValue": 0}],
+        )
+        self.assertIsNotNone(self.view.on_universal_import())
+        cmd = self.last_command()
+        self.assertEqual("template_universal_import", cmd["action"])
+        self.assertEqual(18, len(cmd["config"]["inputs"]))
+        self.assertEqual(1, len(cmd["config"]["outputs"]))
 
 
 if __name__ == "__main__":

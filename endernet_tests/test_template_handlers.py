@@ -394,6 +394,54 @@ class TestCellEditing(Fixture):
                                 "target": GROUP_SOURCE, "cell": cell})
             self.assertEqual([Reason.OUT_OF_RANGE], self.reasons(result))
 
+    def test_factory_mode_accepts_source_cells_up_to_17_and_refuses_18(self):
+        self.assertTrue(self.send({"action": "template_mode", "target": "factory"}).is_applied())
+        put = self.send({
+            "action": "template_cell_put",
+            "target": GROUP_SOURCE,
+            "cell": 17,
+            "key": PLANKS.to_dict(),
+        })
+        self.assertTrue(put.is_applied(), put.to_dict())
+        self.assertEqual((PLANKS, 1), self.config.cell(GROUP_SOURCE, 17))
+        count = self.send({
+            "action": "template_cell_count",
+            "target": GROUP_SOURCE,
+            "cell": 17,
+            "count": 32,
+        })
+        self.assertTrue(count.is_applied(), count.to_dict())
+        self.assertEqual(32, self.config.count_of(GROUP_SOURCE, 17))
+        out_of_range = self.send({
+            "action": "template_cell_put",
+            "target": GROUP_SOURCE,
+            "cell": 18,
+            "key": PLANKS.to_dict(),
+        })
+        self.assertEqual([Reason.OUT_OF_RANGE], self.reasons(out_of_range))
+        cleared = self.send({
+            "action": "template_cell_clear",
+            "target": GROUP_SOURCE,
+            "cell": 17,
+        })
+        self.assertTrue(cleared.is_applied(), cleared.to_dict())
+        self.assertIsNone(self.config.cell(GROUP_SOURCE, 17))
+
+    def test_universal_import_accepts_18_inputs_in_factory_mode(self):
+        self.assertTrue(self.send({"action": "template_mode", "target": "factory"}).is_applied())
+        items = [{"itemName": PLANKS.name, "auxValue": 0} for _ in range(18)]
+        result = self.send({
+            "action": "template_universal_import",
+            "slot_version": self.state.revision,
+            "config": {
+                "inputs": items,
+                "outputs": [{"itemName": STICK.name, "auxValue": 0}],
+            },
+        })
+        self.assertTrue(result.is_applied(), result.to_dict())
+        self.assertEqual(tuple(range(18)), self.config.occupied(GROUP_SOURCE))
+        self.assertEqual((PLANKS, 1), self.config.cell(GROUP_SOURCE, 17))
+
     def test_an_unknown_group_is_refused(self):
         result = self.send({"action": "template_cell_clear",
                             "target": "inputs", "cell": 0})

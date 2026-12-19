@@ -652,16 +652,44 @@ class MeiTemplateTransferTests(unittest.TestCase):
             self.assertIsInstance(handler.Transfer(request), str)
         self.view.on_mei_import.assert_not_called()
 
+    def test_factory_accepts_up_to_18_inputs(self):
+        request = transfer_request('machine', counts=tuple(range(1, 19)))
+        handler = mei.TemplateTransferHandler(False)
+        self.assertIsNone(handler.Check(request))
+        self.assertTrue(handler.Transfer(request))
+        config = self.view.on_mei_import.call_args.args[0]
+        self.assertEqual(config['mode'], 'factory')
+        self.assertEqual(len(config['inputs']), 18)
+        self.assertEqual([v['count'] for v in config['inputs']], list(range(1, 19)))
+
+    def test_factory_ignores_non_consumed_catalysts_while_crafting_still_rejects_them(self):
+        # 机件加工台等机器把不消耗的工具/模版放进 MEI Catalysts，工厂样板仅导入消耗原料与产物
+        workstation = transfer_request('skybluetech:machinery_workstation', counts=(1, 1, 1))
+        workstation.Catalysts = [NS(Stack=stack('skybluetech:wrench_iron')), NS(Stack=stack('skybluetech:pincer_iron'))]
+        workstation.Recipe.GetCatalysts = lambda: [
+            Ingredient([stack('skybluetech:wrench_iron')], 1),
+            Ingredient([stack('skybluetech:pincer_iron')], 1),
+        ]
+        factory_handler = mei.TemplateTransferHandler(False)
+        self.assertIsNone(factory_handler.Check(workstation))
+        self.assertTrue(factory_handler.Transfer(workstation))
+        config = self.view.on_mei_import.call_args.args[0]
+        self.assertEqual(config['mode'], 'factory')
+        self.assertEqual([v['count'] for v in config['inputs'] if v], [1, 1, 1])
+
+        crafting = transfer_request('crafting_table', counts=(1,))
+        crafting.Catalysts = [NS(Stack=stack('skybluetech:wrench_iron'))]
+        crafting_handler = mei.TemplateTransferHandler(True)
+        self.assertIsInstance(crafting_handler.Check(crafting), str)
+        self.assertIsInstance(crafting_handler.Transfer(crafting), str)
+
     def test_invalid_recipes_never_submit_a_partial_import(self):
         cases = []
-        oversized = transfer_request('machine', counts=(1,) * 10)
+        oversized = transfer_request('machine', counts=(1,) * 19)
         cases.append(oversized)
         cases.append(transfer_request('machine', outputs=[Ingredient([stack()])] * 4))
         cases.append(transfer_request('machine', outputs=[]))
         cases.append(transfer_request('machine', counts=()))
-        catalysts = transfer_request('machine')
-        catalysts.Catalysts = [NS()]
-        cases.append(catalysts)
         for field in ('UserData', 'EnchantData', 'ModEnchantData', 'CustomTips', 'ExtraId', 'Durability'):
             attr = NS(**{field: {'x': 1} if field == 'UserData' else 1})
             cases.append(transfer_request('machine', outputs=[Ingredient([stack(Attr=attr)])]))

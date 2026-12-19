@@ -282,7 +282,9 @@ def template_config(request, crafting, max_count=None):
         raise ValueError(u"配方类型与样板模式不匹配")
     if not getattr(request, "Fits", True):
         raise ValueError(u"配方超出九宫格")
-    if request.Catalysts or recipe.GetCatalysts():
+    # MEI 的 Catalysts 表示留在机器内、单次合成不消耗的工具/催化剂/模版（如机件加工台的扳手与钳、
+    # 模版成型机的刻印模版等）；工厂样板只记录每次消耗的原料与产物，不应因为催化剂阻断导入。
+    if crafting and (request.Catalysts or recipe.GetCatalysts()):
         raise ValueError(u"不支持含催化剂或工具的配方")
     # MEI's transfer matcher may omit stacks without item identities. Check the
     # recipe itself too, so an unsupported or fluid entry cannot silently vanish.
@@ -290,10 +292,11 @@ def template_config(request, crafting, max_count=None):
     for ingredient in recipe.GetInputs():
         if _ingredient_stacks(ingredient, allow_fluid=allow_fluid, max_count=max_count):
             expected += ingredient.get_amount()
-    inputs = [None] * 9
+    max_inputs = 9 if crafting else 18
+    inputs = [None] * max_inputs
     slots = request.Slots
-    if len(slots) > 9:
-        raise ValueError(u"输入格超过 9 个")
+    if len(slots) > max_inputs:
+        raise ValueError(u"输入格超过 %d 个" % max_inputs)
     actual = 0
     seen_indices = set()
     for position, slot in enumerate(slots):

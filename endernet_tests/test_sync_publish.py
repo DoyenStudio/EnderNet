@@ -2065,7 +2065,7 @@ def template_state(revision=1, mode="crafting"):
     return {
         "revision": revision,
         "mode": mode,
-        "source": template_rows(9),
+        "source": template_rows(18 if mode == "factory" else 9),
         "outputs": template_rows(3, locked=mode == "crafting"),
         "input": template_rows(1),
         "result": template_rows(1),
@@ -2121,7 +2121,7 @@ class TestTemplateStatePublish(Fixture):
         message = self.of_kind(MSG_TEMPLATE_STATE)[-1].message
         self.assertEqual("factory", message.mode)
         self.assertEqual([False] * 3, [row["locked"] for row in message.outputs])
-        self.assertEqual([False] * 9, [row["locked"] for row in message.source])
+        self.assertEqual([False] * 18, [row["locked"] for row in message.source])
 
     def test_a_failing_read_never_fakes_an_empty_state(self):
         """**不发**与**发一份空的**是两回事：后者在客户端读出来是

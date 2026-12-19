@@ -61,7 +61,7 @@ class TestMeiImport(Fixture):
         self.assertTrue(result.is_applied(), result.to_dict())
         self.assertEqual("factory", self.config.mode)
         self.assertEqual(revision + 1, self.state.revision)
-        self.assertEqual([(LOG, 12), (PLANKS, 3)] + [None] * 7, self.config.source)
+        self.assertEqual([(LOG, 12), (PLANKS, 3)] + [None] * 16, self.config.source)
         self.assertEqual([(STICK, 8), (LOG, 2), (PLANKS, 5)], self.config.outputs)
         self.assertEqual([], self.inventory.calls)
         self.slots.set_slot(INPUT_SLOT, FACTORY, 1)
@@ -107,13 +107,21 @@ class TestMeiImport(Fixture):
         self.assert_refused_without_edit(bad)
 
     def test_capacity_and_empty_recipes_are_refused_without_truncation(self):
-        for field, entries in (("inputs", [entry(LOG)] * 10),
+        for field, entries in (("inputs", [entry(LOG)] * 19),
                                ("outputs", [entry(STICK)] * 4),
                                ("inputs", []), ("outputs", [None] * 3)):
             with self.subTest(field=field, entries=entries):
                 config = self.factory()
                 config[field] = entries
                 self.assert_refused_without_edit(config)
+
+    def test_factory_mei_import_accepts_up_to_18_inputs(self):
+        config = self.factory()
+        config["inputs"] = [entry(LOG, index + 1) for index in range(18)]
+        result = self.import_mei(config)
+        self.assertTrue(result.is_applied(), result.to_dict())
+        self.assertEqual(tuple(range(18)), self.config.occupied(GROUP_SOURCE))
+        self.assertEqual((LOG, 18), self.config.cell(GROUP_SOURCE, 17))
 
     def test_malformed_items_and_counts_are_refused(self):
         malformed = [None, [], {"mode": []}, {"mode": "other"}]

@@ -105,12 +105,20 @@ SURFACES = (
 COLLECTION_OF = dict(SURFACES)
 #: 每个区有几格。**与服务端 `crafting/terminals/template.py` 的同名常量是同一个数**；
 #: 这里再写一份是因为客户端要按它给绑定答下标范围，不能跟着对面变。
+#: 输入格按模式切换：合成模式 9 格（3×3），工厂模式 18 格（3×6，显示区仍为 9 格可滚动）。
+SOURCE_CRAFTING_CELLS = 9
+SOURCE_FACTORY_CELLS = 18
 CELLS_OF = {
-    SURFACE_SOURCE: 9,
+    SURFACE_SOURCE: SOURCE_CRAFTING_CELLS,
     SURFACE_OUTPUTS: 3,
     SURFACE_INPUT: 1,
     SURFACE_RESULT: 1,
 }
+
+
+def source_cell_count(mode):
+    # type: (str) -> int
+    return SOURCE_FACTORY_CELLS if mode == MODE_FACTORY else SOURCE_CRAFTING_CELLS
 #: 哪几个区是**虚拟**的（可编辑配置）。真实槽那两个不做虚格编辑。
 VIRTUAL_SURFACES = (SURFACE_SOURCE, SURFACE_OUTPUTS)
 
@@ -300,6 +308,12 @@ class TemplateView(object):
         return True
 
     # -- 格子（绑定读的就是这几个） ------------------------------------
+
+    def cell_count(self, surface):
+        # type: (str) -> int
+        if surface == SURFACE_SOURCE:
+            return source_cell_count(self.mode)
+        return CELLS_OF[surface]
 
     def raw_row(self, surface, index):
         # type: (str, object) -> object
@@ -501,6 +515,11 @@ class TemplateView(object):
             self._send(ACTION_CELL_CLEAR, target=surface, cell=index)
         return True
 
+    def on_cell_cancel(self, surface):
+        # type: (str) -> None
+        """触屏拖动滚动或移出按钮时取消按住计时，避免滚动过程中误弹数量窗。"""
+        self.presses.pop(surface, None)
+
     def on_cell_press(self, surface, params, start, count):
         # type: (str, object, int, int) -> None
         """按下虚格：**只记格子与时刻**（长按判定要按下与抬起两个相位）。"""
@@ -701,7 +720,7 @@ class TemplateView(object):
                 or not universal_importer_config.has_saved_config()):
             return None
         config = universal_importer_config.get_saved_config()
-        config["inputs"] = config["inputs"][:CELLS_OF[SURFACE_SOURCE]]
+        config["inputs"] = config["inputs"][:self.cell_count(SURFACE_SOURCE)]
         config["outputs"] = config["outputs"][:CELLS_OF[SURFACE_OUTPUTS]]
         version = universal_importer_config.saved_config_version()
         self.close_number_window()
@@ -745,7 +764,11 @@ class TemplateView(object):
         if (surface not in VIRTUAL_SURFACES
                 or not isinstance(pos, (tuple, list)) or len(pos) < 2):
             return None
-        for index in range(CELLS_OF[surface]):
+        if surface == SURFACE_SOURCE:
+            clip = slot_layout.source_area_rect(self.screen)
+            if clip is not None and not slot_layout.contains(clip, pos):
+                return None
+        for index in range(self.cell_count(surface)):
             if not self.visible(surface, index):
                 continue
             if slot_layout.contains(slot_layout.slot_rect(self.screen, surface, index), pos):
@@ -760,7 +783,7 @@ class TemplateView(object):
             return error
         if (surface not in VIRTUAL_SURFACES
                 or isinstance(index, bool) or not isinstance(index, INTEGER_TYPES)
-                or not 0 <= index < CELLS_OF[surface]
+                or not 0 <= index < self.cell_count(surface)
                 or not self.visible(surface, index)):
             return False
         if self.locked(surface, index):
@@ -1025,7 +1048,7 @@ class TemplateView(object):
             "revision": self.revision,
             "mode": self.mode,
             "occupied": dict(
-                (surface, sum(1 for index in range(CELLS_OF[surface])
+                (surface, sum(1 for index in range(self.cell_count(surface))
                               if self.cell(surface, index) is not None))
                 for surface, _c in SURFACES
             ),
@@ -1058,6 +1081,16 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
     _title_path = None
     _title_text = None
     _slot_frames_mode = None
+    _source_scroll_mode = None
+    _source_scroll_percent = None
+
+    @Binder.binding(Binder.BF_BindInt, BINDING_PREFIX + "source_count")
+    def source_count(self):
+        # type: () -> int
+        """输入格总数，接 `template_source_grid` 的 `#maximum_grid_items`。"""
+        if self.template is None:
+            return CELLS_OF[SURFACE_SOURCE]
+        return self.template.cell_count(SURFACE_SOURCE)
 
     # -- 四个格子区的绑定（类体注册） ----------------------------------
     #
@@ -1286,7 +1319,12 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
             try:
                 position = grid.GetPosition()
                 size = grid.GetSize()
-                if name == "outputs_grid" and mode == MODE_CRAFTING:
+                if name == "source_grid":
+                    content = slot_layout.source_scroll_content(self)
+                    content_rect = slot_layout._rect(content)
+                    if content_rect is not None and content_rect[2] > 0:
+                        size = (min(size[0], content_rect[2]), size[1])
+                elif name == "outputs_grid" and mode == MODE_CRAFTING:
                     cell = grid.asGrid().GetGridItem(0, CRAFT_PREVIEW_CELL)
                     cell_position = cell.GetPosition()
                     position = (position[0] + cell_position[0],
@@ -1300,6 +1338,35 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
             except Exception:
                 return
         self._slot_frames_mode = mode
+
+    def _sync_source_scroll(self):
+        # type: () -> None
+        """模式切换时把输入滚动区复位到顶部；触屏滚动位移时取消挂起的长按。"""
+        if self.template is None:
+            return
+        scroll = slot_layout.source_scroll_view(self)
+        mode = self.template.mode
+        if mode != self._source_scroll_mode:
+            if scroll is not None:
+                try:
+                    scroll.SetScrollViewPercentValue(0)
+                except Exception:
+                    pass
+                self._source_scroll_mode = mode
+                self._source_scroll_percent = 0
+            elif self._source_scroll_mode is None:
+                self._source_scroll_mode = mode
+        if scroll is None:
+            return
+        try:
+            percent = scroll.GetScrollViewPercentValue()
+        except Exception:
+            return
+        if (SURFACE_SOURCE in self.template.presses
+                and self._source_scroll_percent is not None
+                and percent != self._source_scroll_percent):
+            self.template.on_cell_cancel(SURFACE_SOURCE)
+        self._source_scroll_percent = percent
 
     @Binder.binding(Binder.BF_BindBool, BINDING_PREFIX + "mode_crafting_selected")
     def mode_crafting_selected(self):
@@ -1374,8 +1441,8 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
         if self.template is not None:
             if self.slot_input.press("left", (SURFACE_SOURCE, (params or {}).get("#collection_index", -1))):
                 return
-            self.template.on_cell_press(SURFACE_SOURCE, params, 0, CELLS_OF[
-                SURFACE_SOURCE])
+            self.template.on_cell_press(
+                SURFACE_SOURCE, params, 0, self.template.cell_count(SURFACE_SOURCE))
 
     @Binder.binding(Binder.BF_ButtonClickUp, BINDING_PREFIX + "source_click")
     def OnSourceRelease(self, params=None):
@@ -1383,8 +1450,14 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
         if self.template is not None:
             if self.slot_input.primary(SURFACE_SOURCE, (params or {}).get("#collection_index", -1)):
                 return
-            self.template.on_cell_release(SURFACE_SOURCE, params, 0, CELLS_OF[
-                SURFACE_SOURCE])
+            self.template.on_cell_release(
+                SURFACE_SOURCE, params, 0, self.template.cell_count(SURFACE_SOURCE))
+
+    @Binder.binding(Binder.BF_ButtonClickCancel, BINDING_PREFIX + "source_click")
+    def OnSourceCancel(self, params=None):
+        # type: (object) -> None
+        if self.template is not None:
+            self.template.on_cell_cancel(SURFACE_SOURCE)
 
     @Binder.binding(Binder.BF_ButtonClickDown, BINDING_PREFIX + "outputs_click")
     def OnOutputsPress(self, params=None):
@@ -1403,6 +1476,12 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
                 return
             self.template.on_cell_release(SURFACE_OUTPUTS, params, 0, CELLS_OF[
                 SURFACE_OUTPUTS])
+
+    @Binder.binding(Binder.BF_ButtonClickCancel, BINDING_PREFIX + "outputs_click")
+    def OnOutputsCancel(self, params=None):
+        # type: (object) -> None
+        if self.template is not None:
+            self.template.on_cell_cancel(SURFACE_OUTPUTS)
 
     @Binder.binding(Binder.BF_ButtonClickUp, BINDING_PREFIX + "input_click")
     def OnInputSlotClick(self, params=None):
@@ -1501,6 +1580,7 @@ class TemplatePanel(RecipeChoiceBindings, ItemListWindowBindingsMixin, TerminalP
         # 它第一步就返回，代价是一次字符串比较。
         self._sync_title()
         self._sync_slot_frames()
+        self._sync_source_scroll()
 
     def OnDestroy(self):
         mei.clear_template_view(self.template)
